@@ -1,0 +1,42 @@
+# Gitignored local/private/research/build directories per MASTER_PLAN Section 4 & 5
+upstream/
+local/
+private/
+evidence/
+build/
+dist/
+
+# Local machine path config (never commit personal absolute paths)
+config/local.json
+
+# Python & IDE
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+*.bak
+
+# Safety net: never accidentally commit game executables, archives, saves, or raw dumps
+*.EXE
+*.exe
+*.COM
+*.com
+*.DLL
+*.dll
+*.LZC
+*.lzc
+*.LZJ
+*.lzj
+*.SAV
+*.sav
+SAVEGAME/

@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "profiles": {
+    "se-gog-game-1.6": {
+      "game_id": "se",
+      "role": "game",
+      "exe_name": "GAME.EXE",
+      "size": 270016,
+      "sha1": "8d6c103d12fbe93d4fc4f4f74ccecbe571bca1a9",
+      "sha256": "19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122",
+      "has_vroomm_overlays": false,
+      "dgroup_delta": "0x2FA6",
+      "far_data_fingerprint": {
+        "frame_delta": "0x2F65",
+        "offset": "0x0000",
+        "expected_ascii": "critical!\n",
+        "version_offset": "0x03D6",
+        "expected_version": "Version 1.6\n"
+      },
+      "dgroup_vars": {
+        "CurClip": "0x03EC",
+        "IsInConversation": "0x0A39",
+        "TalkBuf": "0x6EF8",
+        "TextWindows": "0xB644",
+        "VarStr": "0xB66E",
+        "VarInt": "0xB5FA",
+        "LinesBeforeMore": "0xB6B6",
+        "TalkNpcs": "0xE682",
+        "TalkInput": "0xE686",
+        "Talk_PC": "0xE6EC"
+      },
+      "text_windows": [
+        {"index": 0, "name": "fullscreen", "cells": [0, 0, 40, 25], "logical_px": [0, 0, 320, 200]},
+        {"index": 1, "name": "status",     "cells": [23, 1, 16, 13], "logical_px": [184, 8, 128, 104]},
+        {"index": 2, "name": "talk",       "cells": [2, 3, 18, 16],  "logical_px": [16, 24, 144, 128]},
+        {"index": 3, "name": "log",        "cells": [23, 16, 16, 8], "logical_px": [184, 128, 128, 64]}
+      ],
+      "resident_hooks": {
+        "CON_DrawCharCb":     {"frame": "0x05D0", "offset": "0x028B", "sig_prefix": "55 8B EC 4C 4C 56 57"},
+        "CON_ScrollUpCb":     {"frame": "0x05D0", "offset": "0x02FD", "sig_prefix": "55 8B EC 4C 4C 56 57"},
+        "CON_gets":           {"frame": "0x05D0", "offset": "0x2494", "sig_prefix": "55 8B EC 4C 4C 56 57"},
+        "CON_setClip":        {"frame": "0x05D0", "offset": "0x25AD", "sig_prefix": "55 8B EC 56 B8 FF FF"},
+        "CON_gotoxy":         {"frame": "0x05D0", "offset": "0x25E4", "sig_prefix": "55 8B EC 83 7E 08 00"},
+        "CON_putch0":         {"frame": "0x05D0", "offset": "0x264F", "sig_prefix": "55 8B EC 83 EC 08 56"},
+        "CON_putch":          {"frame": "0x05D0", "offset": "0x2B58", "sig_prefix": "55 8B EC 83 EC 0A 56"},
+        "CON_puts":           {"frame": "0x05D0", "offset": "0x2D97", "sig_prefix": "55 8B EC EB 10 C4 5E"},
+        "CON_printf":         {"frame": "0x05D0", "offset": "0x2DB9", "sig_prefix": "55 8B EC 83 EC 18 56"},
+        "TalkDriver":         {"frame": "0x0F8D", "offset": "0x20C8", "sig_prefix": "55 8B EC 83 EC 0E 56"},
+        "parse_statement":    {"frame": "0x0F8D", "offset": "0x1EEC", "sig_prefix": "55 8B EC 4C 4C EB 72"},
+        "TALK_MatchKeywords": {"frame": "0x0F8D", "offset": "0x1FA8", "sig_prefix": "55 8B EC 4C 4C 56 57"},
+        "GetTileString":      {"frame": "0x0A5D", "offset": "0x39F8", "sig_prefix": "55 8B EC 83 EC 04 56"},
+        "GetObjectString":    {"frame": "0x0A5D", "offset": "0x3A76", "sig_prefix": "55 8B EC 4C 4C 56 57"},
+        "STAT_ShowParty":     {"frame": "0x0E13", "offset": "0x000A", "sig_prefix": "55 8B EC 83 EC 06 56"},
+        "STAT_ShowPortrait":  {"frame": "0x0E13", "offset": "0x0254", "sig_prefix": "55 8B EC 4C 4C 56 57"},
+        "STAT_ShowInventory": {"frame": "0x0E13", "offset": "0x0EC8", "sig_prefix": "55 8B EC 56 57 8B 76"}
+      }
+    },
+    "se-gog-launcher": {
+      "game_id": "se",
+      "role": "launcher",
+      "exe_name": "SAVAGE.EXE",
+      "size": 76400,
+      "sha1": "809c9cff8201cd5c1443589e4cf62d2dae1da2e2",
+      "sha256": "764e75a02eb904b5a954706e6fb02c61f29d7f248e8f6dfcc6cbce3be3d5a90e",
+      "dgroup_delta": "0x0DAA",
+      "notes": "Launcher text path scheduled for P4 (TXTJUST 0756 / TXTPRINT 078E)"
+    },
+    "md-gog-game": {
+      "game_id": "md",
+      "role": "game",
+      "exe_name": "GAME.EXE",
+      "size": 341712,
+      "sha1": "6b6b91fd6291d6d4d7b91615e5b6333c3e2b68a8",
+      "sha256": "c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3",
+      "has_vroomm_overlays": true,
+      "vroomm_overlay_count": 17,
+      "dgroup_delta": "0x2FAB",
+      "far_data_fingerprint": {
+        "frame_delta": "0x2BB4",
+        "offset": "0x0000",
+        "expected_ascii": "critical!\n"
+      },
+      "dgroup_vars": {
+        "CurClip": "0x1BDB",
+        "IsInConversation": "0x2805",
+        "TextWindows": "0xEBD0",
+        "VarStr": "0xEBFA",
+        "VarInt": "0xEB86",
+        "LinesBeforeMore": "0xEC42",
+        "TalkNpcs": "0xECA4",
+        "TalkInput": "0xECA8",
+        "Talk_PC": "0xECDC"
+      },
+      "text_windows": [
+        {"index": 0, "name": "fullscreen", "cells": [0, 0, 40, 25], "logical_px": [0, 0, 320, 200]},
+        {"index": 1, "name": "status",     "cells": [23, 1, 16, 13], "logical_px": [184, 8, 128, 104]},
+        {"index": 2, "name": "talk",       "cells": [2, 3, 18, 16],  "logical_px": [16, 24, 144, 128]},
+        {"index": 3, "name": "log",        "cells": [23, 16, 16, 8], "logical_px": [184, 128, 128, 64]}
+      ],
+      "resident_hooks": {
+        "CON_DrawCharCb":    {"frame": "0x2238", "offset": "0x02FF", "sig_prefix": "55 8B EC 4C 4C 56 57"},
+        "CON_ScrollUpCb":    {"frame": "0x2238", "offset": "0x0371", "sig_prefix": "55 8B EC 4C 4C 56 57"},
+        "CON_gets":          {"frame": "0x2238", "offset": "0x2AF1", "sig_prefix": "55 8B EC 4C 4C 56 57"},
+        "CON_setClip":       {"frame": "0x2238", "offset": "0x2C0A", "sig_prefix": "55 8B EC 56 B8 FF FF"},
+        "CON_gotoxy":        {"frame": "0x2238", "offset": "0x2C41", "sig_prefix": "55 8B EC 83 7E 08 00"},
+        "CON_putch0":        {"frame": "0x2238", "offset": "0x2CAC", "sig_prefix": "55 8B EC 83 EC 08 56"},
+        "CON_putch":         {"frame": "0x2238", "offset": "0x3197", "sig_prefix": "55 8B EC 83 EC 0A 56"},
+        "CON_puts":          {"frame": "0x2238", "offset": "0x33D6", "sig_prefix": "55 8B EC EB 10 C4 5E"},
+        "CON_printf":        {"frame": "0x2238", "offset": "0x33F8", "sig_prefix": "55 8B EC 83 EC 18 56"},
+        "GetTileString":     {"frame": "0x1B09", "offset": "0x46E4", "sig_prefix": "55 8B EC 83 EC 04 56"},
+        "GetObjectString":   {"frame": "0x1B09", "offset": "0x4759", "sig_prefix": "55 8B EC 4C 4C 56 57"},
+        "STAT_ShowParty":    {"frame": "0x2077", "offset": "0x009D", "sig_prefix": "55 8B EC 83 EC 06 56"},
+        "STAT_ShowPortrait": {"frame": "0x2077", "offset": "0x03F1", "sig_prefix": "55 8B EC 4C 4C 56 57"}
+      },
+      "vroomm_stubs": {
+        "talk":     {"stub_frame": "0x2F83", "entries": 9, "fbov_offset": "0x07570"},
+        "talkdr":   {"stub_frame": "0x2F88", "entries": 8, "fbov_offset": "0x08DE0", "entry_TalkDriver": "0x0034", "entry_parse_statement": "0x0025"},
+        "useact1":  {"stub_frame": "0x2F8D", "entries": 26, "fbov_offset": "0x0AE00"},
+        "useact2":  {"stub_frame": "0x2F98", "entries": 22, "fbov_offset": "0x0D080"},
+        "useact3":  {"stub_frame": "0x2FA1", "entries": 24, "fbov_offset": "0x0F340"},
+        "lever":    {"stub_frame": "0x2F6E", "entries": 4, "fbov_offset": "0x04420"},
+        "cutscene": {"stub_frame": "0x2F75", "entries": 16, "fbov_offset": "0x04EA0"},
+        "rest":     {"stub_frame": "0x2F7C", "entries": 4, "fbov_offset": "0x06700"}
+      }
+    },
+    "md-gog-launcher": {
+      "game_id": "md",
+      "role": "launcher",
+      "exe_name": "MARTIAN.EXE",
+      "size": 118480,
+      "sha1": "5e0e77776cdfe1222254ae4663c9f252a2271780",
+      "sha256": "15e781a05d2db61cfc72e6ae5c8d84e16767efd6c0300b2bded69d444828c38c",
+      "dgroup_delta": "0x172A",
+      "notes": "Launcher text path scheduled for P4 (OSILIB TXTJUST/TXTCHAR + SCENETXT.LZC)"
+    }
+  }
+}

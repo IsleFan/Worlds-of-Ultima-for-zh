@@ -1,0 +1,8 @@
+{
+  "dosbox_x_ai_dir": "C:/path/to/DOSBox-X-AI",
+  "dosbox_x_exe": "C:/path/to/DOSBox-X-AI/dosbox-src/bin/x64/Release/dosbox-x.exe",
+  "dosbox_x_python": "C:/path/to/DOSBox-X-AI/.venv/Scripts/python.exe",
+  "gog_se_dir": "C:/path/to/GOG/The Savage Empire",
+  "gog_md_dir": "C:/path/to/GOG/Martian Dreams",
+  "legacy_tools_dir": null
+}

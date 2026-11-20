@@ -402,6 +402,7 @@ struct RuntimeState {
     bool active_run_committed = false;
     bool suppress_win2_script = false;
     int zh_lines_since_pause = 0;
+    std::string win2_pending_prefix; /* Combines CON_printf("You see ") inline with NPC description */
 
     /* Look combiner (Window 3 Message Log) */
     bool look_pending = false;
@@ -439,6 +440,7 @@ struct RuntimeState {
         active_run_committed = false;
         suppress_win2_script = false;
         zh_lines_since_pause = 0;
+        win2_pending_prefix.clear();
         look_pending = false;
         look_buf.clear();
         last_obj_num = -1;
@@ -637,12 +639,26 @@ void HandleTalkScriptChar() {
     bool hit = g_rt.pack.LookupDialogue(npc_id, cur_pc, raw_run, zh_tmpl);
 
     auto measurer = g_rt.font.MakeMeasurer(LayoutPxSize());
+    const bool had_prefix = !g_rt.win2_pending_prefix.empty();
     if (hit) {
-        auto runs = ExpandTemplateToRuns(zh_tmpl, ctx, SpanStyle::Normal);
+        std::string combined = zh_tmpl;
+        if (had_prefix) {
+            while (!combined.empty() && (combined.front() == '\n' || combined.front() == '\r')) {
+                combined.erase(combined.begin());
+            }
+            combined = g_rt.win2_pending_prefix + combined;
+        }
+        auto runs = ExpandTemplateToRuns(combined, ctx, SpanStyle::Normal);
         CommitResult cr = ValidateAndLayout(runs, WindowInnerWidth2x(2), measurer);
         if (cr.committed) {
+            g_rt.win2_pending_prefix.clear();
             g_rt.win[2].AppendLines(cr.lines, false);
             g_rt.zh_lines_since_pause += int(cr.lines.size());
+            /* Preserve the original blank paragraph separator after "You see <NPC description>." */
+            if (had_prefix && !cr.lines.empty() && !cr.lines.back().chars.empty()) {
+                g_rt.win[2].AppendLines({StyledLine{}}, false);
+                g_rt.zh_lines_since_pause += 1;
+            }
             g_rt.active_run_committed = true;
             g_rt.suppress_win2_script = true;
             g_rt.stat_dlg_hits++;
@@ -664,15 +680,22 @@ void HandleTalkScriptChar() {
 
     /* Untranslated or gate-rejected: safe English fallback! */
     g_rt.stat_dlg_misses++;
-    if (g_rt.win[2].active) {
+    if (g_rt.win[2].active || had_prefix) {
         /* Keep mixed conversation tidy in high-res overlay with zero overlap */
         std::string en_clean = FormatRawEnglishFallback(raw_run, ctx);
+        if (had_prefix) {
+            g_rt.win2_pending_prefix.clear();
+            en_clean = "You see " + en_clean;
+        }
         if (!en_clean.empty()) {
             CommitResult cr = ValidateAndLayout({{en_clean, SpanStyle::Normal}},
                                                 WindowInnerWidth2x(2), measurer);
             if (cr.committed) {
                 for (auto &ln : cr.lines) ln.is_english_fallback = true;
                 g_rt.win[2].AppendLines(cr.lines, false);
+                if (had_prefix && !cr.lines.empty() && !cr.lines.back().chars.empty()) {
+                    g_rt.win[2].AppendLines({StyledLine{}}, false);
+                }
                 g_rt.active_run_committed = true;
                 g_rt.suppress_win2_script = true;
                 return;
@@ -715,6 +738,7 @@ void HandleConPrintf() {
     /* ---- Window 2: Conversation UI strings ---- */
     if (clip.win_idx == 2) {
         if (fmt == "\nYou say:") {
+            g_rt.win2_pending_prefix.clear();
             std::string zh;
             if (!g_rt.pack.LookupUi(2, fmt, zh)) zh = "你說：";
             while (!zh.empty() && zh[0] == '\n') zh.erase(zh.begin());
@@ -750,12 +774,11 @@ void HandleConPrintf() {
         if (fmt == "You see ") {
             std::string zh;
             if (g_rt.pack.LookupUi(2, fmt, zh)) {
-                CommitResult cr = ValidateAndLayout({{zh, SpanStyle::Normal}}, WindowInnerWidth2x(2), measurer);
-                if (cr.committed) {
-                    g_rt.win[2].AppendLines(cr.lines, false);
-                    g_rt.suppress_printf = true;
-                    g_rt.stat_ui_hits++;
-                }
+                /* Buffer inline prefix so it merges seamlessly with the NPC description run */
+                g_rt.win2_pending_prefix = zh;
+                g_rt.win[2].active = true;
+                g_rt.suppress_printf = true;
+                g_rt.stat_ui_hits++;
             }
             return;
         }
@@ -1466,6 +1489,7 @@ bool WOU_ZH_OnInstruction(void) {
         (g_rt.prof.has_vroomm && cur_cs == g_rt.stub_talkdr_seg && cur_ip == g_rt.prof.off_TalkDriver)) {
         g_rt.win[1].Clear(); /* Clear prior Party/Inventory labels before ShowPortrait() draws portrait */
         g_rt.win[2].Clear();
+        g_rt.win2_pending_prefix.clear();
         g_rt.active_run_start = g_rt.active_run_end = 0xFFFF;
         g_rt.active_run_committed = false;
         g_rt.suppress_win2_script = false;

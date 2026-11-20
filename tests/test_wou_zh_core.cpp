@@ -75,9 +75,20 @@ static void TestUtf8StrictAndCommitGate() {
     assert(r3.lines.size() >= 3);
     for (const auto &ln : r3.lines) {
         assert(ln.width_px <= 144);
-        /* First char of wrapped line must not be forbidden CJK punctuation */
+        /* First char of wrapped line must not be forbidden CJK punctuation; '(' must not strand at EOL */
         if (!ln.chars.empty()) {
-            assert(ln.chars[0].cp != 0xFF0C && ln.chars[0].cp != 0x3002);
+            assert(ln.chars[0].cp != 0xFF0C && ln.chars[0].cp != 0x3002 && ln.chars[0].cp != 0x300D);
+            assert(ln.chars.back().cp != '(');
+        }
+    }
+    /* Regression: closing punct immediately after parenthesized ASCII keyword e.g. 治療(heals)。」 */
+    auto runs_kw = ExpandTemplateToRuns("「印坦亞向{kw:精靈(spirits)}請示，也為病患與傷者進行{kw:治療(heals)}。」", ctx);
+    auto r4 = ValidateAndLayout(runs_kw, 250, SyntheticMeasurer);
+    assert(r4.committed);
+    for (const auto &ln : r4.lines) {
+        if (!ln.chars.empty()) {
+            assert(ln.chars[0].cp != 0x3002 && ln.chars[0].cp != 0x300D);
+            assert(ln.chars.back().cp != '(');
         }
     }
     std::cout << "[PASS] TestUtf8StrictAndCommitGate\n";

@@ -621,25 +621,44 @@ CommitResult ValidateAndLayout(
             continue;
         }
 
-        /* Group consecutive ASCII word characters so English keywords like (spirits) don't split mid-word */
-        if (IsAsciiWordChar(sc.cp)) {
+        /* Group consecutive ASCII word characters and parenthesized ASCII keywords like (spirits)/(heals)
+         * together with any immediately trailing forbidden closing punctuation so '(' never strands at EOL
+         * and '。」「' never start a line orphaned after ')'. */
+        bool start_paren_kw = (sc.cp == '(' && i + 1 < flat.size() && IsAsciiWordChar(flat[i + 1].cp));
+        if (IsAsciiWordChar(sc.cp) || start_paren_kw) {
             size_t j = i;
             int word_w = 0;
+            if (start_paren_kw) {
+                word_w += flat[j].advance_px;
+                ++j;
+            }
             while (j < flat.size() && IsAsciiWordChar(flat[j].cp)) {
                 word_w += flat[j].advance_px;
                 ++j;
             }
-            if (!cur.chars.empty() && cur.width_px + word_w > max_width_px && word_w <= max_width_px) {
+            if (start_paren_kw && j < flat.size() && flat[j].cp == ')') {
+                word_w += flat[j].advance_px;
+                ++j;
+            }
+            /* Include immediately following line-start-forbidden closing punctuation (e.g. 。」 after (heals)) */
+            size_t j_with_punct = j;
+            int word_w_with_punct = word_w;
+            while (j_with_punct < flat.size() && IsLineStartForbiddenCjkPunct(flat[j_with_punct].cp)) {
+                word_w_with_punct += flat[j_with_punct].advance_px;
+                ++j_with_punct;
+            }
+            if (!cur.chars.empty() && cur.width_px + word_w_with_punct > max_width_px &&
+                word_w_with_punct <= max_width_px) {
                 flush_line();
             }
-            for (size_t k = i; k < j; ++k) {
+            for (size_t k = i; k < j_with_punct; ++k) {
                 if (!cur.chars.empty() && cur.width_px + flat[k].advance_px > max_width_px) {
                     flush_line();
                 }
                 cur.chars.push_back(flat[k]);
                 cur.width_px += flat[k].advance_px;
             }
-            i = j;
+            i = j_with_punct;
             continue;
         }
 
@@ -650,15 +669,27 @@ CommitResult ValidateAndLayout(
         }
 
         if (!cur.chars.empty() && cur.width_px + sc.advance_px > max_width_px) {
-            /* Basic CJK kinsoku: if next char is closing punctuation and fits slightly or pull last char down */
-            if (IsLineStartForbiddenCjkPunct(sc.cp) && cur.chars.size() >= 2 &&
-                !IsLineStartForbiddenCjkPunct(cur.chars.back().cp)) {
-                StyledChar moved = cur.chars.back();
-                cur.chars.pop_back();
-                cur.width_px -= moved.advance_px;
-                flush_line();
-                cur.chars.push_back(moved);
-                cur.width_px += moved.advance_px;
+            /* CJK kinsoku: never start a line with closing punctuation (。、，！？」 etc.) */
+            if (IsLineStartForbiddenCjkPunct(sc.cp) && cur.chars.size() >= 2) {
+                /* Pull back trailing closing punctuation + 1 preceding char onto the new line */
+                size_t pull_from = cur.chars.size() - 1;
+                while (pull_from > 1 && IsLineStartForbiddenCjkPunct(cur.chars[pull_from].cp)) {
+                    --pull_from;
+                }
+                if (pull_from > 0) {
+                    std::vector<StyledChar> moved(cur.chars.begin() + pull_from, cur.chars.end());
+                    int moved_w = 0;
+                    for (const auto &m : moved) moved_w += m.advance_px;
+                    cur.chars.erase(cur.chars.begin() + pull_from, cur.chars.end());
+                    cur.width_px -= moved_w;
+                    flush_line();
+                    for (const auto &m : moved) {
+                        cur.chars.push_back(m);
+                        cur.width_px += m.advance_px;
+                    }
+                } else {
+                    flush_line();
+                }
             } else {
                 flush_line();
             }

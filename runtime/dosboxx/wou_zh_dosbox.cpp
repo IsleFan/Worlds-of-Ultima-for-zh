@@ -8,6 +8,7 @@
 #include "wou_zh.h"
 #include "wou_zh_core.h"
 
+#include "bios.h"
 #include "cpu.h"
 #include "dos_inc.h"
 #include "logging.h"
@@ -367,7 +368,20 @@ struct RuntimeState {
 
     FreeTypeFontCache font;
     TranslationPack pack;
+    InputAliasTable aliases;
     GameAdapterProfile prof;
+
+    /* Interactive P4 clickable red keywords & quick-keyword bar hotspots (in surface pixel coords) */
+    struct ClickHotspot {
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        std::string en_keyword;
+        bool is_quick_bar = false;
+    };
+    std::vector<ClickHotspot> win2_hotspots;
+    int mouse_surf_x = -1;
+    int mouse_surf_y = -1;
+    int last_out_w = 640;
+    int last_out_h = 400;
 
     uint16_t active_psp = 0;
     uint16_t load_seg = 0;
@@ -446,7 +460,9 @@ struct RuntimeState {
         last_obj_num = -1;
         last_obj_valid = false;
         for (int i = 0; i < 4; ++i) win[i].Clear();
+        win2_hotspots.clear();
         pack.Clear();
+        aliases.Clear();
     }
 };
 
@@ -1023,14 +1039,16 @@ void FillRect32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
 }
 
 void DrawStyledLine32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
-                      int pen_x, int baseline_y, int clip_x1, int clip_y0, int clip_y1,
+                      int pen_x, int baseline_y, int line_top_y, int line_h_px,
+                      int clip_x1, int clip_y0, int clip_y1,
                       int font_px_size,
                       const StyledLine &line,
                       const WindowOverlay &win,
                       const uint8_t *vga_pal_rgba,
                       unsigned int rs, unsigned int gs, unsigned int bs,
-                      const std::string &extra_ascii = "",
-                      bool draw_cursor = false) {
+                      const std::string &extra_utf8 = "",
+                      bool draw_cursor = false,
+                      bool collect_hotspots = false) {
     uint8_t fg_r = 0, fg_g = 0, fg_b = 0;
     uint8_t kw_r = 180, kw_g = 24, kw_b = 24;
     uint8_t pr_r = 20, pr_g = 40, pr_b = 180;
@@ -1066,13 +1084,45 @@ void DrawStyledLine32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
         pen_x += g.advance_px;
     };
 
+    uint16_t cur_kw = 0;
+    int kw_x0 = 0;
+    auto flush_kw_hotspot = [&](int kw_x1) {
+        if (!collect_hotspots || cur_kw == 0 || cur_kw > line.keywords.size() || kw_x1 <= kw_x0) return;
+        const std::string &en_kw = line.keywords[cur_kw - 1];
+        if (en_kw.empty()) return;
+        RuntimeState::ClickHotspot hs{kw_x0, line_top_y, kw_x1, line_top_y + line_h_px, en_kw, false};
+        g_rt.win2_hotspots.push_back(hs);
+        /* Draw subtle underline on hover so clickable red keywords feel responsive */
+        if (g_rt.mouse_surf_x >= hs.x0 && g_rt.mouse_surf_x < hs.x1 &&
+            g_rt.mouse_surf_y >= hs.y0 && g_rt.mouse_surf_y < hs.y1) {
+            FillRect32(out_base, out_w, out_h, out_pitch,
+                       hs.x0, std::min(clip_y1 - 2, baseline_y + 2),
+                       hs.x1 - hs.x0, std::max(1, line_h_px / 14),
+                       kw_r, kw_g, kw_b, rs, gs, bs);
+        }
+    };
+
     for (const auto &sc : line.chars) {
         if (pen_x >= clip_x1) break;
+        if (collect_hotspots && sc.kw_idx != cur_kw) {
+            flush_kw_hotspot(pen_x);
+            cur_kw = sc.kw_idx;
+            kw_x0 = pen_x;
+        }
         blit_cp(sc.cp, sc.style);
     }
-    for (unsigned char c : extra_ascii) {
-        if (pen_x >= clip_x1) break;
-        blit_cp(uint32_t(c), SpanStyle::Prompt);
+    if (collect_hotspots && cur_kw != 0) {
+        flush_kw_hotspot(pen_x);
+    }
+
+    if (!extra_utf8.empty()) {
+        std::vector<uint32_t> ecps;
+        if (DecodeUtf8Strict(extra_utf8, ecps)) {
+            for (uint32_t cp : ecps) {
+                if (pen_x >= clip_x1) break;
+                if (cp >= 0x20u) blit_cp(cp, SpanStyle::Prompt);
+            }
+        }
     }
     if (draw_cursor && pen_x + 4 < clip_x1) {
         int cur_w = std::max(2, font_px_size / 2);
@@ -1080,6 +1130,91 @@ void DrawStyledLine32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
         FillRect32(out_base, out_w, out_h, out_pitch,
                    pen_x + 1, baseline_y - cur_h + 2, cur_w, cur_h,
                    pr_r, pr_g, pr_b, rs, gs, bs);
+    }
+}
+
+/* Draw sleek bottom Quick-Keyword Bar inside Window 2 while waiting for talk input */
+void DrawQuickKeywordBar32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+                           int rx0, int bar_y0, int rw, int bar_h,
+                           int scale_factor,
+                           const WindowOverlay &win,
+                           const uint8_t *vga_pal_rgba,
+                           unsigned int rs, unsigned int gs, unsigned int bs) {
+    uint8_t bg_r = 160, bg_g = 148, bg_b = 112;
+    uint8_t fg_r = 0, fg_g = 0, fg_b = 0;
+    GetPalRgb(vga_pal_rgba, win.bg_pal, bg_r, bg_g, bg_b);
+    GetPalRgb(vga_pal_rgba, win.fg_pal, fg_r, fg_g, fg_b);
+
+    /* Subtle top separator line */
+    uint8_t sep_r = uint8_t(std::max(0, int(bg_r) - 48));
+    uint8_t sep_g = uint8_t(std::max(0, int(bg_g) - 44));
+    uint8_t sep_b = uint8_t(std::max(0, int(bg_b) - 36));
+    FillRect32(out_base, out_w, out_h, out_pitch, rx0 + scale_factor, bar_y0, rw - 2 * scale_factor, std::max(1, scale_factor / 2),
+               sep_r, sep_g, sep_b, rs, gs, bs);
+
+    struct QuickChip { const char *label; const char *en_kw; };
+    static const QuickChip kChips[5] = {
+        {"F5姓名", "name"},
+        {"F6職業", "job"},
+        {"F7再見", "bye"},
+        {"F8是", "yes"},
+        {"F9否", "no"},
+    };
+
+    int chip_font_px = std::max(11, 5 * scale_factor + scale_factor / 2); /* ~11px@2x, 22px@4x */
+    int gap = std::max(2, scale_factor + 1);
+    int inner_w = rw - 2 * scale_factor;
+    int chip_w = (inner_w - gap * 4) / 5;
+    int chip_y0 = bar_y0 + scale_factor;
+    int chip_h = std::max(12, bar_h - scale_factor - 1);
+    int base_y = chip_y0 + int(chip_h * 0.78);
+
+    for (int i = 0; i < 5; ++i) {
+        int cx0 = rx0 + scale_factor + i * (chip_w + gap);
+        int cx1 = cx0 + chip_w;
+        int cy1 = chip_y0 + chip_h;
+        bool hover = (g_rt.mouse_surf_x >= cx0 && g_rt.mouse_surf_x < cx1 &&
+                      g_rt.mouse_surf_y >= chip_y0 && g_rt.mouse_surf_y < cy1);
+
+        uint8_t pill_r = hover ? uint8_t(std::min(255, int(bg_r) + 34)) : uint8_t(std::max(0, int(bg_r) - 18));
+        uint8_t pill_g = hover ? uint8_t(std::min(255, int(bg_g) + 30)) : uint8_t(std::max(0, int(bg_g) - 18));
+        uint8_t pill_b = hover ? uint8_t(std::min(255, int(bg_b) + 22)) : uint8_t(std::max(0, int(bg_b) - 14));
+        FillRect32(out_base, out_w, out_h, out_pitch, cx0, chip_y0, chip_w, chip_h,
+                   pill_r, pill_g, pill_b, rs, gs, bs);
+
+        /* Thin border */
+        FillRect32(out_base, out_w, out_h, out_pitch, cx0, chip_y0, chip_w, 1, sep_r, sep_g, sep_b, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, cx0, cy1 - 1, chip_w, 1, sep_r, sep_g, sep_b, rs, gs, bs);
+
+        /* Measure & center label */
+        std::vector<uint32_t> cps;
+        if (DecodeUtf8Strict(kChips[i].label, cps)) {
+            int total_w = 0;
+            for (uint32_t cp : cps) total_w += g_rt.font.GetGlyph(chip_font_px, cp).advance_px;
+            int pen_x = cx0 + std::max(1, (chip_w - total_w) / 2);
+            for (uint32_t cp : cps) {
+                const CachedGlyph &g = g_rt.font.GetGlyph(chip_font_px, cp);
+                if (!g.valid) continue;
+                int gx0 = pen_x + g.left;
+                int gy0 = base_y - g.top;
+                for (int r = 0; r < g.height; ++r) {
+                    int dy = gy0 + r;
+                    if (dy < chip_y0 || dy >= cy1 || dy < 0 || dy >= int(out_h)) continue;
+                    uint8_t *dst_row = out_base + size_t(dy) * out_pitch;
+                    const uint8_t *src_row = g.alpha.data() + size_t(r) * size_t(g.width);
+                    for (int c = 0; c < g.width; ++c) {
+                        int dx = gx0 + c;
+                        if (dx < cx0 || dx >= cx1 || dx < 0 || dx >= int(out_w)) continue;
+                        if (src_row[c] > 0) {
+                            BlendPixel32(dst_row + size_t(dx) * 4, fg_r, fg_g, fg_b, src_row[c], rs, gs, bs);
+                        }
+                    }
+                }
+                pen_x += g.advance_px;
+            }
+        }
+
+        g_rt.win2_hotspots.push_back({cx0, chip_y0, cx1, cy1, kChips[i].en_kw, true});
     }
 }
 
@@ -1168,12 +1303,18 @@ void CompositeAllOverlays32(
         }
     }
 
+    g_rt.last_out_w = int(out_w);
+    g_rt.last_out_h = int(out_h);
+    g_rt.win2_hotspots.clear();
+
     double sx = double(out_w) / 320.0;
     double sy = double(out_h) / 200.0;
     int scale_factor = std::max(2, int((out_h + 100) / 200));
     int font_px = 7 * scale_factor; /* 14px @ 640x400 (2x), 28px @ 1280x800 (4x) */
     int line_h_px = 8 * scale_factor; /* 16px @ 2x, 32px @ 4x */
     int baseline_ofs = int(line_h_px * 0.80);
+
+    bool in_gets = (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0);
 
     /* Composite full-rect windows: Window 2 (Talk) and Window 3 (Message Log) */
     for (int widx : {2, 3}) {
@@ -1189,21 +1330,38 @@ void CompositeAllOverlays32(
         GetPalRgb(vga_pal_rgba, w.bg_pal, bg_r, bg_g, bg_b);
         FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, bg_r, bg_g, bg_b, rs, gs, bs);
 
+        bool show_quick_bar = (widx == 2 && in_gets && w.rows >= 6);
+        int bar_h = show_quick_bar ? (line_h_px + scale_factor) : 0;
+        int avail_rows = show_quick_bar ? std::max(1, w.rows - 1) : w.rows;
+        int text_clip_y1 = ry0 + rh - bar_h;
+
         int pad_x = scale_factor;
         int n_lines = int(w.lines.size());
-        int start_ln = (n_lines > w.rows) ? (n_lines - w.rows) : 0;
-        for (int row = 0; row < w.rows && (start_ln + row) < n_lines; ++row) {
+        int start_ln = (n_lines > avail_rows) ? (n_lines - avail_rows) : 0;
+        for (int row = 0; row < avail_rows && (start_ln + row) < n_lines; ++row) {
             bool is_last = (start_ln + row == n_lines - 1);
             int ly = ry0 + row * line_h_px;
+            std::string extra;
+            if (is_last) {
+                extra = !w.ime_buffer.empty() ? w.ime_buffer : w.input_echo;
+                if (!w.ime_hint.empty() && extra.empty()) extra = w.ime_hint;
+            }
             DrawStyledLine32(
                 out_base, out_w, out_h, out_pitch,
-                rx0 + pad_x, ly + baseline_ofs,
-                rx0 + rw - pad_x, ry0, ry0 + rh,
+                rx0 + pad_x, ly + baseline_ofs, ly, line_h_px,
+                rx0 + rw - pad_x, ry0, text_clip_y1,
                 font_px,
                 w.lines[size_t(start_ln + row)],
                 w, vga_pal_rgba, rs, gs, bs,
-                is_last ? w.input_echo : "",
-                is_last && w.show_cursor);
+                extra,
+                is_last && w.show_cursor,
+                (widx == 2 && in_gets));
+        }
+
+        if (show_quick_bar) {
+            DrawQuickKeywordBar32(out_base, out_w, out_h, out_pitch,
+                                  rx0, text_clip_y1, rw, bar_h,
+                                  scale_factor, w, vga_pal_rgba, rs, gs, bs);
         }
 
         RestoreMouseCursorOverRect32(
@@ -1232,7 +1390,7 @@ void CompositeAllOverlays32(
             }
             DrawStyledLine32(
                 out_base, out_w, out_h, out_pitch,
-                text_x, ry0 + baseline_ofs,
+                text_x, ry0 + baseline_ofs, ry0, line_h_px,
                 rx0 + rw, ry0, ry0 + rh,
                 font_px, lbl.line, w1, vga_pal_rgba, rs, gs, bs);
 
@@ -1357,6 +1515,18 @@ void WOU_ZH_OnDosExecute(const char *dos_name, uint16_t psp_seg) {
         g_rt.Log("Pack load REJECT (" + pack_err + ") -> pure English fallback.");
         g_rt.ResetSession();
         return;
+    }
+
+    /* Auto-load sibling input_aliases.json (or explicit WOU_ZH_ALIAS_{SE,MD}) for Chinese IME alias input */
+    std::string alias_path = GetEnvStr((m.game_id == "se") ? "WOU_ZH_ALIAS_SE" : "WOU_ZH_ALIAS_MD");
+    if (alias_path.empty()) {
+        size_t slash = pack_path.find_last_of("/\\");
+        if (slash != std::string::npos) {
+            alias_path = pack_path.substr(0, slash + 1) + "input_aliases.json";
+        }
+    }
+    if (!alias_path.empty() && g_rt.aliases.LoadFromJsonFile(alias_path)) {
+        g_rt.Log("Loaded input aliases (" + std::to_string(g_rt.aliases.Size()) + "): " + alias_path);
     }
 
     g_wou_zh_hooks_active = true;
@@ -1534,4 +1704,167 @@ bool WOU_ZH_WantCompositedCapture(void) {
 unsigned int WOU_ZH_GetCaptureScale(Bitu render_out_w, Bitu render_out_h) {
     if (render_out_w >= 1280 || render_out_h >= 800) return 4;
     return 2;
+}
+
+/* ============================================================================
+ * 8. P4 Interactive Input UX: Clickable Red Keywords, Quick Bar & Chinese IME
+ * ============================================================================ */
+
+namespace {
+
+void InjectKeywordToGuest(const std::string &en_keyword, const std::string &display_label = "") {
+    if (en_keyword.empty()) return;
+    /* Erase any partially typed ASCII characters in CON_gets first */
+    size_t erase_n = std::min<size_t>(g_rt.win[2].input_echo.size(), 6);
+    for (size_t i = 0; i < erase_n; ++i) {
+        BIOS_AddKeyToBuffer(0x0E08); /* Backspace */
+    }
+    /* Inject up to 12 ASCII chars + Enter into DOS BIOS keyboard buffer (max 15 slots) */
+    size_t send_len = std::min<size_t>(en_keyword.size(), 12);
+    for (size_t i = 0; i < send_len; ++i) {
+        unsigned char c = static_cast<unsigned char>(en_keyword[i]);
+        if (c >= 0x20 && c < 0x7F) {
+            BIOS_AddKeyToBuffer(uint16_t(c));
+        }
+    }
+    BIOS_AddKeyToBuffer(0x1C0D); /* Enter */
+    g_rt.win[2].ime_buffer.clear();
+    g_rt.win[2].ime_hint.clear();
+    if (!display_label.empty()) {
+        g_rt.Log("INPUT_INJECT [" + display_label + "] -> " + en_keyword);
+    } else {
+        g_rt.Log("INPUT_INJECT -> " + en_keyword);
+    }
+}
+
+void AppendUtf8Codepoint(std::string &out, uint32_t cp) {
+    if (cp < 0x80u) {
+        out.push_back(char(cp));
+    } else if (cp < 0x800u) {
+        out.push_back(char(0xC0u | (cp >> 6)));
+        out.push_back(char(0x80u | (cp & 0x3Fu)));
+    } else if (cp < 0x10000u) {
+        out.push_back(char(0xE0u | (cp >> 12)));
+        out.push_back(char(0x80u | ((cp >> 6) & 0x3Fu)));
+        out.push_back(char(0x80u | (cp & 0x3Fu)));
+    } else if (cp <= 0x10FFFFu) {
+        out.push_back(char(0xF0u | (cp >> 18)));
+        out.push_back(char(0x80u | ((cp >> 12) & 0x3Fu)));
+        out.push_back(char(0x80u | ((cp >> 6) & 0x3Fu)));
+        out.push_back(char(0x80u | (cp & 0x3Fu)));
+    }
+}
+
+} /* namespace */
+
+bool WOU_ZH_IsInTalkInput(void) {
+    if (!g_wou_zh_hooks_active || !g_rt.win[2].active) return false;
+    return mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0;
+}
+
+void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h) {
+    if (!g_wou_zh_hooks_active || surf_w <= 0 || surf_h <= 0) return;
+    g_rt.mouse_surf_x = (win_x * g_rt.last_out_w) / surf_w;
+    g_rt.mouse_surf_y = (win_y * g_rt.last_out_h) / surf_h;
+}
+
+bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h) {
+    if (!WOU_ZH_IsInTalkInput() || surf_w <= 0 || surf_h <= 0) return false;
+    int sx = (win_x * g_rt.last_out_w) / surf_w;
+    int sy = (win_y * g_rt.last_out_h) / surf_h;
+    g_rt.mouse_surf_x = sx;
+    g_rt.mouse_surf_y = sy;
+
+    for (const auto &hs : g_rt.win2_hotspots) {
+        if (sx >= hs.x0 && sx < hs.x1 && sy >= hs.y0 && sy < hs.y1) {
+            InjectKeywordToGuest(hs.en_keyword, hs.is_quick_bar ? "quick_bar" : "red_keyword");
+            return true;
+        }
+    }
+    return false;
+}
+
+bool WOU_ZH_OnKeyDown(int sdl_sym) {
+    if (!WOU_ZH_IsInTalkInput()) return false;
+
+    /* Quick-Keyword Bar hotkeys: F5=name, F6=job, F7=bye, F8=yes, F9=no (SDL1 286..290 & SDL2 0x4000003E..42) */
+    static const char *kQuickKws[5] = {"name", "job", "bye", "yes", "no"};
+    int fidx = -1;
+    if (sdl_sym >= 286 && sdl_sym <= 290) fidx = sdl_sym - 286;
+    else if (sdl_sym >= 0x4000003E && sdl_sym <= 0x40000042) fidx = sdl_sym - 0x4000003E;
+    if (fidx >= 0 && fidx < 5) {
+        InjectKeywordToGuest(kQuickKws[fidx], "hotkey_F" + std::to_string(5 + fidx));
+        return true;
+    }
+
+    /* Active Chinese IME buffer editing (Backspace / Escape / Enter) */
+    if (!g_rt.win[2].ime_buffer.empty()) {
+        if (sdl_sym == 8 /* SDLK_BACKSPACE */) {
+            PopBackUtf8Char(g_rt.win[2].ime_buffer);
+            g_rt.win[2].ime_hint.clear();
+            return true;
+        }
+        if (sdl_sym == 27 /* SDLK_ESCAPE */) {
+            g_rt.win[2].ime_buffer.clear();
+            g_rt.win[2].ime_hint.clear();
+            return true;
+        }
+        if (sdl_sym == 13 /* SDLK_RETURN */) {
+            std::string en_kw;
+            std::string zh_q = g_rt.win[2].ime_buffer;
+            if (g_rt.aliases.Resolve(zh_q, en_kw)) {
+                InjectKeywordToGuest(en_kw, "ime:" + zh_q);
+            } else {
+                g_rt.Log("IME_UNMAPPED: " + zh_q);
+                g_rt.win[2].ime_buffer.clear();
+                g_rt.win[2].ime_hint = "(無此詞別名，請點紅字)";
+            }
+            return true;
+        }
+    } else if (!g_rt.win[2].ime_hint.empty()) {
+        g_rt.win[2].ime_hint.clear();
+    }
+
+    return false;
+}
+
+bool WOU_ZH_OnImeUtf16(const uint16_t *utf16, int len) {
+    if (!WOU_ZH_IsInTalkInput() || !utf16 || len <= 0) return false;
+    std::string utf8;
+    bool has_non_ascii = false;
+    for (int i = 0; i < len; ++i) {
+        uint32_t cp = utf16[i];
+        if (cp >= 0xD800u && cp <= 0xDBFFu && i + 1 < len) {
+            uint32_t lo = utf16[i + 1];
+            if (lo >= 0xDC00u && lo <= 0xDFFFu) {
+                cp = 0x10000u + (((cp - 0xD800u) << 10) | (lo - 0xDC00u));
+                ++i;
+            }
+        }
+        if (cp >= 0x80u) has_non_ascii = true;
+        if (cp >= 0x20u) AppendUtf8Codepoint(utf8, cp);
+    }
+    if (!has_non_ascii) return false;
+    g_rt.win[2].ime_hint.clear();
+    if (g_rt.win[2].ime_buffer.size() + utf8.size() <= 48) {
+        g_rt.win[2].ime_buffer += utf8;
+    }
+    return true;
+}
+
+bool WOU_ZH_OnImeUtf8(const char *utf8) {
+    if (!WOU_ZH_IsInTalkInput() || !utf8 || !utf8[0]) return false;
+    std::string s(utf8);
+    bool has_non_ascii = false;
+    for (unsigned char c : s) {
+        if (c >= 0x80u) { has_non_ascii = true; break; }
+    }
+    if (!has_non_ascii) return false;
+    std::vector<uint32_t> cps;
+    if (!DecodeUtf8Strict(s, cps)) return false;
+    g_rt.win[2].ime_hint.clear();
+    if (g_rt.win[2].ime_buffer.size() + s.size() <= 48) {
+        g_rt.win[2].ime_buffer += s;
+    }
+    return true;
 }

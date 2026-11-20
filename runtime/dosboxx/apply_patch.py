@@ -168,7 +168,58 @@ def main() -> int:
         "    }",
     )
 
-    # 6. vs/dosbox-x.vcxproj (force /utf-8 for our two UTF-8 C++17 source files on all Windows locales)
+    # 6. src/gui/sdlmain.cpp (P4 interactive input UX: clickable red keywords, quick bar & Chinese IME)
+    sdlmain = target_root / "src" / "gui" / "sdlmain.cpp"
+    patch_once(
+        sdlmain,
+        "WOU_ZH_SDLMAIN_INCLUDE",
+        '#include "render.h"',
+        '#include "render.h"\n#include "../misc/wou_zh.h" /* WOU_ZH_SDLMAIN_INCLUDE */',
+    )
+    patch_once(
+        sdlmain,
+        "WOU_ZH_SDL1_MOUSE",
+        "        case SDL_MOUSEMOTION:\n"
+        "            HandleMouseMotion(&event.motion);\n"
+        "            break;\n"
+        "        case SDL_MOUSEBUTTONDOWN:\n"
+        "        case SDL_MOUSEBUTTONUP:\n"
+        "            HandleMouseButton(&event.button,&event.motion);\n"
+        "            break;",
+        "        case SDL_MOUSEMOTION:\n"
+        "            if (WOU_ZH_HasActiveHooks()) WOU_ZH_OnMouseMove(event.motion.x, event.motion.y, (int)sdl.draw.width, (int)sdl.draw.height); /* WOU_ZH_SDL1_MOUSE */\n"
+        "            HandleMouseMotion(&event.motion);\n"
+        "            break;\n"
+        "        case SDL_MOUSEBUTTONDOWN:\n"
+        "            if (event.button.button == SDL_BUTTON_LEFT && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseClick(event.button.x, event.button.y, (int)sdl.draw.width, (int)sdl.draw.height)) break;\n"
+        "            HandleMouseButton(&event.button,&event.motion);\n"
+        "            break;\n"
+        "        case SDL_MOUSEBUTTONUP:\n"
+        "            HandleMouseButton(&event.button,&event.motion);\n"
+        "            break;",
+    )
+    patch_once(
+        sdlmain,
+        "WOU_ZH_SDL1_IME_AND_HOTKEY",
+        "        case SDL_KEYDOWN:\n"
+        "        case SDL_KEYUP:\n"
+        "            // ignore event alt+tab",
+        "        case SDL_KEYDOWN:\n"
+        "        case SDL_KEYUP:\n"
+        "            if (event.type == SDL_KEYDOWN && WOU_ZH_HasActiveHooks() && WOU_ZH_OnKeyDown((int)event.key.keysym.sym)) break; /* WOU_ZH_SDL1_IME_AND_HOTKEY */\n"
+        "            // ignore event alt+tab",
+    )
+    patch_once(
+        sdlmain,
+        "WOU_ZH_SDL1_FLUSH_IME",
+        "\t\t\t\t\tuint16_t *buff = (uint16_t *)malloc((len + 1)*sizeof(uint16_t)), uname[2];\n"
+        "\t\t\t\t\tSDL_FlushIMString(buff);",
+        "\t\t\t\t\tuint16_t *buff = (uint16_t *)malloc((len + 1)*sizeof(uint16_t)), uname[2];\n"
+        "\t\t\t\t\tSDL_FlushIMString(buff);\n"
+        "\t\t\t\t\tif (WOU_ZH_HasActiveHooks() && WOU_ZH_OnImeUtf16(buff, len)) { free(buff); break; } /* WOU_ZH_SDL1_FLUSH_IME */",
+    )
+
+    # 7. vs/dosbox-x.vcxproj (force /utf-8 for our two UTF-8 C++17 source files on all Windows locales)
     vcxproj = target_root / "vs" / "dosbox-x.vcxproj"
     patch_once(
         vcxproj,

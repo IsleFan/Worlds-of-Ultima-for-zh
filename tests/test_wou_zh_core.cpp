@@ -193,12 +193,53 @@ static void TestRealP2PacksLoadCleanly() {
               << ", MD=" << md_pack.EntryCount() << ")\n";
 }
 
+static void TestInputAliasAndClickableKeywords() {
+    assert(ExtractKeywordAsciiFromLabel("精靈(spirits)") == "spirits");
+    assert(ExtractKeywordAsciiFromLabel("蟻人(Myrmidex)") == "myrmidex");
+    assert(ExtractKeywordAsciiFromLabel("特里奧洛(Triolo)") == "triolo");
+
+    std::string s = "精靈a";
+    PopBackUtf8Char(s);
+    assert(s == "精靈");
+    PopBackUtf8Char(s);
+    assert(s == "精");
+
+    InputAliasTable se_aliases;
+    assert(se_aliases.LoadFromJsonFile("translations/se/input_aliases.json"));
+    assert(se_aliases.Size() >= 100);
+    std::string en;
+    assert(se_aliases.Resolve("精靈", en) && en == "spirits");
+    assert(se_aliases.Resolve("職業", en) && en == "job");
+    assert(se_aliases.Resolve("再見", en) && en == "bye");
+    assert(se_aliases.Resolve("請問關於蟻人", en) && en == "myrmidex");
+    assert(se_aliases.Resolve("spirits", en) && en == "spirits");
+
+    InputAliasTable md_aliases;
+    assert(md_aliases.LoadFromJsonFile("translations/md/input_aliases.json"));
+    assert(md_aliases.Resolve("佛洛伊德", en) && en == "freud");
+    assert(md_aliases.Resolve("火星", en) && en == "mars");
+    assert(!md_aliases.Resolve("庫拉克", en)); /* Cross-game isolation */
+
+    /* Verify clickable kw_idx is preserved through ValidateAndLayout */
+    TokenContext ctx;
+    auto runs = ExpandTemplateToRuns("請問{kw:精靈(spirits)}與{kw:治療(heals)}", ctx);
+    auto cr = ValidateAndLayout(runs, 288, SyntheticMeasurer);
+    assert(cr.committed && !cr.lines.empty());
+    assert(cr.lines[0].keywords.size() == 2);
+    assert(cr.lines[0].keywords[0] == "spirits");
+    assert(cr.lines[0].keywords[1] == "heals");
+
+    std::cout << "[PASS] TestInputAliasAndClickableKeywords (SE=" << se_aliases.Size()
+              << ", MD=" << md_aliases.Size() << ")\n";
+}
+
 int main() {
     TestSha256AndVersionGuard();
     TestUtf8StrictAndCommitGate();
     TestPackLoadingAndContextIsolation();
     TestWindowOverlayLifecycle();
     TestRealP2PacksLoadCleanly();
+    TestInputAliasAndClickableKeywords();
     std::cout << "ALL WOU_ZH_CORE C++ UNIT TESTS PASSED!\n";
     return 0;
 }

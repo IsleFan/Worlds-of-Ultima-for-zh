@@ -59,4 +59,16 @@ bool WOU_ZH_WantCompositedCapture(void);
 /* Desired capture scale factor (2 for 640x400, 4 for 1280x800) based on current scaler. */
 unsigned int WOU_ZH_GetCaptureScale(Bitu render_out_w, Bitu render_out_h);
 
+/* Interactive P4 Input UX hooks (called from sdlmain.cpp event loop). */
+bool WOU_ZH_IsInTalkInput(void);
+void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h);
+/* Returns true if the left click hit a clickable red keyword or quick-keyword pill and injected it. */
+bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h);
+/* Returns true if a shortcut key (F5-F9) or active Chinese IME edit key (Enter/BS/Esc) was consumed. */
+bool WOU_ZH_OnKeyDown(int sdl_sym);
+/* Called when Windows IME commits UTF-16 text (SDL1 SDL_FlushIMString) or UTF-8 (SDL2 SDL_TEXTINPUT).
+ * Returns true if consumed by active WOU talk input buffer. */
+bool WOU_ZH_OnImeUtf16(const uint16_t *utf16, int len);
+bool WOU_ZH_OnImeUtf8(const char *utf8);
+
 #endif /* DOSBOX_WOU_ZH_H */

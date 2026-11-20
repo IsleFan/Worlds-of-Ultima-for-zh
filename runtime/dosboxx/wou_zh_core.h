@@ -44,10 +44,12 @@ struct StyledChar {
     uint32_t cp = 0;
     SpanStyle style = SpanStyle::Normal;
     int advance_px = 0;
+    uint16_t kw_idx = 0; /* 1-based index into StyledLine::keywords when style==Keyword */
 };
 
 struct StyledLine {
     std::vector<StyledChar> chars;
+    std::vector<std::string> keywords; /* English trigger keywords for clickable red spans */
     int width_px = 0;
     bool is_english_fallback = false;
 };
@@ -115,7 +117,30 @@ private:
 struct StyledTokenRun {
     std::string utf8;
     SpanStyle style = SpanStyle::Normal;
+    std::string en_keyword; /* Extracted English keyword for clickable red spans */
 };
+
+/* Bidirectional Chinese->English keyword alias table (loaded from translations/{se,md}/input_aliases.json). */
+class InputAliasTable {
+public:
+    bool LoadFromJsonFile(const std::string &path);
+    bool LoadFromJsonString(const std::string &json_text);
+    void Clear();
+    bool IsLoaded() const { return !zh_to_en_.empty(); }
+    size_t Size() const { return zh_to_en_.size(); }
+
+    /* Resolve a UTF-8 Chinese (or ASCII) input term to its canonical English game keyword. */
+    bool Resolve(const std::string &zh_input, std::string &out_en) const;
+
+private:
+    std::unordered_map<std::string, std::string> zh_to_en_;
+};
+
+/* Extract ASCII English trigger keyword from a {kw:...} label, e.g. "精靈(spirits)" -> "spirits". */
+std::string ExtractKeywordAsciiFromLabel(const std::string &label_utf8);
+
+/* Pop one UTF-8 codepoint from the end of a UTF-8 string (for Backspace in IME buffer). */
+void PopBackUtf8Char(std::string &s);
 
 std::vector<StyledTokenRun> ExpandTemplateToRuns(
     const std::string &tmpl_utf8,
@@ -165,6 +190,10 @@ struct WindowOverlay {
     std::vector<StyledLine> lines;
     /* Live suffix on the last line (e.g. player keyword input in CON_gets). */
     std::string input_echo;
+    /* Live UTF-8 Chinese IME input buffer (resolved via InputAliasTable on Enter). */
+    std::string ime_buffer;
+    /* Short transient hint shown when an unknown Chinese alias is submitted. */
+    std::string ime_hint;
     bool show_cursor = false;
 
     /* Per-span tight labels (used for Window 1 Status/Party/Inventory). */

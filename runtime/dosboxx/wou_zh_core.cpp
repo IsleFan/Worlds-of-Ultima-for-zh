@@ -502,6 +502,139 @@ bool TranslationPack::LookupDirection(const std::string &english_dir,
  * 4. Token & Keyword Markup Expansion
  * ============================================================================ */
 
+std::string ExtractKeywordAsciiFromLabel(const std::string &label_utf8) {
+    /* Extract ASCII word inside "(...)", e.g. "精靈(spirits)" -> "spirits", "蟻人(Myrmidex)" -> "myrmidex". */
+    size_t lp = label_utf8.rfind('(');
+    size_t rp = label_utf8.rfind(')');
+    std::string raw;
+    if (lp != std::string::npos && rp != std::string::npos && rp > lp + 1) {
+        raw = label_utf8.substr(lp + 1, rp - lp - 1);
+    } else {
+        raw = label_utf8;
+    }
+    std::string out;
+    for (unsigned char c : raw) {
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '\'') {
+            out.push_back(char(std::tolower(c)));
+        } else if (c == ' ' && !out.empty()) {
+            break; /* U6/WOU engine matches first word */
+        }
+    }
+    return out;
+}
+
+void PopBackUtf8Char(std::string &s) {
+    while (!s.empty()) {
+        unsigned char b = static_cast<unsigned char>(s.back());
+        s.pop_back();
+        if ((b & 0xC0u) != 0x80u) break; /* stopped at leading byte */
+    }
+}
+
+void InputAliasTable::Clear() {
+    zh_to_en_.clear();
+}
+
+bool InputAliasTable::LoadFromJsonFile(const std::string &path) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return false;
+    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    return LoadFromJsonString(content);
+}
+
+bool InputAliasTable::LoadFromJsonString(const std::string &json_text) {
+    Clear();
+    /* Parse the flat "zh_to_en_aliases": { "中文": "english", ... } object cleanly */
+    size_t key_pos = json_text.find("\"zh_to_en_aliases\"");
+    if (key_pos == std::string::npos) return false;
+    size_t brace_open = json_text.find('{', key_pos);
+    if (brace_open == std::string::npos) return false;
+
+    auto read_json_str = [&](size_t &p, std::string &out) -> bool {
+        while (p < json_text.size() && (json_text[p] == ' ' || json_text[p] == '\t' ||
+                                        json_text[p] == '\r' || json_text[p] == '\n' ||
+                                        json_text[p] == ',' || json_text[p] == ':')) {
+            ++p;
+        }
+        if (p >= json_text.size() || json_text[p] != '"') return false;
+        ++p;
+        out.clear();
+        while (p < json_text.size() && json_text[p] != '"') {
+            if (json_text[p] == '\\' && p + 1 < json_text.size()) {
+                ++p;
+                char esc = json_text[p];
+                if (esc == '"' || esc == '\\' || esc == '/') out.push_back(esc);
+                else if (esc == 'n') out.push_back('\n');
+                else if (esc == 't') out.push_back('\t');
+                else out.push_back(esc);
+            } else {
+                out.push_back(json_text[p]);
+            }
+            ++p;
+        }
+        if (p >= json_text.size() || json_text[p] != '"') return false;
+        ++p;
+        return true;
+    };
+
+    size_t pos = brace_open + 1;
+    while (pos < json_text.size()) {
+        while (pos < json_text.size() && (json_text[pos] == ' ' || json_text[pos] == '\t' ||
+                                          json_text[pos] == '\r' || json_text[pos] == '\n' ||
+                                          json_text[pos] == ',')) {
+            ++pos;
+        }
+        if (pos >= json_text.size() || json_text[pos] == '}') break;
+        std::string k, v;
+        if (!read_json_str(pos, k)) break;
+        if (!read_json_str(pos, v)) break;
+        if (!k.empty() && !v.empty()) {
+            zh_to_en_[k] = ToLowerAscii(v);
+        }
+    }
+    return !zh_to_en_.empty();
+}
+
+bool InputAliasTable::Resolve(const std::string &zh_input, std::string &out_en) const {
+    /* Trim whitespace and full-width punctuation */
+    std::string trimmed = zh_input;
+    while (!trimmed.empty() && (trimmed.front() == ' ' || trimmed.front() == '\t')) trimmed.erase(trimmed.begin());
+    while (!trimmed.empty() && (trimmed.back() == ' ' || trimmed.back() == '\t')) trimmed.pop_back();
+    if (trimmed.empty()) return false;
+
+    /* Exact match first */
+    auto it = zh_to_en_.find(trimmed);
+    if (it != zh_to_en_.end()) {
+        out_en = it->second;
+        return true;
+    }
+
+    /* Pure ASCII fallback pass-through */
+    bool all_ascii = true;
+    for (unsigned char c : trimmed) {
+        if (c >= 0x80u) { all_ascii = false; break; }
+    }
+    if (all_ascii) {
+        out_en = ToLowerAscii(trimmed);
+        return true;
+    }
+
+    /* Longest contained alias match (e.g. "關於精靈" -> "精靈" -> "spirits") */
+    size_t best_len = 0;
+    std::string best_en;
+    for (const auto &kv : zh_to_en_) {
+        if (kv.first.size() > best_len && trimmed.find(kv.first) != std::string::npos) {
+            best_len = kv.first.size();
+            best_en = kv.second;
+        }
+    }
+    if (best_len > 0) {
+        out_en = best_en;
+        return true;
+    }
+    return false;
+}
+
 std::vector<StyledTokenRun> ExpandTemplateToRuns(
     const std::string &tmpl_utf8,
     const TokenContext &ctx,
@@ -529,14 +662,14 @@ std::vector<StyledTokenRun> ExpandTemplateToRuns(
         expanded.push_back(c);
     }
 
-    /* Pass 2: parse inline {kw:...} highlight spans */
+    /* Pass 2: parse inline {kw:...} highlight spans with extracted English click keyword */
     std::vector<StyledTokenRun> runs;
-    auto push_run = [&](const std::string &txt, SpanStyle st) {
+    auto push_run = [&](const std::string &txt, SpanStyle st, const std::string &en_kw = "") {
         if (txt.empty()) return;
-        if (!runs.empty() && runs.back().style == st) {
+        if (!runs.empty() && runs.back().style == st && runs.back().en_keyword == en_kw && st != SpanStyle::Keyword) {
             runs.back().utf8 += txt;
         } else {
-            runs.push_back({txt, st});
+            runs.push_back({txt, st, en_kw});
         }
     };
 
@@ -555,7 +688,8 @@ std::vector<StyledTokenRun> ExpandTemplateToRuns(
             push_run(expanded.substr(kw_start), default_style);
             break;
         }
-        push_run(expanded.substr(kw_start + 4, kw_end - (kw_start + 4)), SpanStyle::Keyword);
+        std::string label = expanded.substr(kw_start + 4, kw_end - (kw_start + 4));
+        push_run(label, SpanStyle::Keyword, ExtractKeywordAsciiFromLabel(label));
         pos = kw_end + 1;
     }
 
@@ -579,16 +713,22 @@ CommitResult ValidateAndLayout(
 
     /* Stage 1: strict UTF-8 decode + glyph existence check on ALL characters */
     std::vector<StyledChar> flat;
+    std::vector<std::string> all_keywords;
     for (const auto &r : runs) {
         std::vector<uint32_t> cps;
         if (!DecodeUtf8Strict(r.utf8, cps)) {
             res.reject_reason = "malformed UTF-8";
             return res;
         }
+        uint16_t kw_id = 0;
+        if (r.style == SpanStyle::Keyword && !r.en_keyword.empty()) {
+            all_keywords.push_back(r.en_keyword);
+            kw_id = uint16_t(all_keywords.size());
+        }
         for (uint32_t cp : cps) {
             if (cp == '\r') continue;
             if (cp == '\n') {
-                flat.push_back({cp, r.style, 0});
+                flat.push_back({cp, r.style, 0, 0});
                 continue;
             }
             if (cp < 0x20u) {
@@ -601,13 +741,14 @@ CommitResult ValidateAndLayout(
                 res.reject_reason = "missing glyph U+" + std::to_string(cp);
                 return res;
             }
-            flat.push_back({cp, r.style, gm.advance_px});
+            flat.push_back({cp, r.style, gm.advance_px, kw_id});
         }
     }
 
     /* Stage 2: word/CJK wrap into lines */
     StyledLine cur;
     auto flush_line = [&]() {
+        cur.keywords = all_keywords;
         res.lines.push_back(std::move(cur));
         cur = StyledLine{};
     };
@@ -728,6 +869,8 @@ void WindowOverlay::Clear() {
     active = false;
     lines.clear();
     input_echo.clear();
+    ime_buffer.clear();
+    ime_hint.clear();
     show_cursor = false;
     panel_labels.clear();
 }

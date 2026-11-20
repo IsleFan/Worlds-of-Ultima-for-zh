@@ -1,54 +1,42 @@
 # Project Status (`docs/STATUS.md`)
 
 ```yaml
-phase: P2
+phase: P3
 status: PASS
-commit: 4c656db69c0ae31db7df6d3d31f9e5906b44ad09
+commit: 69b35bb864b9adb4661396a9a331687ab3563c65
 upstream_revision_manifest: docs/THIRD_PARTY_REGISTER.md
-SE: PASS (P2B live high-res Traditional Chinese PoC verified across C1-C6 @ 2x 640x400 & 4x 1280x800, 117 pack entries, R01/R02/R08/R09/R14 PASS; launcher deferred to P4)
-MD: PASS (P2C live high-res Traditional Chinese PoC verified across C1-C6 @ 2x 640x400 & 4x 1280x800, 123 pack entries, VROOMM stub+0x10 tracking R11 & R01/R08/R09/R14 PASS; launcher deferred to P4)
+SE: PASS (P2 live PoC verified + P3 authority glossary 81 SE/27 common terms + clean-room full corpus inventory 3,993 displayable / 3,514 unique + lint/build/report PASS)
+MD: PASS (P2 live PoC verified + P3 authority glossary 80 MD/27 common terms + clean-room full corpus inventory 5,884 displayable / 5,279 unique incl. 31 MDTEXT books & 6 SCENETXT cutscenes + lint/build/report PASS)
 verified_commands:
-  - "python runtime/dosboxx/apply_patch.py && MSBuild build/dosbox-x-wou/vs/dosbox-x.vcxproj /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 (exit 0)"
-  - "build/test_wou_zh_core.exe (exit 0; 5/5 C++17 core unit tests PASS; SE=117, MD=123 pack entries)"
-  - "python -m unittest discover -s tests -v (exit 0; 4/4 Python unit tests PASS)"
-  - "python tools/p2_verify.py --game all --mode all (exit 0; SE & MD C1-C6 @ 2x/4x + en_fallback + raw_guest PASS)"
-  - "python tools/p2_regression_test.py (exit 0; R01/R14 integrity, R02 corrupt pack fallback, R08 dimensions, R09 SE/MD cross-mode save reload PASS)"
+  - "python -m tools.wou extract --game all (exit 0; SE 5,200 entries / 68 scripts / 2 anomalies; MD 7,820 entries / 99+1 scripts / 3 anomalies)"
+  - "python -m tools.wou lint --game all (exit 0; 188 glossary + 484 entries checked vs jf-openhuninn-2.1.ttf cmap; 0 errors, 3 info warnings)"
+  - "python -m tools.wou build --game all (exit 0; generated translations/manifest.json + se/input_aliases.json 171 + md/input_aliases.json 185)"
+  - "python -m tools.wou report --game all (exit 0; private/corpus/p3_coverage_report.json)"
+  - "python -m unittest discover -s tests -v (exit 0; 11/11 Python unit tests PASS)"
+  - "build/test_wou_zh_core.exe (exit 0; 5/5 C++17 core unit tests PASS)"
   - "python tools/baseline_audit.py audit-tracked (exit 0; 0 policy violations)"
 artifacts:
-  - "docs/phases/P0_REPORT.md"
-  - "docs/phases/P1_REPORT.md"
+  - "docs/authority/AUTHORITY_STYLE_GUIDE.md"
+  - "translations/glossary/authority_glossary.json"
+  - "translations/manifest.json"
+  - "translations/se/input_aliases.json"
+  - "translations/md/input_aliases.json"
+  - "docs/phases/P3_REPORT.md"
+  - "tools/wou/__init__.py"
+  - "tools/wou/__main__.py"
+  - "tools/wou/lzc.py"
+  - "tools/wou/extract.py"
+  - "tools/wou/lint.py"
+  - "tools/wou/build.py"
+  - "tools/wou/report.py"
+  - "tests/test_wou_cli.py"
   - "docs/phases/P2_REPORT.md"
   - "docs/phases/P2_SHOWCASE_INDEX.md"
-  - "docs/hooks/SE_TEXT_PATH.md"
-  - "docs/hooks/MD_TEXT_PATH.md"
-  - "docs/hook_candidates.md"
-  - "docs/decisions/ADR-001-runtime-route.md"
-  - "docs/THIRD_PARTY_REGISTER.md"
-  - "docs/ASSET_POLICY.md"
-  - "NOTICE.md"
-  - "config/game_profiles.json"
-  - "config/local.example.json"
-  - "runtime/common/text_event.py"
-  - "runtime/dosboxx/wou_zh.h"
-  - "runtime/dosboxx/wou_zh_core.h"
-  - "runtime/dosboxx/wou_zh_core.cpp"
-  - "runtime/dosboxx/wou_zh_dosbox.cpp"
-  - "runtime/dosboxx/apply_patch.py"
-  - "translations/se/p2_poc.woupack"
-  - "translations/md/p2_poc.woupack"
-  - "tests/test_text_event.py"
-  - "tests/test_wou_zh_core.cpp"
-  - "tools/baseline_audit.py"
-  - "tools/analyze_dialogue.py"
-  - "tools/wou_probe.py"
-  - "tools/create_chars_and_probe.py"
-  - "tools/synthetic_overlay_smoke.py"
-  - "tools/p2_verify.py"
-  - "tools/p2_regression_test.py"
 blockers: []
 risks:
-  - "Launchers (SAVAGE.EXE / MARTIAN.EXE), full corpus extraction, and non-text image/lever labels remain out of P2 scope and are scheduled for P3/P4."
-  - "SE script 54 (NPC 56 / Kunawo) contains original bad_let encoding anomaly; P3 extractor must preserve and report it explicitly."
-  - "Legacy Borland TC++ 1.00/1.01 + MASM 3.0 absent (PARITY_BUILD_NOT_RUN); Route A does not depend on it."
-next_phase: "P3 (awaiting human visual review and approval of P2 SE/MD real high-res screenshots)"
+  - "P4 bulk translation scale is large (SE 3,514 unique / MD 5,279 unique displayable texts); must be executed in reviewed batches guarded by `tools.wou lint` and authority_glossary.json."
+  - "Launchers (SAVAGE.EXE / MARTIAN.EXE), MD books (MDTEXT.LZC), cutscenes (SCENETXT.LZC), and approved interactive input UX (clickable red keywords + quick bar + Chinese IME alias bridge) are scheduled for P4."
+  - "Image-embedded texts (4 SE LZC / 4 MD LZC incl. MD bottom brass levers) remain explicitly flagged BLOCKED for P4/P5 scope review."
+  - "Original script bytecode anomalies (SE script 54 Kunawo bad_let, SE script 7 Triolo 0x9B, MD TALK.LZC[0] batch artifact, MD script 18 Blood 0xDF) are explicitly recorded and preserved."
+next_phase: "P4 (awaiting human review and sign-off on Authority File & Glossary before launching P4 input UX upgrade and batched full translation)"
 ```

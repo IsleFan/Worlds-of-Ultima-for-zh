@@ -303,6 +303,9 @@ def run_lint(
             findings=res.findings,
         )
         for bad in entry.get("avoid", []):
+            # UI-verb avoid terms (e.g. Look->察看) apply to UI labels, not narrative prose nouns like "觀察" (observation)
+            if entry.get("category") == "ui":
+                continue
             if scope in ("common", "se"):
                 avoid_by_game["se"].append((bad, zh))
             if scope in ("common", "md"):

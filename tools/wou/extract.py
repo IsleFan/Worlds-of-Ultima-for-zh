@@ -28,25 +28,28 @@ from .lzc import (
 
 
 def _load_existing_p2_pack(game: str) -> dict[tuple[str, str], str]:
-    """Load existing verified P2 .woupack translations so extraction seeds them automatically."""
-    pack_path = ROOT / "translations" / game / "p2_poc.woupack"
-    if not pack_path.exists():
-        return {}
+    """Load existing verified packs (wou_zhtw.woupack or p2_poc + batch_*) to seed canonical status."""
+    gdir = ROOT / "translations" / game
+    candidates: list[Path] = []
+    if (gdir / "p2_poc.woupack").exists():
+        candidates.append(gdir / "p2_poc.woupack")
+    candidates.extend(sorted(gdir.glob("batch_*.woupack")))
     mapping: dict[tuple[str, str], str] = {}
-    for raw_ln in pack_path.read_text(encoding="utf-8").splitlines():
-        ln = raw_ln.strip()
-        if not ln or ln.startswith("#") or ln.startswith("@"):
-            continue
-        parts = ln.split("\t")
-        if len(parts) < 4:
-            continue
-        kind, key, _ctx, zh = parts[0], parts[1], parts[2], parts[3]
-        zh = zh.replace("\\n", "\n").replace("\\t", "\t").replace("\\r", "\r").replace("\\\\", "\\")
-        key_unesc = key.replace("\\n", "\n").replace("\\t", "\t").replace("\\r", "\r").replace("\\\\", "\\")
-        if kind in ("dlg_txt", "dlg_pc", "obj_name", "dir"):
-            mapping[(kind, key_unesc.lower())] = zh
-        else:
-            mapping[(kind, key_unesc)] = zh
+    for pack_path in candidates:
+        for raw_ln in pack_path.read_text(encoding="utf-8").splitlines():
+            ln = raw_ln.strip()
+            if not ln or ln.startswith("#") or ln.startswith("@"):
+                continue
+            parts = ln.split("\t")
+            if len(parts) < 4:
+                continue
+            kind, key, _ctx, zh = parts[0], parts[1], parts[2], parts[3]
+            zh = zh.replace("\\n", "\n").replace("\\t", "\t").replace("\\r", "\r").replace("\\\\", "\\")
+            key_unesc = key.replace("\\n", "\n").replace("\\t", "\t").replace("\\r", "\r").replace("\\\\", "\\")
+            if kind in ("dlg_txt", "dlg_pc", "obj_name", "dir"):
+                mapping[(kind, key_unesc.lower())] = zh
+            else:
+                mapping[(kind, key_unesc)] = zh
     return mapping
 
 

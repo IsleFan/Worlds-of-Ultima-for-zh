@@ -56,6 +56,49 @@ def build_input_aliases(game: str, glossary: dict, out_dir: Path) -> Path:
     return out_path
 
 
+def build_merged_pack(game: str, t_root: Path) -> tuple[Path, int, str]:
+    """Merge p2_poc.woupack + all batch_*.woupack into unified translations/{game}/wou_zhtw.woupack."""
+    gdir = t_root / game
+    sources: list[Path] = []
+    poc = gdir / "p2_poc.woupack"
+    if poc.exists():
+        sources.append(poc)
+    for bf in sorted(gdir.glob("batch_*.woupack")):
+        sources.append(bf)
+
+    merged: dict[tuple[str, str], tuple[str, str, str, str]] = {}
+    order: list[tuple[str, str]] = []
+    for sp in sources:
+        for raw_ln in sp.read_text(encoding="utf-8").splitlines():
+            ln = raw_ln.rstrip("\r\n")
+            if not ln.strip() or ln.startswith("#") or ln.startswith("@"):
+                continue
+            parts = ln.split("\t")
+            if len(parts) != 4:
+                continue
+            kind, key, ctx, zh = parts
+            norm_k = (kind, key.lower() if kind in ("dlg_txt", "dlg_pc", "obj_name", "dir") else key)
+            if norm_k not in merged:
+                order.append(norm_k)
+            merged[norm_k] = (kind, key, ctx, zh)
+
+    exp_sha = SUPPORTED_EXES[game]["game_exe"]["sha256"]
+    lines = [
+        "# WOU_ZH_PACK v1",
+        f"@game {game}",
+        f"@exe_sha256 {exp_sha}",
+        f"# Merged unified runtime pack built by {EXTRACTOR_VERSION}",
+    ]
+    for nk in order:
+        kind, key, ctx, zh = merged[nk]
+        lines.append(f"{kind}\t{key}\t{ctx}\t{zh}")
+
+    out_path = gdir / "wou_zhtw.woupack"
+    out_text = "\n".join(lines) + "\n"
+    out_path.write_text(out_text, encoding="utf-8")
+    return out_path, len(order), sha256_bytes(out_path.read_bytes())
+
+
 def run_build(
     games: list[str],
     *,
@@ -63,7 +106,7 @@ def run_build(
     glossary_path: Path | None = None,
     skip_lint: bool = False,
 ) -> dict:
-    """Build public alias tables & versioned manifest after passing QA lint."""
+    """Build unified runtime packs, public alias tables & versioned manifest after passing QA lint."""
     t_root = out_root or (ROOT / "translations")
     if not skip_lint:
         lres = run_lint(games, glossary_path=glossary_path, packs_dir=t_root)
@@ -81,21 +124,11 @@ def run_build(
 
     for g in games:
         alias_path = build_input_aliases(g, glossary, t_root)
-        pack_path = t_root / g / "p2_poc.woupack"
-        pack_entries = 0
-        pack_sha = ""
-        if pack_path.exists():
-            raw = pack_path.read_bytes()
-            pack_sha = sha256_bytes(raw)
-            pack_entries = sum(
-                1
-                for ln in raw.decode("utf-8").splitlines()
-                if ln.strip() and not ln.startswith("#") and not ln.startswith("@")
-            )
+        pack_path, pack_entries, pack_sha = build_merged_pack(g, t_root)
         manifest["games"][g] = {
             "profile_id": SUPPORTED_EXES[g]["game_exe"]["profile_id"],
             "expected_game_exe_sha256": SUPPORTED_EXES[g]["game_exe"]["sha256"],
-            "active_pack": f"{g}/p2_poc.woupack",
+            "active_pack": f"{g}/{pack_path.name}",
             "active_pack_sha256": pack_sha,
             "active_pack_entries": pack_entries,
             "input_aliases": f"{g}/input_aliases.json",

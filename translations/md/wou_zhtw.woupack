@@ -1,0 +1,760 @@
+# WOU_ZH_PACK v1
+@game md
+@exe_sha256 c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3
+# Merged unified runtime pack built by wou-p3-1.0.0
+dlg_txt	2:53c8dc2f26fa356c	spector_desc	一名清瘦、留著深色鬍鬚且眼神慈祥的男子。\n
+dlg_txt	2:0469f4966c6e6a82	spector_greet	「怎麼了，$P？」\n
+dlg_txt	2:a7b12626de312a6c	spector_name_1	「我當然是約翰·史派克特博士。」\n
+dlg_txt	2:02ac4e0f81024797	spector_name_2	「你還好嗎，$P？你要知道，缺氧可是會造成暫時性失憶的……」\n
+dlg_txt	2:b43a6a4b6154bec2	spector_doc	「不必拘禮，直接叫我約翰就好。」\n
+dlg_txt	2:4ffdff78ea75c859	spector_johann	「怎麼了，$P，有什麼我能幫上忙的？」\n
+dlg_txt	2:36360d8ccffa9384	spector_job_1	他咧嘴一笑。\n「就是看著你別惹麻煩呀，$P。」\n
+dlg_txt	2:99d0a2319907e948	spector_job_2	\n「說正經的，眼下我很樂意擔任你在這場探險中的助手。」\n
+dlg_txt	2:666ed8daf551048a	spector_avatar	「沒錯，大家都是這麼稱呼你的。你確定自己身體沒問題嗎？」\n
+dlg_txt	2:bb960da29c85aba5	spector_freud	「確實是個耐人尋味的人物，天資過人。要知道，他最具影響力的幾項研究還沒發表呢。」\n
+dlg_txt	2:c09a19a344e1831a	spector_blood	「其實我對他的研究了解不多，只知道他過去……抱歉，是現在主要以含氧空氣療法醫治病患。」\n
+dlg_txt	2:61ef67f8be469f38	spector_bly_1	「一位極具魅力的女性。你知道她曾獨自環遊世界嗎？」\n
+dlg_txt	2:9ef6252e231d12e6	spector_bly_2	\n「而且還比儒勒·凡爾納小說裡假設的八十天更快完成。在這個時代，她真是獨一無二的人物。」\n
+dlg_txt	2:86b57f46abca6899	spector_garrett_1	「我對蓋瑞特先生了解不多，不過他看起來確實像個道地的西部牛仔，不是嗎？」\n
+dlg_txt	2:ccc19a1884ad0772	spector_garrett_2	\n「我相信帶他同行一定能派上大用場。」\n
+dlg_txt	2:6ebc551d655bad96	spector_tesla_1	「特斯拉是一流的科學家。雖然作風確實不按牌理出牌，但他在電磁學領域締造了許多驚人突破。」\n
+dlg_txt	2:27f8c21d77227750	spector_tesla_2	\n「真慶幸他是站在我們這邊的！」\n他笑了起來。\n
+dlg_txt	2:6ce99f1be6d4e28b	spector_lowell_1	「關於羅威爾舉止反常的傳聞讓我很擔憂，$P。他可是當代首屈一指的科學家。」\n
+dlg_txt	2:8b7adf61d054ed85	spector_lowell_2	\n「但願沒有發生什麼嚴重變故。」\n
+dlg_txt	2:b9cc154b8a5cdcb5	spector_mars_1	「維多利亞時代的假設，似乎與我們現代對這顆紅色星球的認知不太相符，$P。」\n
+dlg_txt	2:0858e36db3c62982	spector_mars_2	\n「我們得看看，究竟是我們的現代科學，還是他們聰明的推測更為準確。」\n
+dlg_txt	2:91934920c0d97a6d	spector_mars_3	他咧嘴一笑，示意你湊近些。\n
+dlg_txt	2:4270c861e1a6b998	spector_mars_4	\n「念在你過往遊歷奇幻世界與科學謎團的經歷，你敢不敢賭一把，這顆火星背後究竟藏著什麼科學真相？」\n
+dlg_txt	2:a355ead8b8fbf40f	spector_bye	「好的，好的，我們待會再聊。」\n
+dlg_txt	2:e113fb776e0e3714	spector_unknown	「你能不能換個方式說呢？」\n
+dlg_txt	3:b61884124a367ffe	nellie_desc	一名年近三十、端莊秀麗且舉止得體的女子。\n
+dlg_txt	3:11736d4679a061e9	nellie_greet	「親愛的$P，很高興再次與你交談。」\n
+dlg_txt	3:2c89123b39655bab	nellie_name	她放下{kw:筆記本(notebook)}並伸出手。\n「我目前使用『奈莉·布萊』這個筆名，不過我的本名是{kw:伊莉莎白·科克倫(Elizabeth)}。」\n
+dlg_txt	3:edf2afda3103fa72	nellie_yes	「有什麼事嗎？」\n
+dlg_txt	3:c9c14610c5d67775	nellie_eliz_1	「雖然我覺得伊莉莎白·科克倫是個好名字，但當我聽見《快訊報》主編哼著史蒂芬·{kw:福斯特(Foster)}的同名曲調後，便決定採用『奈莉·布萊』為筆名。」\n
+dlg_txt	3:9dccbdca5f31f20d	nellie_eliz_2	\n「我覺得這個名字很適合我。」\n
+dlg_txt	3:d679f6540c9c3de9	nellie_job_1	「我為約瑟夫·{kw:普立茲(Pulitzer)}先生旗下的《世界報》擔任記者，我認為那是現今最傑出的報紙。」\n
+dlg_txt	3:21946311b9364dbd	nellie_job_2	\n「或許你讀過我的報導，我曾揭露{kw:布萊克威爾島(Blackwell)}收容所裡病患的悲慘處境。」\n
+dlg_txt	3:d896556b51f89587	nellie_job_3	\n「我甚至親自假扮病患住進那裡，只為第一手見證那些可憐靈魂的苦難。」\n
+dlg_txt	3:8164dacce6c92e63	nellie_pulitzer	「我十分同情普立茲先生，因為他深受視力衰退與失眠之苦。」\n
+dlg_txt	3:4ffad8ccb42fa44d	nellie_bye	「好的，$P，我們稍後再繼續談話吧。」\n
+dlg_txt	3:67c1c81d6e997d42	nellie_unknown	「喔天哪，這件事恐怕我幫不上忙。也許和善的史派克特博士或特斯拉先生能協助你。」\n
+dlg_txt	3:76c4ee88c9619c70	nellie_note_1	布萊小姐翻開筆記本，開始朗讀：\n
+dlg_txt	3:aa7a62a3997ff030	nellie_note_empty	「目前我的筆記裡還沒有未完成的待辦任務！也許我們該找人打聽，看看如何才能協助大家返回地球……」\n
+dlg_txt	3:5edb47b3a3c841c5	nellie_note_close	「我想以上就是目前掌握的所有情報了。」\n奈莉闔上了筆記本。\n
+dlg_txt	16:4cef4347ebd29e3b	tesla_desc	一名俊朗、深色頭髮、目光銳利的年輕男子。\n
+dlg_txt	16:07908e345f5ff81c	tesla_pry	「動手吧，我的朋友，撬開艙門。\n讓我們展開這場偉大的冒險！」\n
+dlg_txt	16:1e5e5e4cbcb444de	tesla_ah	「啊，$P。」\n
+dlg_txt	16:330bff028c37d1cf	tesla_land	「來吧，我的朋友，我們著陸了！\n讓我看看我對著陸點的計算有多精準。」\n\n
+dlg_txt	19:43cf934d4246b628	garrett_desc	一名三十多歲、飽經風霜的男子。\n
+dlg_txt	19:888baa7944ea8af7	garrett_greet	「你好啊，$P，有什麼需要幫忙的嗎？」\n
+dlg_txt	19:8f60997fac9b5100	garrett_pry_g	「我已經把撬棍交給您了，$G。預算裡可沒編列再給第二支啊。」\n
+dlg_txt	19:844382c229dd91e2	garrett_pry_give	「好咧，拿去吧。只要把這玩意卡進門縫用力一撬就行。」\n
+dlg_txt	19:71eb5919296f57ef	garrett_gear	「在動手前，我建議先去貨艙找點保暖衣物和{kw:裝備(gear)}。」\n
+dlg_txt	4:f0a69e49e13d1a11	dibbs_name_g	「報告$G，我是迪布斯，女王陛下黑馬衛隊中尉。」\n
+obj_id	965	md_porthole	舷窗
+obj_name	porthole	md_porthole	舷窗
+obj_name	door	md_door	艙門
+obj_name	hatch	md_hatch	艙蓋
+obj_name	prybar	md_prybar	撬棍
+obj_name	crowbar	md_crowbar	鐵撬
+obj_name	oxium	md_oxium	氧石
+obj_name	coal	md_coal	煤炭
+obj_name	rifle	md_rifle	步槍
+obj_name	revolver	md_revolver	左輪手槍
+obj_name	pistol	md_pistol	手槍
+obj_name	lantern	md_lantern	提燈
+obj_name	lamp	md_lamp	油燈
+obj_name	coat	md_coat	厚大衣
+obj_name	boots	md_boots	長靴
+obj_name	gloves	md_gloves	手套
+obj_name	rubber gloves	md_rgloves	橡膠手套
+obj_name	crate	md_crate	木箱
+obj_name	chest	md_chest	儲物箱
+obj_name	bed	md_bed	臥鋪
+obj_name	chair	md_chair	座椅
+obj_name	table	md_table	桌案
+obj_name	wall	md_wall	艙壁
+obj_name	floor	md_floor	艙板
+obj_name	window	md_window	觀景窗
+obj_name	switch	md_switch	開關
+obj_name	lever	md_lever	拉桿
+obj_name	compass	md_compass	羅盤
+obj_name	watch	md_watch	懷錶
+obj_name	notebook	md_notebook	筆記本
+obj_name	wrench	md_wrench	扳手
+obj_name	hammer	md_hammer	鐵鎚
+obj_name	shovel	md_shovel	鏟子
+obj_name	rope	md_rope	繩索
+obj_name	capsule	md_capsule	太空艙
+ui	2:\nYou say:	md_prompt	\n你說：
+ui	2:\n\nPress any key...	md_anykey	\n\n請按任意鍵繼續...
+ui	2:You see 	md_yousee_dlg	你看見
+ui	3:CMD:Look	md_cmd_look	察看-
+ui	3:CMD:Talk	md_cmd_talk	交談-
+ui	3:CMD:Use	md_cmd_use	使用-
+ui	3:CMD:Get	md_cmd_get	拾取-
+ui	3:CMD:Drop	md_cmd_drop	丟棄-
+ui	3:CMD:Move	md_cmd_move	移動-
+ui	3:CMD:Rest	md_cmd_rest	休息-
+ui	3:CMD:Attack	md_cmd_attack	攻擊-
+ui	3:Pass!\n	md_pass	略過！
+ui	3:Save game? 	md_saveq	儲存進度？
+ui	3:Saving...\n	md_saving	儲存中...
+ui	3:Done.\n	md_done	完成。
+ui	3:Blocked!\n	md_blocked	受阻！
+ui	3:Nothing.\n	md_nothing	空無一物。
+ui	3:what?\n	md_what	什麼？
+ui	3:No effect.\n	md_noeff	沒有效果。
+ui	1:CMND	md_panel_cmnd	指令
+ui	1:RANGE	md_panel_range	遠程
+ui	1:E:	md_panel_e	裝:
+ui	1:I:	md_panel_i	物:
+ui	1:Spector	md_npc_spector	史派克特
+ui	1:Nellie Bly	md_npc_nellie_bly	奈莉·布萊
+ui	1:Nellie_Bly	md_npc_nellie_bly	奈莉·布萊
+ui	1:Tesla	md_npc_tesla	特斯拉
+ui	1:Freud	md_npc_freud	佛洛伊德
+ui	1:Blood	md_npc_blood	布拉德
+ui	1:Garrett	md_npc_garrett	蓋瑞特
+dir	North	dir_n	北
+dir	South	dir_s	南
+dir	East	dir_e	東
+dir	West	dir_w	西
+dir	Northeast	dir_ne	東北
+dir	Northwest	dir_nw	西北
+dir	Southeast	dir_se	東南
+dir	Southwest	dir_sw	西南
+dlg_txt	3:f6ca0357cedd0e2f	nellie_pulitzer_2	\n「他對精彩報導滿懷熱忱，也和我一樣熱愛犀利且能揭露真相的新聞風格。」\n
+dlg_txt	3:9be4f69f8e523475	nellie_foster	「喔，史蒂芬·佛斯特是我所知最具才華的作曲家之一，他的作品在匹茲堡深受歡迎。」\n
+dlg_txt	3:b00053c1bb55cdfc	nellie_world	「《世界報》是一家非常棒的報社。我很感激普立茲先生與科克里爾先生願意給我機會，寫出我對社會的觀察。」\n
+ui	3:Not possible.\n	md_ui_notpos	無法這麼做。
+ui	3:Out of range.\n	md_ui_oor	超出範圍。
+ui	3:Nothing happens.\n	md_ui_nohap	毫無動靜。
+ui	3:Too heavy!\n	md_ui_heavy	太重了！
+ui	3:Can't reach it.\n	md_ui_reach	構不著。
+ui	3:You can't carry that much.\n	md_ui_carry	你背不動這麼多東西。
+ui	3:No one to talk to.\n	md_ui_notalk	這裡沒有可交談的人。
+ui	3:Nobody there.\n	md_ui_nobody	那裡沒有人。
+ui	3:Not while in combat!\n	md_ui_nocmb	戰鬥中無法這樣做！
+ui	3:Resting...\n	md_ui_rest	休息中...
+ui	3:Killed!\n	md_ui_kill	已擊斃！
+ui	3:Missed!\n	md_ui_miss	落空！
+ui	3:Grazed!\n	md_ui_graze	擦傷！
+ui	3:Wounded!\n	md_ui_wound	受傷！
+ui	3:Critical!\n	md_ui_crit	重創！
+ui	3:Locked!\n	md_ui_lock	已上鎖！
+ui	3:Unlocked!\n	md_ui_unlock	已解鎖！
+ui	3:Opened!\n	md_ui_open	已開啟！
+ui	3:Closed!\n	md_ui_close	已關閉！
+ui	3:Empty.\n	md_ui_empty	空的。
+ui	3:You are too far away.\n	md_ui_far	距離太遠了。
+ui	3:Ready.\n	md_ui_ready	已裝備。
+ui	3:Unready.\n	md_ui_unready	已卸下。
+ui	1:SOLO	md_ui_solo	獨行
+ui	1:PARTY	md_ui_party	隊伍
+ui	1:FRONT	md_ui_front	前衛
+ui	1:REAR	md_ui_rear	後衛
+ui	1:FLANK	md_ui_flank	側翼
+ui	1:BERSK	md_ui_bersk	狂暴
+ui	1:RETRT	md_ui_retrt	撤退
+ui	1:ASSLT	md_ui_asslt	突擊
+ui	1:Astaroth	md_npc_astaroth	阿斯塔羅斯
+ui	1:Auctioneer	md_npc_auctioneer	拍賣官
+ui	1:Basichk	md_npc_basichk	巴希克
+ui	1:Bernhardt	md_npc_bernhardt	伯恩哈特
+ui	1:Bikchiz	md_npc_bikchiz	比克奇茲
+ui	1:Bikchiz_	md_npc_bikchiz_	比克奇茲
+ui	1:Buffalo_Bill	md_npc_buffalo_bill	水牛比爾
+ui	1:Buffalo Bill	md_npc_buffalo_bill	水牛比爾
+ui	1:Calamity_Jane	md_npc_calamity_jane	災星簡
+ui	1:Calamity Jane	md_npc_calamity_jane	災星簡
+ui	1:Carnegie	md_npc_carnegie	卡內基
+ui	1:Carver	md_npc_carver	卡弗
+ui	1:Carver_	md_npc_carver_	卡弗
+ui	1:Chaktsaf	md_npc_chaktsaf	查克察夫
+ui	1:Chaktsaf_	md_npc_chaktsaf_	查克察夫
+ui	1:Cheshef	md_npc_cheshef	切謝夫
+ui	1:Cheshef_	md_npc_cheshef_	切謝夫
+ui	1:Chsheket	md_npc_chsheket	奇謝凱特
+ui	1:Chsheket_	md_npc_chsheket_	奇謝凱特
+ui	1:Clanton	md_npc_clanton	克蘭頓
+ui	1:Clemens	md_npc_clemens	克萊門斯
+ui	1:Clemens_	md_npc_clemens_	克萊門斯
+ui	1:Coker	md_npc_coker	柯克
+ui	1:Conveyor	md_npc_conveyor	輸送帶
+ui	1:Cooter	md_npc_cooter	庫特
+ui	1:Curie	md_npc_curie	居禮
+ui	1:Cutter	md_npc_cutter	切割機
+ui	1:Dibbs	md_npc_dibbs	迪布斯
+ui	1:Diver	md_npc_diver	潛水員
+ui	1:Duprey	md_npc_duprey	杜普雷
+ui	1:Duprey_	md_npc_duprey_	杜普雷
+ui	1:Earp	md_npc_earp	厄普
+ui	1:Earp_	md_npc_earp_	厄普
+ui	1:Edison	md_npc_edison	愛迪生
+ui	1:Faulinei	md_npc_faulinei	福萊尼
+ui	1:Fazek	md_npc_fazek	法澤克
+ui	1:Fazek_	md_npc_fazek_	法澤克
+ui	1:Fenton	md_npc_fenton	芬頓
+ui	1:Goldman	md_npc_goldman	高德曼
+ui	1:Gordo	md_npc_gordo	戈多
+ui	1:Hearst	md_npc_hearst	赫斯特
+ui	1:Ironbabe	md_npc_ironbabe	鐵娘子
+ui	1:Jean	md_npc_jean	尚恩
+ui	1:Legrande	md_npc_legrande	勒格朗
+ui	1:Lenin	md_npc_lenin	列寧
+ui	1:Lenin_	md_npc_lenin_	列寧
+ui	1:Lowell	md_npc_lowell	羅威爾
+ui	1:Lowell_	md_npc_lowell_	羅威爾
+ui	1:Machine	md_npc_machine	機器
+ui	1:Marcus	md_npc_marcus	馬庫斯
+ui	1:Marshall	md_npc_marshall	警長
+ui	1:Maurice	md_npc_maurice	莫里斯
+ui	1:Melies	md_npc_melies	梅里愛
+ui	1:Melies_	md_npc_melies_	梅里愛
+ui	1:Miles	md_npc_miles	邁爾斯
+ui	1:Nathaniel	md_npc_nathaniel	納撒尼爾
+ui	1:Nosfentor	md_npc_nosfentor	諾斯芬托
+ui	1:Pashesh	md_npc_pashesh	帕謝什
+ui	1:Pashesh_	md_npc_pashesh_	帕謝什
+ui	1:Peary	md_npc_peary	皮里
+ui	1:Pistol	md_npc_pistol	手槍
+ui	1:Plashef	md_npc_plashef	普拉謝夫
+ui	1:Plashef_	md_npc_plashef_	普拉謝夫
+ui	1:Prektesh	md_npc_prektesh	普雷克特什
+ui	1:Prektesh_	md_npc_prektesh_	普雷克特什
+ui	1:Pukchep	md_npc_pukchep	普克切普
+ui	1:Pukchep_	md_npc_pukchep_	普克切普
+ui	1:Rasputin	md_npc_rasputin	拉斯普丁
+ui	1:Rasputin_	md_npc_rasputin_	拉斯普丁
+ui	1:Raxachk	md_npc_raxachk	拉薩克
+ui	1:Roosevelt	md_npc_roosevelt	羅斯福
+ui	1:Segal	md_npc_segal	西格爾
+ui	1:Shartek	md_npc_shartek	夏泰克
+ui	1:Sherman	md_npc_sherman	謝爾曼
+ui	1:Shikach	md_npc_shikach	希卡奇
+ui	1:Sisik	md_npc_sisik	西西克
+ui	1:Smith	md_npc_smith	史密斯
+ui	1:Spector_	md_npc_spector_	史派克特
+ui	1:Stoker	md_npc_stoker	斯托克
+ui	1:Tarpch	md_npc_tarpch	塔普奇
+ui	1:Tekapesh	md_npc_tekapesh	特卡佩什
+ui	1:Tekapesh_	md_npc_tekapesh_	特卡佩什
+ui	1:Tiffany	md_npc_tiffany	蒂芙尼
+ui	1:Tiffany_	md_npc_tiffany_	蒂芙尼
+ui	1:Tower	md_npc_tower	高塔
+ui	1:Trippet	md_npc_trippet	特里佩特
+ui	1:Wells	md_npc_wells	威爾斯
+ui	1:Wells_	md_npc_wells_	威爾斯
+ui	1:Wisp	md_npc_wisp	精靈火
+ui	1:Xaktsesh	md_npc_xaktsesh	薩克特謝什
+ui	1:Xaktsesh_	md_npc_xaktsesh_	薩克特謝什
+ui	1:Xichak	md_npc_xichak	西查克
+ui	1:Xichak_	md_npc_xichak_	西查克
+ui	1:Yellin	md_npc_yellin	耶林
+obj_name	"sandbar&	md_look_sandbar	沙洲
+obj_name	acid	md_look_acid	強酸
+obj_name	belgian combine	md_look_belgian_combine	比利時聯合農機
+obj_name	cupid's bow and arrows	md_look_cupid_s_bow_and_arrows	邱比特弓箭
+obj_name	dibbs	md_look_dibbs	迪布斯
+obj_name	m60 machine gun	md_look_m60_machine_gun	M60 機關槍
+obj_name	martian tile	md_look_martian_tile	火星地磚
+obj_name	nellie bly	md_look_nellie_bly	奈莉·布萊
+obj_name	nitrogen	md_look_nitrogen	氮肥
+obj_name	nothing	md_look_nothing	空無一物
+obj_name	phosphorous	md_look_phosphorous	磷肥
+obj_name	porcupod	md_look_porcupod	刺莢獸
+obj_name	potash	md_look_potash	鉀肥
+obj_name	raxachk	md_look_raxachk	拉薩克
+obj_name	sherman	md_look_sherman	謝爾曼
+obj_name	tesla's reflector kit	md_look_tesla_s_reflector_kit	特斯拉反射鏡組
+obj_name	accordion	md_look_accordion	手風琴
+obj_name	adding machine	md_look_adding_machine	加法計算機
+obj_name	adventurer	md_look_adventurer	冒險家
+obj_name	adventuress	md_look_adventuress	女冒險家
+obj_name	agrobot	md_look_agrobot	農作機器人
+obj_name	airsquid	md_look_airsquid	氣烏賊
+obj_name	ammonoid	md_look_ammonoid	菊石怪
+obj_name	arctic parka	md_look_arctic_parka	極地大衣
+obj_name	arrow\s	md_look_arrow_s	箭矢
+obj_name	arrow	md_look_arrow	箭矢
+obj_name	arrows	md_look_arrows	箭矢
+obj_name	assembled drill	md_look_assembled_drill	組裝好的鑽探機
+obj_name	axe	md_look_axe	斧頭
+obj_name	azurite stone	md_look_azurite_stone	藍銅礦石
+obj_name	backpack	md_look_backpack	背包
+obj_name	bag	md_look_bag	提袋
+obj_name	ball-peen hammer	md_look_ball_peen_hammer	圓頭鎚
+obj_name	bare rollers	md_look_bare_rollers	空滾輪
+obj_name	barge controller	md_look_barge_controller	駁船控制器
+obj_name	barrel	md_look_barrel	木桶
+obj_name	barrel hoops	md_look_barrel_hoops	桶箍
+obj_name	bench	md_look_bench	長椅
+obj_name	berr/y\ies	md_look_berr_y_ies	漿果
+obj_name	berry	md_look_berry	漿果
+obj_name	berries	md_look_berries	漿果
+obj_name	berry bush	md_look_berry_bush	漿果灌木
+obj_name	big rock	md_look_big_rock	大岩石
+obj_name	blob\s of oxium	md_look_blob_s_of_oxium	氧礦塊
+obj_name	blob of oxium	md_look_blob_of_oxium	氧礦塊
+obj_name	blobs of oxium	md_look_blobs_of_oxium	氧礦塊
+obj_name	block of radium	md_look_block_of_radium	鐳礦塊
+obj_name	blood	md_look_blood	血跡
+obj_name	bloody saber	md_look_bloody_saber	染血軍刀
+obj_name	body	md_look_body	遺體
+obj_name	boiler	md_look_boiler	鍋爐
+obj_name	book	md_look_book	書籍
+obj_name	bottle of green paint	md_look_bottle_of_green_paint	綠漆瓶
+obj_name	bow	md_look_bow	弓
+obj_name	bowl	md_look_bowl	碗
+obj_name	box of cigars	md_look_box_of_cigars	雪茄盒
+obj_name	brass chest	md_look_brass_chest	黃銅箱
+obj_name	brass pipe	md_look_brass_pipe	黃銅管
+obj_name	brass plaque	md_look_brass_plaque	黃銅銘牌
+obj_name	brick	md_look_brick	磚塊
+obj_name	brick wall	md_look_brick_wall	磚牆
+obj_name	bridge	md_look_bridge	橋樑
+obj_name	bridge machinery	md_look_bridge_machinery	橋樑機械
+obj_name	broken agrobot	md_look_broken_agrobot	損毀的農作機器人
+obj_name	broken conveyor belt	md_look_broken_conveyor_belt	斷裂的輸送帶
+obj_name	broken crystal	md_look_broken_crystal	碎裂水晶
+obj_name	broken dream machine	md_look_broken_dream_machine	損壞的夢境機
+obj_name	broken hatch	md_look_broken_hatch	損壞的艙口
+obj_name	broken lens	md_look_broken_lens	破損鏡片
+obj_name	broken oxium geode	md_look_broken_oxium_geode	裂開的氧礦晶洞
+obj_name	broken robot	md_look_broken_robot	損毀的機器人
+obj_name	broken strap	md_look_broken_strap	斷裂皮帶
+obj_name	broken straps	md_look_broken_straps	斷裂的皮帶
+obj_name	broken track	md_look_broken_track	斷裂軌道
+obj_name	bromelioid	md_look_bromelioid	鳳梨怪
+obj_name	bucket of ice	md_look_bucket_of_ice	冰桶
+obj_name	bucket of water	md_look_bucket_of_water	水桶
+obj_name	bulkhead	md_look_bulkhead	艙壁
+obj_name	bushalo	md_look_bushalo	叢牛獸
+obj_name	bushrat	md_look_bushrat	叢林鼠
+obj_name	butterfly-like creature	md_look_butterfly_like_creature	蝶形生物
+obj_name	cabinet	md_look_cabinet	櫃子
+obj_name	cable spool	md_look_cable_spool	電纜捲軸
+obj_name	camera	md_look_camera	相機
+obj_name	can\s of lamp oil	md_look_can_s_of_lamp_oil	燈油罐
+obj_name	can of lamp oil	md_look_can_of_lamp_oil	燈油罐
+obj_name	cans of lamp oil	md_look_cans_of_lamp_oil	燈油罐
+obj_name	canal	md_look_canal	運河
+obj_name	canal worm	md_look_canal_worm	運河蠕蟲
+obj_name	candelabra	md_look_candelabra	燭台
+obj_name	candlestick	md_look_candlestick	蠟燭座
+obj_name	cannon	md_look_cannon	大砲
+obj_name	cap	md_look_cap	便帽
+obj_name	cape	md_look_cape	披風
+obj_name	capsule wall	md_look_capsule_wall	太空艙壁
+obj_name	carpet bag	md_look_carpet_bag	旅行毯包
+obj_name	cask	md_look_cask	大木桶
+obj_name	cave in	md_look_cave_in	塌方落石
+obj_name	cave worm	md_look_cave_worm	洞穴蠕蟲
+obj_name	chalkboard	md_look_chalkboard	黑板
+obj_name	chamber	md_look_chamber	密室
+obj_name	chaps and jeans	md_look_chaps_and_jeans	牛仔皮套褲
+obj_name	chasm	md_look_chasm	深淵裂谷
+obj_name	chip\s of radium	md_look_chip_s_of_radium	鐳礦碎片
+obj_name	chip of radium	md_look_chip_of_radium	鐳礦碎片
+obj_name	chips of radium	md_look_chips_of_radium	鐳礦碎片
+obj_name	chisel	md_look_chisel	鑿子
+obj_name	chunk of ice	md_look_chunk_of_ice	冰塊
+obj_name	cistern	md_look_cistern	蓄水池
+obj_name	cliff	md_look_cliff	峭壁
+obj_name	closed brass trunk	md_look_closed_brass_trunk	關閉的黃銅行李箱
+obj_name	closed door	md_look_closed_door	關閉的門
+obj_name	closed hatch	md_look_closed_hatch	關閉的艙口
+obj_name	cloth jacket	md_look_cloth_jacket	布夾克
+obj_name	clump of rouge berries	md_look_clump_of_rouge_berries	一叢紅漿果
+obj_name	common fellow	md_look_common_fellow	平民男子
+obj_name	control valve	md_look_control_valve	控制閥
+obj_name	controls	md_look_controls	控制儀表
+obj_name	conveyor belt	md_look_conveyor_belt	輸送帶
+obj_name	corner	md_look_corner	轉角
+obj_name	cot	md_look_cot	行軍床
+obj_name	cotton dress	md_look_cotton_dress	棉質洋裝
+obj_name	cotton pants	md_look_cotton_pants	棉褲
+obj_name	cotton work gloves	md_look_cotton_work_gloves	棉質工作手套
+obj_name	couch	md_look_couch	長沙發
+obj_name	covered martain seed	md_look_covered_martain_seed	覆土的火星種子
+obj_name	cowboy	md_look_cowboy	牛仔
+obj_name	cowboy hat	md_look_cowboy_hat	牛仔帽
+obj_name	crack	md_look_crack	裂縫
+obj_name	crater	md_look_crater	隕石坑
+obj_name	creeper	md_look_creeper	蔓藤怪
+obj_name	creeping cactus	md_look_creeping_cactus	爬行仙人掌
+obj_name	crucible	md_look_crucible	坩堝
+obj_name	crumbled wall	md_look_crumbled_wall	坍塌牆垣
+obj_name	crystal glass	md_look_crystal_glass	水晶玻璃
+obj_name	crystal wall	md_look_crystal_wall	水晶牆
+obj_name	cultivator	md_look_cultivator	中耕機
+obj_name	cymbals	md_look_cymbals	鈸
+obj_name	darkness	md_look_darkness	黑暗
+obj_name	dead martian seed	md_look_dead_martian_seed	枯死的火星種子
+obj_name	dead ammonoid	md_look_dead_ammonoid	死亡的菊石怪
+obj_name	dead bushalo	md_look_dead_bushalo	死亡的叢牛獸
+obj_name	dead cave worm	md_look_dead_cave_worm	死亡的洞穴蠕蟲
+obj_name	dead hedgehog	md_look_dead_hedgehog	死亡的刺蝟獸
+obj_name	dead martian	md_look_dead_martian	死亡的火星人
+obj_name	dead plantellope	md_look_dead_plantellope	死亡的植羚獸
+obj_name	dead planther	md_look_dead_planther	死亡的植豹獸
+obj_name	dead proto-martian	md_look_dead_proto_martian	死亡的原始火星人
+obj_name	dead sextelleger	md_look_dead_sextelleger	死亡的六足獸
+obj_name	dead tree	md_look_dead_tree	枯樹
+obj_name	denim jeans	md_look_denim_jeans	牛仔褲
+obj_name	derby	md_look_derby	圓頂硬禮帽
+obj_name	derringer	md_look_derringer	德林傑袖珍手槍
+obj_name	desk	md_look_desk	書桌
+obj_name	devil plant	md_look_devil_plant	惡魔植物
+obj_name	devil pod	md_look_devil_pod	惡魔豆莢
+obj_name	dirt pile	md_look_dirt_pile	土堆
+obj_name	disturbed ground	md_look_disturbed_ground	翻動過的地面
+obj_name	dollar\s	md_look_dollar_s	美元
+obj_name	dollar	md_look_dollar	美元
+obj_name	dollars	md_look_dollars	美元
+obj_name	door frame	md_look_door_frame	門框
+obj_name	doorway	md_look_doorway	門道
+obj_name	drawbridge	md_look_drawbridge	吊橋
+obj_name	dream machine	md_look_dream_machine	夢境機
+obj_name	dream teleporter	md_look_dream_teleporter	夢境傳送器
+obj_name	dreamstuff	md_look_dreamstuff	夢境質
+obj_name	dreamstuff hoard	md_look_dreamstuff_hoard	夢境質儲堆
+obj_name	drill	md_look_drill	鑽頭
+obj_name	drill cart	md_look_drill_cart	鑽探車
+obj_name	drive wheel	md_look_drive_wheel	驅動輪
+obj_name	driving gloves	md_look_driving_gloves	駕駛手套
+obj_name	drum	md_look_drum	鼓
+obj_name	dune	md_look_dune	沙丘
+obj_name	dust devil	md_look_dust_devil	塵捲風怪
+obj_name	duster	md_look_duster	長版防塵大衣
+obj_name	earth	md_look_earth	泥土
+obj_name	earthen wall	md_look_earthen_wall	土牆
+obj_name	electric belt	md_look_electric_belt	電療腰帶
+obj_name	elephant gun	md_look_elephant_gun	獵象步槍
+obj_name	elephant gun round\s	md_look_elephant_gun_round_s	獵象槍子彈
+obj_name	elephant gun round	md_look_elephant_gun_round	獵象槍子彈
+obj_name	elephant gun rounds	md_look_elephant_gun_rounds	獵象槍子彈
+obj_name	empty bucket	md_look_empty_bucket	空桶
+obj_name	empty jar	md_look_empty_jar	空瓶罐
+obj_name	endless void	md_look_endless_void	無盡虛空
+obj_name	exit	md_look_exit	出口
+obj_name	fan-shaped plant	md_look_fan_shaped_plant	扇形植物
+obj_name	fine china plate	md_look_fine_china_plate	精緻瓷盤
+obj_name	fire	md_look_fire	火焰
+obj_name	flower	md_look_flower	花朵
+obj_name	flywheel	md_look_flywheel	飛輪
+obj_name	folded tent	md_look_folded_tent	收折的帳篷
+obj_name	footbags	md_look_footbags	保暖腳套
+obj_name	footbath	md_look_footbath	足浴盆
+obj_name	fountain	md_look_fountain	噴泉
+obj_name	freeze ray gun	md_look_freeze_ray_gun	冷凍射線槍
+obj_name	furnace	md_look_furnace	熔爐
+obj_name	gas lamp	md_look_gas_lamp	瓦斯燈
+obj_name	gaslight flame	md_look_gaslight_flame	瓦斯燈火
+obj_name	gate	md_look_gate	大門
+obj_name	gears	md_look_gears	齒輪組
+obj_name	gentleman	md_look_gentleman	紳士
+obj_name	giant maw	md_look_giant_maw	巨口怪
+obj_name	glass pitcher	md_look_glass_pitcher	玻璃水壺
+obj_name	glass roof	md_look_glass_roof	玻璃穹頂
+obj_name	glow worm	md_look_glow_worm	螢光蟲
+obj_name	gong	md_look_gong	銅鑼
+obj_name	gong hammer	md_look_gong_hammer	鑼槌
+obj_name	ground	md_look_ground	地面
+obj_name	half-open door	md_look_half_open_door	半開的門
+obj_name	hand drill	md_look_hand_drill	手搖鑽
+obj_name	hand mirror	md_look_hand_mirror	手鏡
+obj_name	hard-shelled plant	md_look_hard_shelled_plant	硬殼植物
+obj_name	hatchet	md_look_hatchet	短斧
+obj_name	headgear	md_look_headgear	頭戴裝備
+obj_name	heart stone	md_look_heart_stone	心石
+obj_name	heat ray gun	md_look_heat_ray_gun	熱能射線槍
+obj_name	hedge	md_look_hedge	樹籬
+obj_name	hedgehog	md_look_hedgehog	刺蝟獸
+obj_name	hip boots	md_look_hip_boots	長筒涉水靴
+obj_name	hit	md_look_hit	命中點
+obj_name	hitching post	md_look_hitching_post	拴馬柱
+obj_name	hive	md_look_hive	巢穴
+obj_name	hoe	md_look_hoe	鋤頭
+obj_name	hole	md_look_hole	坑洞
+obj_name	hole in the ice	md_look_hole_in_the_ice	冰洞
+obj_name	horse	md_look_horse	馬匹
+obj_name	huge lump of coal	md_look_huge_lump_of_coal	大塊煤炭
+obj_name	huge red spot	md_look_huge_red_spot	巨大紅斑
+obj_name	human reflection	md_look_human_reflection	人類倒影
+obj_name	ice	md_look_ice	冰層
+obj_name	ice cave	md_look_ice_cave	冰洞
+obj_name	ichor	md_look_ichor	膿液
+obj_name	injector	md_look_injector	注射器
+obj_name	inkwell	md_look_inkwell	墨水瓶
+obj_name	interior wall	md_look_interior_wall	內牆
+obj_name	invisible surface	md_look_invisible_surface	隱形表面
+obj_name	iron ore	md_look_iron_ore	鐵礦石
+obj_name	iron wall	md_look_iron_wall	鐵牆
+obj_name	janitor	md_look_janitor	工友
+obj_name	jumping bean	md_look_jumping_bean	跳豆怪
+obj_name	kerchief	md_look_kerchief	領巾
+obj_name	king	md_look_king	國王
+obj_name	knife	md_look_knife	小刀
+obj_name	lady	md_look_lady	淑女
+obj_name	lady's silk gloves	md_look_lady_s_silk_gloves	淑女絲質手套
+obj_name	lamp post	md_look_lamp_post	路燈柱
+obj_name	large sack	md_look_large_sack	大麻袋
+obj_name	lead box	md_look_lead_box	鉛盒
+obj_name	lens holder	md_look_lens_holder	鏡片架
+obj_name	lit candelabra	md_look_lit_candelabra	點燃的燭台
+obj_name	lit candle	md_look_lit_candle	點燃的蠟燭
+obj_name	lit lantern	md_look_lit_lantern	點燃的提燈
+obj_name	lit oil lamp	md_look_lit_oil_lamp	點燃的油燈
+obj_name	lit torch	md_look_lit_torch	燃燒的火把
+obj_name	live martian seed	md_look_live_martian_seed	活的火星種子
+obj_name	locked brass trunk	md_look_locked_brass_trunk	上鎖的黃銅行李箱
+obj_name	locked obsidian box	md_look_locked_obsidian_box	上鎖的黑曜石盒
+obj_name	machete	md_look_machete	開山刀
+obj_name	machinery	md_look_machinery	機械設備
+obj_name	magical healing elixir	md_look_magical_healing_elixir	神奇療癒靈藥
+obj_name	mailbox	md_look_mailbox	郵筒
+obj_name	man	md_look_man	男子
+obj_name	man in white	md_look_man_in_white	白衣男子
+obj_name	man's shoes	md_look_man_s_shoes	男用皮鞋
+obj_name	manuscript	md_look_manuscript	手稿
+obj_name	map	md_look_map	地圖
+obj_name	marble tile	md_look_marble_tile	大理石磚
+obj_name	marker flag	md_look_marker_flag	標記旗
+obj_name	martian	md_look_martian	火星人
+obj_name	martian barge	md_look_martian_barge	火星駁船
+obj_name	martian clock	md_look_martian_clock	火星時鐘
+obj_name	martian hoe	md_look_martian_hoe	火星鋤頭
+obj_name	martian jewelry	md_look_martian_jewelry	火星珠寶
+obj_name	martian pick	md_look_martian_pick	火星十字鎬
+obj_name	martian pitchfork	md_look_martian_pitchfork	火星乾草叉
+obj_name	martian pod	md_look_martian_pod	火星莢艙
+obj_name	martian rake	md_look_martian_rake	火星耙子
+obj_name	martian reflection	md_look_martian_reflection	火星人倒影
+obj_name	martian ritual pod knife	md_look_martian_ritual_pod_knife	火星儀式莢刀
+obj_name	martian scythe	md_look_martian_scythe	火星鐮刀
+obj_name	martian shovel	md_look_martian_shovel	火星鏟子
+obj_name	martian spoon	md_look_martian_spoon	火星湯匙
+obj_name	martian wheel barrow	md_look_martian_wheel_barrow	火星獨輪車
+obj_name	masonic symbol	md_look_masonic_symbol	共濟會徽記
+obj_name	match\es	md_look_match_es	火柴
+obj_name	match	md_look_match	火柴
+obj_name	matches	md_look_matches	火柴
+obj_name	mechanical man	md_look_mechanical_man	機械人
+obj_name	metal wall	md_look_metal_wall	金屬牆
+obj_name	metal woman	md_look_metal_woman	機械女子
+obj_name	microscope	md_look_microscope	顯微鏡
+obj_name	military helmet	md_look_military_helmet	軍用頭盔
+obj_name	mine entrance	md_look_mine_entrance	礦坑入口
+obj_name	mine exit	md_look_mine_exit	礦坑出口
+obj_name	minotaur	md_look_minotaur	牛頭怪
+obj_name	monster footprints	md_look_monster_footprints	怪物腳印
+obj_name	mortar and pestle	md_look_mortar_and_pestle	研缽與杵
+obj_name	muffler	md_look_muffler	圍巾
+obj_name	mug	md_look_mug	馬克杯
+obj_name	needle	md_look_needle	細針
+obj_name	note	md_look_note	便條
+obj_name	obelisk	md_look_obelisk	方尖碑
+obj_name	obsidian box	md_look_obsidian_box	黑曜石盒
+obj_name	obsidian tile	md_look_obsidian_tile	黑曜石地磚
+obj_name	oil	md_look_oil	機油
+obj_name	oil lamp	md_look_oil_lamp	油燈
+obj_name	open martian pod	md_look_open_martian_pod	開啟的火星莢艙
+obj_name	open barrel	md_look_open_barrel	打開的木桶
+obj_name	open brass trunk	md_look_open_brass_trunk	打開的黃銅行李箱
+obj_name	open crate	md_look_open_crate	打開的木箱
+obj_name	open door	md_look_open_door	敞開的門
+obj_name	open hatch	md_look_open_hatch	開啟的艙口
+obj_name	oxium bin	md_look_oxium_bin	氧礦儲槽
+obj_name	oxium geode	md_look_oxium_geode	氧礦晶洞
+obj_name	oxy leech	md_look_oxy_leech	吸氧蛭
+obj_name	oxygenated air bottle\s	md_look_oxygenated_air_bottle_s	含氧氣瓶
+obj_name	oxygenated air bottle	md_look_oxygenated_air_bottle	含氧氣瓶
+obj_name	oxygenated air bottles	md_look_oxygenated_air_bottles	含氧氣瓶
+obj_name	oxygenated air machine	md_look_oxygenated_air_machine	製氧機
+obj_name	page\s	md_look_page_s	書頁
+obj_name	page	md_look_page	書頁
+obj_name	pages	md_look_pages	書頁
+obj_name	panel	md_look_panel	面板
+obj_name	phlogistonite cannister	md_look_phlogistonite_cannister	燃素礦罐
+obj_name	photograph	md_look_photograph	照片
+obj_name	pick	md_look_pick	十字鎬
+obj_name	piece\s of dirt money	md_look_piece_s_of_dirt_money	泥土幣
+obj_name	piece of dirt money	md_look_piece_of_dirt_money	泥土幣
+obj_name	pieces of dirt money	md_look_pieces_of_dirt_money	泥土幣
+obj_name	pigment jar	md_look_pigment_jar	顏料罐
+obj_name	pile of coal	md_look_pile_of_coal	煤炭堆
+obj_name	pile of iron ore	md_look_pile_of_iron_ore	鐵礦堆
+obj_name	pile of rocks	md_look_pile_of_rocks	碎石堆
+obj_name	pipe organ	md_look_pipe_organ	管風琴
+obj_name	pipes	md_look_pipes	管線
+obj_name	pistol round\s	md_look_pistol_round_s	手槍子彈
+obj_name	pistol round	md_look_pistol_round	手槍子彈
+obj_name	pistol rounds	md_look_pistol_rounds	手槍子彈
+obj_name	piston	md_look_piston	活塞
+obj_name	pitcher	md_look_pitcher	水壺
+obj_name	pitchfork	md_look_pitchfork	乾草叉
+obj_name	pith helmet	md_look_pith_helmet	探險軟木盔
+obj_name	place setting	md_look_place_setting	餐具擺設
+obj_name	plank	md_look_plank	木板
+obj_name	plant	md_look_plant	植物
+obj_name	plantellope	md_look_plantellope	植羚獸
+obj_name	planther	md_look_planther	植豹獸
+obj_name	pliers	md_look_pliers	鉗子
+obj_name	plug of chewing tobacco	md_look_plug_of_chewing_tobacco	嚼菸塊
+obj_name	pocketwatch	md_look_pocketwatch	懷錶
+obj_name	pod devil	md_look_pod_devil	莢魔怪
+obj_name	pod plant	md_look_pod_plant	莢果植物
+obj_name	polar ice	md_look_polar_ice	極地冰層
+obj_name	pool cue	md_look_pool_cue	撞球桿
+obj_name	pool table	md_look_pool_table	撞球桌
+obj_name	poor monk	md_look_poor_monk	清貧修士
+obj_name	power cable	md_look_power_cable	電力電纜
+obj_name	power unit	md_look_power_unit	電力組件
+obj_name	proto martian	md_look_proto_martian	原始火星人
+obj_name	pry bar	md_look_pry_bar	撬棍
+obj_name	pump	md_look_pump	幫浦
+obj_name	rail car	md_look_rail_car	軌道車
+obj_name	rail stop	md_look_rail_stop	軌道止檔
+obj_name	rail switch	md_look_rail_switch	軌道轉轍器
+obj_name	rail switch control	md_look_rail_switch_control	轉轍控制器
+obj_name	rails	md_look_rails	鐵軌
+obj_name	rake	md_look_rake	耙子
+obj_name	rat killer	md_look_rat_killer	滅鼠藥
+obj_name	realizer	md_look_realizer	具現儀
+obj_name	red cape	md_look_red_cape	紅披風
+obj_name	red throw rug	md_look_red_throw_rug	紅地毯
+obj_name	reflective surface	md_look_reflective_surface	反光鏡面
+obj_name	repaired belt	md_look_repaired_belt	修好的輸送帶
+obj_name	replacement track	md_look_replacement_track	備用鐵軌
+obj_name	riding boots	md_look_riding_boots	馬靴
+obj_name	rifle round\s	md_look_rifle_round_s	步槍子彈
+obj_name	rifle round	md_look_rifle_round	步槍子彈
+obj_name	rifle rounds	md_look_rifle_rounds	步槍子彈
+obj_name	rivet gun	md_look_rivet_gun	鉚釘槍
+obj_name	rock	md_look_rock	岩石
+obj_name	rockworm	md_look_rockworm	岩蟲
+obj_name	rockworm base	md_look_rockworm_base	岩蟲巢座
+obj_name	rockworm casing	md_look_rockworm_casing	岩蟲外殼
+obj_name	rocky ground	md_look_rocky_ground	碎石地面
+obj_name	rubber	md_look_rubber	橡膠
+obj_name	ruble\s	md_look_ruble_s	盧布
+obj_name	ruble	md_look_ruble	盧布
+obj_name	rubles	md_look_rubles	盧布
+obj_name	ruby lens	md_look_ruby_lens	紅寶石透鏡
+obj_name	ruby slippers	md_look_ruby_slippers	紅寶石舞鞋
+obj_name	rug	md_look_rug	地毯
+obj_name	rusted hatch	md_look_rusted_hatch	生鏽的艙口
+obj_name	saber	md_look_saber	軍刀
+obj_name	sack of flour	md_look_sack_of_flour	麵粉袋
+obj_name	sack of grain	md_look_sack_of_grain	穀物袋
+obj_name	sand trapper	md_look_sand_trapper	沙阱怪
+obj_name	sap	md_look_sap	樹液
+obj_name	saw	md_look_saw	鋸子
+obj_name	scientist	md_look_scientist	科學家
+obj_name	scroll	md_look_scroll	捲軸
+obj_name	scroll pad	md_look_scroll_pad	捲軸墊
+obj_name	scythe	md_look_scythe	鐮刀
+obj_name	sealed wooden crate	md_look_sealed_wooden_crate	密封木箱
+obj_name	severed tentacle	md_look_severed_tentacle	斷裂觸手
+obj_name	sextant	md_look_sextant	六分儀
+obj_name	sextelleger	md_look_sextelleger	六足獸
+obj_name	shadowlord	md_look_shadowlord	暗影領主
+obj_name	sheepskin jacket	md_look_sheepskin_jacket	羊皮夾克
+obj_name	sheet music	md_look_sheet_music	樂譜
+obj_name	shotgun	md_look_shotgun	霰彈槍
+obj_name	shotgun shell\s	md_look_shotgun_shell_s	霰彈槍子彈
+obj_name	shotgun shell	md_look_shotgun_shell	霰彈槍子彈
+obj_name	shotgun shells	md_look_shotgun_shells	霰彈槍子彈
+obj_name	silk scarf	md_look_silk_scarf	絲巾
+obj_name	sledge hammer	md_look_sledge_hammer	長柄大鎚
+obj_name	sleeping person	md_look_sleeping_person	沉睡的人
+obj_name	sling	md_look_sling	投石索
+obj_name	sling stone\s	md_look_sling_stone_s	投石子彈
+obj_name	sling stone	md_look_sling_stone	投石子彈
+obj_name	sling stones	md_look_sling_stones	投石子彈
+obj_name	sloping ground	md_look_sloping_ground	斜坡地面
+obj_name	small crater	md_look_small_crater	小隕石坑
+obj_name	small pouch	md_look_small_pouch	小皮袋
+obj_name	small table	md_look_small_table	小桌
+obj_name	smashed rail car	md_look_smashed_rail_car	撞毀的軌道車
+obj_name	smooth surface	md_look_smooth_surface	光滑表面
+obj_name	something you shouldn't	md_look_something_you_shouldn_t	不該看見的東西
+obj_name	space cannon	md_look_space_cannon	太空巨砲
+obj_name	space capsule	md_look_space_capsule	太空艙
+obj_name	sparking cable	md_look_sparking_cable	冒火花的電纜
+obj_name	spectacles	md_look_spectacles	眼鏡
+obj_name	spikes	md_look_spikes	尖刺
+obj_name	spittoon	md_look_spittoon	痰盂
+obj_name	spray gun	md_look_spray_gun	噴槍
+obj_name	sprayer system	md_look_sprayer_system	噴灑系統
+obj_name	spyglass	md_look_spyglass	單筒望遠鏡
+obj_name	stairs down	md_look_stairs_down	向下階梯
+obj_name	stairs up	md_look_stairs_up	向上階梯
+obj_name	stalagmites	md_look_stalagmites	石筍群
+obj_name	steam leak	md_look_steam_leak	蒸氣洩漏處
+obj_name	steamer trunk	md_look_steamer_trunk	蒸汽船行李箱
+obj_name	steel cannonballs	md_look_steel_cannonballs	鋼製砲彈
+obj_name	strange rock	md_look_strange_rock	奇異岩石
+obj_name	strange saw	md_look_strange_saw	奇異鋸具
+obj_name	strange sculpture	md_look_strange_sculpture	奇異雕塑
+obj_name	student	md_look_student	學生
+obj_name	stylus	md_look_stylus	鐵筆
+obj_name	support beam	md_look_support_beam	支撐樑
+obj_name	switch bar	md_look_switch_bar	切換桿
+obj_name	tall plant	md_look_tall_plant	高大植物
+obj_name	tamborine	md_look_tamborine	鈴鼓
+obj_name	tent	md_look_tent	帳篷
+obj_name	tent door	md_look_tent_door	帳篷入口
+obj_name	tentacle	md_look_tentacle	觸手
+obj_name	thigh boots	md_look_thigh_boots	高筒長靴
+obj_name	thread	md_look_thread	縫線
+obj_name	throw rug	md_look_throw_rug	小地毯
+obj_name	tiffany lens	md_look_tiffany_lens	蒂芙尼彩繪透鏡
+obj_name	tinder box	md_look_tinder_box	火絨盒
+obj_name	tobacco spittle	md_look_tobacco_spittle	菸草漬
+obj_name	tongs	md_look_tongs	鐵鉗
+obj_name	torch\es	md_look_torch_es	火把
+obj_name	torch	md_look_torch	火把
+obj_name	torches	md_look_torches	火把
+obj_name	tower	md_look_tower	高塔
+obj_name	tower top	md_look_tower_top	塔頂
+obj_name	track	md_look_track	鐵軌
+obj_name	track crossing	md_look_track_crossing	鐵軌交叉口
+obj_name	tracking motor	md_look_tracking_motor	追蹤馬達
+obj_name	tree	md_look_tree	樹木
+obj_name	tree stump	md_look_tree_stump	樹樁
+obj_name	turntable	md_look_turntable	轉車盤
+obj_name	unconscious martian	md_look_unconscious_martian	昏迷的火星人
+obj_name	undeveloped photograph	md_look_undeveloped_photograph	未沖洗的照片
+obj_name	uniformed man	md_look_uniformed_man	身穿制服的男子
+obj_name	vein of coal	md_look_vein_of_coal	煤礦脈
+obj_name	vertical boiler	md_look_vertical_boiler	直立式鍋爐
+obj_name	vine	md_look_vine	藤蔓
+obj_name	water	md_look_water	水域
+obj_name	weed killer	md_look_weed_killer	除草劑
+obj_name	weed sprayer	md_look_weed_sprayer	除草噴霧器
+obj_name	welding gloves	md_look_welding_gloves	焊接手套
+obj_name	wine bottle	md_look_wine_bottle	葡萄酒瓶
+obj_name	winged shoes	md_look_winged_shoes	飛翼鞋
+obj_name	wisp	md_look_wisp	精靈火
+obj_name	woman	md_look_woman	女子
+obj_name	woman's shoes	md_look_woman_s_shoes	女用皮鞋
+obj_name	wooden crate	md_look_wooden_crate	木箱
+obj_name	wool dress	md_look_wool_dress	羊毛洋裝
+obj_name	wool mittens	md_look_wool_mittens	羊毛連指手套
+obj_name	wool overcoat	md_look_wool_overcoat	羊毛大衣
+obj_name	wool pants	md_look_wool_pants	羊毛長褲
+obj_name	wool sweater	md_look_wool_sweater	羊毛毛衣
+obj_name	work gloves	md_look_work_gloves	工作手套
+obj_name	worm grass	md_look_worm_grass	蠕蟲草
+obj_name	wormsbane plant	md_look_wormsbane_plant	驅蟲草
+obj_name	wormsbane seed\s	md_look_wormsbane_seed_s	驅蟲草種子
+obj_name	wormsbane seed	md_look_wormsbane_seed	驅蟲草種子
+obj_name	wormsbane seeds	md_look_wormsbane_seeds	驅蟲草種子
+obj_name	young pod plant	md_look_young_pod_plant	幼年莢果植物
+obj_name	young woman	md_look_young_woman	年輕女子
+obj_name	your mother	md_look_your_mother	你的母親
+obj_name	yourself	md_look_yourself	你自己

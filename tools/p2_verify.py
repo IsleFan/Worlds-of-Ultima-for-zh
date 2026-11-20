@@ -94,11 +94,17 @@ def run_se_p2(mode: str = "zh2x") -> dict:
     wou_log = ev_dir / f"se_{mode}_wou_zh.log"
     make_p2_conf(conf, ev_dir / f"se_{mode}_dosbox.log", se_work, "SAVAGE", "GAME.EXE", scale_4x=(mode == "zh4x"))
 
+    se_pack = ROOT / "translations" / "se" / "wou_zhtw.woupack"
+    if not se_pack.exists():
+        se_pack = ROOT / "translations" / "se" / "p2_poc.woupack"
+    md_pack = ROOT / "translations" / "md" / "wou_zhtw.woupack"
+    if not md_pack.exists():
+        md_pack = ROOT / "translations" / "md" / "p2_poc.woupack"
     env_vars = {
         "WOU_ZH_ENABLED": "0" if mode == "en_fallback" else "1",
         "WOU_ZH_FONT": cfg["font_path"],
-        "WOU_ZH_PACK_SE": (ROOT / "translations" / "se" / "p2_poc.woupack").as_posix(),
-        "WOU_ZH_PACK_MD": (ROOT / "translations" / "md" / "p2_poc.woupack").as_posix(),
+        "WOU_ZH_PACK_SE": se_pack.as_posix(),
+        "WOU_ZH_PACK_MD": md_pack.as_posix(),
         "WOU_ZH_LOG": wou_log.as_posix(),
         "WOU_ZH_RAW_CAPTURE": "1" if mode == "raw_guest" else "0",
     }
@@ -272,11 +278,17 @@ def run_md_p2(mode: str = "zh2x") -> dict:
     wou_log = ev_dir / f"md_{mode}_wou_zh.log"
     make_p2_conf(conf, ev_dir / f"md_{mode}_dosbox.log", md_work, "MARTIAN", "GAME.EXE", scale_4x=(mode == "zh4x"))
 
+    se_pack = ROOT / "translations" / "se" / "wou_zhtw.woupack"
+    if not se_pack.exists():
+        se_pack = ROOT / "translations" / "se" / "p2_poc.woupack"
+    md_pack = ROOT / "translations" / "md" / "wou_zhtw.woupack"
+    if not md_pack.exists():
+        md_pack = ROOT / "translations" / "md" / "p2_poc.woupack"
     env_vars = {
         "WOU_ZH_ENABLED": "0" if mode == "en_fallback" else "1",
         "WOU_ZH_FONT": cfg["font_path"],
-        "WOU_ZH_PACK_SE": (ROOT / "translations" / "se" / "p2_poc.woupack").as_posix(),
-        "WOU_ZH_PACK_MD": (ROOT / "translations" / "md" / "p2_poc.woupack").as_posix(),
+        "WOU_ZH_PACK_SE": se_pack.as_posix(),
+        "WOU_ZH_PACK_MD": md_pack.as_posix(),
         "WOU_ZH_LOG": wou_log.as_posix(),
         "WOU_ZH_RAW_CAPTURE": "1" if mode == "raw_guest" else "0",
     }

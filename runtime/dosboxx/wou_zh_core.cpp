@@ -513,13 +513,17 @@ std::string ExtractKeywordAsciiFromLabel(const std::string &label_utf8) {
         raw = label_utf8;
     }
     std::string out;
+    bool prev_sp = false;
     for (unsigned char c : raw) {
         if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '\'') {
             out.push_back(char(std::tolower(c)));
-        } else if (c == ' ' && !out.empty()) {
-            break; /* U6/WOU engine matches first word */
+            prev_sp = false;
+        } else if (c == ' ' && !out.empty() && !prev_sp) {
+            out.push_back(' ');
+            prev_sp = true;
         }
     }
+    while (!out.empty() && out.back() == ' ') out.pop_back();
     return out;
 }
 

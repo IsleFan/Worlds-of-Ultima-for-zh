@@ -1,0 +1,501 @@
+# WOU_ZH_PACK v1
+@game se
+@exe_sha256 19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122
+# P4 Batch 1 (SE): All 68 NPC names + All 316 LOOK.LZC items (100% world objects) + Intanya 9 manual quiz + Core UI
+
+# --- Intanya Opening Manual Quiz (all 9 questions + wrong answer & healing lines) ---
+dlg_txt	33:ad6c381d5c000327	intanya_heal_gen	\n「精靈一向慷慨。」他說道。
+dlg_txt	33:3b7f1b6da7d87685	intanya_heal_you	「你
+dlg_txt	33:c5cef3052ba05328	intanya_heal_all	「你隊伍中的每個人
+dlg_txt	33:bd766ce62c729eb1	intanya_heal_well	都很健康。」\n
+dlg_txt	33:d1544758414eacc9	intanya_quiz_1	吉米的筆記本是什麼材質的封面？（手冊第 22 頁）\n提示：{kw:防風雨(Weatherproof)}：
+dlg_txt	33:5636b3522fe62161	intanya_quiz_2	你在夢中見到的鳥兒長著什麼樣的眼睛？（手冊第 6 頁）\n提示：{kw:爬蟲類(Reptilian)}：
+dlg_txt	33:e37e5ddfb1a7c231	intanya_quiz_3	你在夢中究竟遺失了什麼？（手冊第 6 頁）\n提示：{kw:記憶(Memory)}：
+dlg_txt	33:1dae3edbf0f4c516	intanya_quiz_4	你在夢中把什麼當成可靠的老朋友？（手冊第 6 頁）\n提示：{kw:小刀(Knife)}：
+dlg_txt	33:1b3cf0dcc3cea0f8	intanya_quiz_5	「拉夫金教授認為這座山谷宛如什麼？」（手冊第 24 頁）\n提示：{kw:時光膠囊(Time Capsule)}：
+dlg_txt	33:b130a51982a24a35	intanya_quiz_6	拉夫金說各部族之間經常發生什麼事？（手冊第 25 頁）\n提示：{kw:衝突(Clashes)}：
+dlg_txt	33:3321a74f903cb66f	intanya_quiz_7	哪一支探險隊歸來了？（手冊第 40 頁）\n提示：{kw:狂野之河(Wild River)}：
+dlg_txt	33:25fd7a27cff01758	intanya_quiz_8	《終極冒險雜誌》封面上畫的是誰？（手冊第 1 頁）\n提示：{kw:科阿特利奎(Coatlicue)}：
+dlg_txt	33:4f3f89d3d586342a	intanya_quiz_9	拉夫金筆記中第一個討論的部族是哪一個？（手冊第 25 頁）\n提示：{kw:納瓦特拉(Nahuatla)}：
+dlg_txt	33:65c473ab19eb04d1	intanya_quiz_fail_1	薩滿露出了憂傷的神色。「印坦亞看出$P的記憶尚未完全恢復。$P必須回去繼續沉睡療養。」
+dlg_txt	33:9efc308aca4d945f	intanya_quiz_fail_2	\n他朝你搧來燃燒線香的煙霧，黑暗隨即再次籠罩了你。
+
+# --- Core SE GAME.EXE UI & Combat Messages ---
+ui	3:Not possible.\n	se_ui_notpos	無法這麼做。
+ui	3:Out of range.\n	se_ui_oor	超出範圍。
+ui	3:Nothing happens.\n	se_ui_nohap	毫無動靜。
+ui	3:Too heavy!\n	se_ui_heavy	太重了！
+ui	3:Can't reach it.\n	se_ui_reach	構不著。
+ui	3:You can't carry that much.\n	se_ui_carry	你背不動這麼多東西。
+ui	3:No one to talk to.\n	se_ui_notalk	這裡沒有可交談的人。
+ui	3:Nobody there.\n	se_ui_nobody	那裡沒有人。
+ui	3:Not while in combat!\n	se_ui_nocmb	戰鬥中無法這樣做！
+ui	3:Resting...\n	se_ui_rest	休息中...
+ui	3:You are poisoned!\n	se_ui_pois	你中毒了！
+ui	3:Killed!\n	se_ui_kill	已擊斃！
+ui	3:Missed!\n	se_ui_miss	落空！
+ui	3:Grazed!\n	se_ui_graze	擦傷！
+ui	3:Wounded!\n	se_ui_wound	受傷！
+ui	3:Critical!\n	se_ui_crit	重創！
+ui	3:Locked!\n	se_ui_lock	已上鎖！
+ui	3:Unlocked!\n	se_ui_unlock	已解鎖！
+ui	3:Opened!\n	se_ui_open	已開啟！
+ui	3:Closed!\n	se_ui_close	已關閉！
+ui	3:Empty.\n	se_ui_empty	空的。
+ui	3:Don't be silly!\n	se_ui_silly	別鬧了！
+ui	3:You are too far away.\n	se_ui_far	距離太遠了。
+ui	3:Ready.\n	se_ui_ready	已裝備。
+ui	3:Unready.\n	se_ui_unready	已卸下。
+ui	1:SOLO	se_ui_solo	獨行
+ui	1:PARTY	se_ui_party	隊伍
+ui	1:FRONT	se_ui_front	前衛
+ui	1:REAR	se_ui_rear	後衛
+ui	1:FLANK	se_ui_flank	側翼
+ui	1:BERSK	se_ui_bersk	狂暴
+ui	1:RETRT	se_ui_retrt	撤退
+ui	1:ASSLT	se_ui_asslt	突擊
+
+# --- All 68 SE NPC Names (Window 1 Portraits & Party Panel) ---
+ui	1:Aiela	se_npc_aiela	艾拉
+ui	1:Aloron	se_npc_aloron	阿洛倫
+ui	1:Apaton	se_npc_apaton	阿帕頓
+ui	1:Atlipacta	se_npc_atlipacta	阿特利帕塔
+ui	1:Balakai	se_npc_balakai	巴拉凱
+ui	1:Barako	se_npc_barako	巴拉科
+ui	1:Barrab	se_npc_barrab	巴拉布
+ui	1:Chafblum	se_npc_chafblum	查夫布魯姆
+ui	1:Chizzztl	se_npc_chizzztl	奇茲特爾
+ui	1:Cleese	se_npc_cleese	克里斯
+ui	1:Darden	se_npc_darden	達登
+ui	1:Denys	se_npc_denys	丹尼斯
+ui	1:Disquiqui	se_npc_disquiqui	迪斯基基
+ui	1:Dokray	se_npc_dokray	多克雷
+ui	1:Fabozz	se_npc_fabozz	法波茲
+ui	1:Fritz	se_npc_fritz	弗里茨
+ui	1:Grugorr	se_npc_grugorr	格魯戈爾
+ui	1:Guoblum	se_npc_guoblum	古奧布魯姆
+ui	1:Haakur	se_npc_haakur	哈庫爾
+ui	1:Halawa	se_npc_halawa	哈拉瓦
+ui	1:Halisa	se_npc_halisa	哈麗莎
+ui	1:Huitlapacti	se_npc_huitlapacti	惠特拉帕克提
+ui	1:Inara	se_npc_inara	伊娜拉
+ui	1:Intanya	se_npc_intanya	印坦亞
+ui	1:Jimmy	se_npc_jimmy	吉米
+ui	1:Johann	se_npc_johann	約翰
+ui	1:Jukari	se_npc_jukari	朱卡里
+ui	1:Jumu	se_npc_jumu	朱穆
+ui	1:Katalkotl	se_npc_katalkotl	卡塔科特爾
+ui	1:Kipotli	se_npc_kipotli	基波利
+ui	1:Ksssindra	se_npc_ksssindra	克絲辛德拉
+ui	1:Kunawo	se_npc_kunawo	庫納沃
+ui	1:Kurak	se_npc_kurak	庫拉克
+ui	1:Kysstaa	se_npc_kysstaa	基斯塔
+ui	1:Larrifin	se_npc_larrifin	拉里芬
+ui	1:Lerei	se_npc_lerei	萊蕾
+ui	1:Moctapotl	se_npc_moctapotl	莫克塔波爾
+ui	1:Mosagann	se_npc_mosagann	莫薩甘
+ui	1:Naguard	se_npc_naguard	納瓦特拉衛兵
+ui	1:Nahuatla	se_npc_nahuatla	納瓦特拉
+ui	1:Nakai	se_npc_nakai	納凱
+ui	1:Nawl	se_npc_nawl	諾爾
+ui	1:Oaxtepac	se_npc_oaxtepac	奧克斯泰帕克
+ui	1:Parrot	se_npc_parrot	鸚鵡
+ui	1:Paxaptamac	se_npc_paxaptamac	帕薩普塔馬克
+ui	1:Pever	se_npc_pever	佩弗
+ui	1:Pindiro	se_npc_pindiro	平迪羅
+ui	1:Rafkin	se_npc_rafkin	拉夫金
+ui	1:Sahree	se_npc_sahree	莎麗
+ui	1:Sakkhra	se_npc_sakkhra	薩克拉
+ui	1:Seggalion	se_npc_seggalion	賽加利昂
+ui	1:Shamuru	se_npc_shamuru	夏穆魯
+ui	1:Spector	se_npc_spector	史派克特
+ui	1:Sysskarr	se_npc_sysskarr	西斯卡爾
+ui	1:Tlapatla	se_npc_tlapatla	特拉帕特拉
+ui	1:Topuru	se_npc_topuru	托普魯
+ui	1:Triolo	se_npc_triolo	特里奧洛
+ui	1:Tristia	se_npc_tristia	翠絲蒂亞
+ui	1:Tuomaxx	se_npc_tuomaxx	圖奧馬克斯
+ui	1:Ugyuk	se_npc_ugyuk	烏古克
+ui	1:Uraguard	se_npc_uraguard	烏拉里衛兵
+ui	1:Urali	se_npc_urali	烏拉里
+ui	1:Wamap	se_npc_wamap	瓦瑪普
+ui	1:Wisp	se_npc_wisp	精靈火
+ui	1:Xyxxxtl	se_npc_xyxxxtl	西克斯特爾
+ui	1:Yolaru	se_npc_yolaru	約拉魯
+ui	1:Yunapotli	se_npc_yunapotli	尤納波利
+ui	1:Zipactriotl	se_npc_zipactriotl	齊帕克特里奧特
+
+# --- All 316 SE LOOK.LZC Objects, Tiles & Creatures (singular + plural keys) ---
+obj_name	myrmidex queen	se_look_myrmidex_queen	蟻人女王
+obj_name	nothing	se_look_nothing	空無一物
+obj_name	sakkhra	se_look_sakkhra	薩克拉蜥蜴人
+obj_name	activated device	se_look_activated_device	啟動中的裝置
+obj_name	allosaurus	se_look_allosaurus	異特龍
+obj_name	alphadon	se_look_alphadon	阿爾法齒獸
+obj_name	ankylosaurus	se_look_ankylosaurus	甲龍
+obj_name	apatosaurus	se_look_apatosaurus	雷龍
+obj_name	archway	se_look_archway	拱門
+obj_name	argent sergeant	se_look_argent_sergeant	銀甲機械兵
+obj_name	arrow\s	se_look_arrow_s	箭矢
+obj_name	arrow	se_look_arrow	箭矢
+obj_name	arrows	se_look_arrows	箭矢
+obj_name	atl atl	se_look_atl_atl	投矛器
+obj_name	automaton	se_look_automaton	自動機械人
+obj_name	axe	se_look_axe	斧頭
+obj_name	baby apatosaurus	se_look_baby_apatosaurus	幼年雷龍
+obj_name	baby pteranodon	se_look_baby_pteranodon	幼年無齒翼龍
+obj_name	ball	se_look_ball	球
+obj_name	bamboo flintlock	se_look_bamboo_flintlock	竹製燧發槍
+obj_name	bamboo plant	se_look_bamboo_plant	竹叢
+obj_name	bamboo pole	se_look_bamboo_pole	竹竿
+obj_name	bamboo rail	se_look_bamboo_rail	竹欄杆
+obj_name	bamboo wall	se_look_bamboo_wall	竹牆
+obj_name	bananas	se_look_bananas	香蕉
+obj_name	bark armor	se_look_bark_armor	樹皮護甲
+obj_name	bark shield	se_look_bark_shield	樹皮盾
+obj_name	bean stalk	se_look_bean_stalk	豆莖
+obj_name	bean\s	se_look_bean_s	豆子
+obj_name	bean	se_look_bean	豆子
+obj_name	beans	se_look_beans	豆子
+obj_name	bear	se_look_bear	熊
+obj_name	bell	se_look_bell	鐘鈴
+obj_name	berr/y\ies	se_look_berr_y_ies	漿果
+obj_name	berry	se_look_berry	漿果
+obj_name	berries	se_look_berries	漿果
+obj_name	black staff	se_look_black_staff	黑杖
+obj_name	blanket	se_look_blanket	毛毯
+obj_name	blood	se_look_blood	血跡
+obj_name	blowgun	se_look_blowgun	吹箭筒
+obj_name	blue boulder	se_look_blue_boulder	藍色巨岩
+obj_name	blue stone	se_look_blue_stone	藍石
+obj_name	body	se_look_body	遺體
+obj_name	bones	se_look_bones	骸骨
+obj_name	boomerang	se_look_boomerang	迴力鏢
+obj_name	bottle of liquor	se_look_bottle_of_liquor	烈酒瓶
+obj_name	boulder	se_look_boulder	巨岩
+obj_name	bow	se_look_bow	弓
+obj_name	box	se_look_box	箱子
+obj_name	brazier	se_look_brazier	火盆
+obj_name	broken argent sergeant	se_look_broken_argent_sergeant	損毀的銀甲機械兵
+obj_name	broken black staff	se_look_broken_black_staff	斷裂的黑杖
+obj_name	broken dinosaur egg	se_look_broken_dinosaur_egg	破裂的恐龍蛋
+obj_name	broken light source	se_look_broken_light_source	損壞的光源
+obj_name	broken robosaurus	se_look_broken_robosaurus	損毀的機械恐龍
+obj_name	broken weapon	se_look_broken_weapon	損壞的武器
+obj_name	bullet	se_look_bullet	子彈
+obj_name	bunch of turnips	se_look_bunch_of_turnips	一束蕪菁
+obj_name	burned nest	se_look_burned_nest	燒焦的巢穴
+obj_name	burnt logs	se_look_burnt_logs	燒焦的木柴
+obj_name	cage	se_look_cage	牢籠
+obj_name	cake\s	se_look_cake_s	餅乾糕點
+obj_name	cake	se_look_cake	餅乾糕點
+obj_name	cakes	se_look_cakes	餅乾糕點
+obj_name	camera	se_look_camera	相機
+obj_name	campfire	se_look_campfire	營火
+obj_name	carnivorous orchid	se_look_carnivorous_orchid	食肉蘭花
+obj_name	carpet	se_look_carpet	地毯
+obj_name	carving	se_look_carving	雕刻品
+obj_name	cauldron	se_look_cauldron	大鍋
+obj_name	cave	se_look_cave	洞穴
+obj_name	charcoal	se_look_charcoal	木炭
+obj_name	chieftain	se_look_chieftain	酋長
+obj_name	chimes	se_look_chimes	風鈴
+obj_name	chocolatl	se_look_chocolatl	可可飲
+obj_name	chop\s	se_look_chop_s	肉排
+obj_name	chop	se_look_chop	肉排
+obj_name	chops	se_look_chops	肉排
+obj_name	clay	se_look_clay	黏土
+obj_name	cliff	se_look_cliff	峭壁
+obj_name	cliffs	se_look_cliffs	峭壁群
+obj_name	cloth	se_look_cloth	布料
+obj_name	cloth armor	se_look_cloth_armor	布甲
+obj_name	cloth strip\s	se_look_cloth_strip_s	布條
+obj_name	cloth strip	se_look_cloth_strip	布條
+obj_name	cloth strips	se_look_cloth_strips	布條
+obj_name	control panel	se_look_control_panel	控制面板
+obj_name	corn	se_look_corn	玉米
+obj_name	corn meal	se_look_corn_meal	玉米粉
+obj_name	corn stalk	se_look_corn_stalk	玉米稈
+obj_name	crate	se_look_crate	木箱
+obj_name	crystal brain	se_look_crystal_brain	水晶腦
+obj_name	crystal garden	se_look_crystal_garden	水晶花園
+obj_name	crystal\s	se_look_crystal_s	水晶
+obj_name	crystal	se_look_crystal	水晶
+obj_name	crystals	se_look_crystals	水晶
+obj_name	cushion	se_look_cushion	坐墊
+obj_name	dancer	se_look_dancer	舞者
+obj_name	dark moonstone	se_look_dark_moonstone	暗月光石
+obj_name	darkness	se_look_darkness	黑暗
+obj_name	dead allosaurus	se_look_dead_allosaurus	死亡的異特龍
+obj_name	dead ankylosaurus	se_look_dead_ankylosaurus	死亡的甲龍
+obj_name	dead baby apatosaurus	se_look_dead_baby_apatosaurus	死亡的幼年雷龍
+obj_name	dead bear	se_look_dead_bear	死亡的熊
+obj_name	dead deinonychus	se_look_dead_deinonychus	死亡的恐爪龍
+obj_name	dead dimetrodon	se_look_dead_dimetrodon	死亡的異齒龍
+obj_name	dead eohippus	se_look_dead_eohippus	死亡的始祖馬
+obj_name	dead gorilla	se_look_dead_gorilla	死亡的大猩猩
+obj_name	dead jaguar	se_look_dead_jaguar	死亡的美洲豹
+obj_name	dead pteranodon	se_look_dead_pteranodon	死亡的無齒翼龍
+obj_name	dead serpent woman	se_look_dead_serpent_woman	死亡的蛇女
+obj_name	dead sloth	se_look_dead_sloth	死亡的樹懶
+obj_name	dead spider	se_look_dead_spider	死亡的巨蛛
+obj_name	dead stegosaurus	se_look_dead_stegosaurus	死亡的劍龍
+obj_name	dead tiger	se_look_dead_tiger	死亡的劍齒虎
+obj_name	dead tree	se_look_dead_tree	枯樹
+obj_name	dead triceratops	se_look_dead_triceratops	死亡的三角龍
+obj_name	dead tyrannosaurus	se_look_dead_tyrannosaurus	死亡的暴龍
+obj_name	deinonychus	se_look_deinonychus	恐爪龍
+obj_name	deinonychus skull	se_look_deinonychus_skull	恐爪龍頭骨
+obj_name	desiccated corpse	se_look_desiccated_corpse	乾屍
+obj_name	device	se_look_device	裝置
+obj_name	device\s	se_look_device_s	裝置
+obj_name	devices	se_look_devices	裝置
+obj_name	diamond\s	se_look_diamond_s	鑽石
+obj_name	diamond	se_look_diamond	鑽石
+obj_name	diamonds	se_look_diamonds	鑽石
+obj_name	digging stick	se_look_digging_stick	掘土棒
+obj_name	dimetrodon	se_look_dimetrodon	異齒龍
+obj_name	dinosaur egg	se_look_dinosaur_egg	恐龍蛋
+obj_name	dirt mound	se_look_dirt_mound	土丘
+obj_name	doorway	se_look_doorway	門道
+obj_name	drawing of aiela	se_look_drawing_of_aiela	艾拉的畫像
+obj_name	drawing of you	se_look_drawing_of_you	你的畫像
+obj_name	drop spindle	se_look_drop_spindle	紡錘
+obj_name	dust	se_look_dust	塵土
+obj_name	earth	se_look_earth	泥土
+obj_name	emerald\s	se_look_emerald_s	祖母綠
+obj_name	emerald	se_look_emerald	祖母綠
+obj_name	emeralds	se_look_emeralds	祖母綠
+obj_name	empty	se_look_empty	空的
+obj_name	empty jar	se_look_empty_jar	空陶罐
+obj_name	energy field	se_look_energy_field	能量力場
+obj_name	eohippus	se_look_eohippus	始祖馬
+obj_name	fallen tree	se_look_fallen_tree	倒木
+obj_name	feather\s	se_look_feather_s	羽毛
+obj_name	feather	se_look_feather	羽毛
+obj_name	feathers	se_look_feathers	羽毛
+obj_name	fire axe	se_look_fire_axe	消防斧
+obj_name	fire extingisher	se_look_fire_extingisher	滅火器
+obj_name	fire pit	se_look_fire_pit	火坑
+obj_name	fired clay pot\s	se_look_fired_clay_pot_s	燒製陶罐
+obj_name	fired clay pot	se_look_fired_clay_pot	燒製陶罐
+obj_name	fired clay pots	se_look_fired_clay_pots	燒製陶罐
+obj_name	fish	se_look_fish	魚
+obj_name	fishing pole	se_look_fishing_pole	釣竿
+obj_name	flax	se_look_flax	亞麻
+obj_name	floor	se_look_floor	地板
+obj_name	floor plate	se_look_floor_plate	地磚踏板
+obj_name	flute	se_look_flute	長笛
+obj_name	folded skin	se_look_folded_skin	折疊獸皮
+obj_name	fountain	se_look_fountain	噴泉
+obj_name	frozen lava	se_look_frozen_lava	凝固熔岩
+obj_name	gem holder	se_look_gem_holder	寶石座
+obj_name	gem stand	se_look_gem_stand	寶石台
+obj_name	giant gem	se_look_giant_gem	巨大寶石
+obj_name	giant spider	se_look_giant_spider	巨型蜘蛛
+obj_name	gold	se_look_gold	黃金
+obj_name	gold nugget\s	se_look_gold_nugget_s	金塊
+obj_name	gold nugget	se_look_gold_nugget	金塊
+obj_name	gold nuggets	se_look_gold_nuggets	金塊
+obj_name	gorilla	se_look_gorilla	大猩猩
+obj_name	grating	se_look_grating	鐵柵欄
+obj_name	grenade\s	se_look_grenade_s	手榴彈
+obj_name	grenade	se_look_grenade	手榴彈
+obj_name	grenades	se_look_grenades	手榴彈
+obj_name	grinding stone	se_look_grinding_stone	磨石
+obj_name	gunpowder	se_look_gunpowder	火藥
+obj_name	hanging bridge	se_look_hanging_bridge	吊橋
+obj_name	headless metal statue	se_look_headless_metal_statue	無頭金屬雕像
+obj_name	hole	se_look_hole	坑洞
+obj_name	hole in the ceiling	se_look_hole_in_the_ceiling	天花板破洞
+obj_name	instrument	se_look_instrument	樂器
+obj_name	island	se_look_island	小島
+obj_name	jade necklace	se_look_jade_necklace	玉石項鍊
+obj_name	jaguar	se_look_jaguar	美洲豹
+obj_name	jar	se_look_jar	陶罐
+obj_name	jug	se_look_jug	水壺
+obj_name	jug of plachta	se_look_jug_of_plachta	普拉赫塔酒壺
+obj_name	jungle drum	se_look_jungle_drum	叢林鼓
+obj_name	key	se_look_key	鑰匙
+obj_name	kni/fe\ves	se_look_kni_fe_ves	小刀
+obj_name	knife	se_look_knife	小刀
+obj_name	knives	se_look_knives	小刀
+obj_name	kotl shield	se_look_kotl_shield	科特爾護盾
+obj_name	ladder	se_look_ladder	梯子
+obj_name	ladle	se_look_ladle	長柄勺
+obj_name	large crystal	se_look_large_crystal	大型水晶
+obj_name	lava	se_look_lava	熔岩
+obj_name	lava grating	se_look_lava_grating	熔岩柵欄
+obj_name	leather armour	se_look_leather_armour	皮甲
+obj_name	leather shield	se_look_leather_shield	皮盾
+obj_name	lei	se_look_lei	花環
+obj_name	lever	se_look_lever	拉桿
+obj_name	light	se_look_light	光亮
+obj_name	lit campfire	se_look_lit_campfire	燃燒的營火
+obj_name	lit grenade	se_look_lit_grenade	點燃的手榴彈
+obj_name	lit torch	se_look_lit_torch	燃燒的火把
+obj_name	little tree	se_look_little_tree	小樹
+obj_name	lizard man	se_look_lizard_man	蜥蜴人
+obj_name	loaded bamboo flintlock	se_look_loaded_bamboo_flintlock	裝填好的竹製燧發槍
+obj_name	log	se_look_log	圓木
+obj_name	log drum	se_look_log_drum	木鼓
+obj_name	loom	se_look_loom	織布機
+obj_name	machine	se_look_machine	機器
+obj_name	magnesium ribbon\s	se_look_magnesium_ribbon_s	鎂帶
+obj_name	magnesium ribbon	se_look_magnesium_ribbon	鎂帶
+obj_name	magnesium ribbons	se_look_magnesium_ribbons	鎂帶
+obj_name	man	se_look_man	男子
+obj_name	mat	se_look_mat	草蓆
+obj_name	metal bucket	se_look_metal_bucket	金屬桶
+obj_name	metal bucket of tar	se_look_metal_bucket_of_tar	裝焦油的金屬桶
+obj_name	metal bucket of water	se_look_metal_bucket_of_water	裝水的金屬桶
+obj_name	metal hammer	se_look_metal_hammer	鐵鎚
+obj_name	metal head	se_look_metal_head	金屬頭顱
+obj_name	modern man	se_look_modern_man	現代男子
+obj_name	modern rifle	se_look_modern_rifle	現代步槍
+obj_name	moonstone	se_look_moonstone	月光石
+obj_name	mortar	se_look_mortar	研缽
+obj_name	myrmidex drone	se_look_myrmidex_drone	蟻人工蟻
+obj_name	neanderthal	se_look_neanderthal	尼安德塔人
+obj_name	noble	se_look_noble	貴族
+obj_name	notebook	se_look_notebook	筆記本
+obj_name	obsidian knife	se_look_obsidian_knife	黑曜石小刀
+obj_name	obsidian sword	se_look_obsidian_sword	黑曜石劍
+obj_name	orchid bulb	se_look_orchid_bulb	蘭花球莖
+obj_name	orchid\s	se_look_orchid_s	蘭花
+obj_name	orchid	se_look_orchid	蘭花
+obj_name	orchids	se_look_orchids	蘭花
+obj_name	oven	se_look_oven	烤爐
+obj_name	paddle	se_look_paddle	船槳
+obj_name	parrot	se_look_parrot	鸚鵡
+obj_name	pepper\s	se_look_pepper_s	辣椒
+obj_name	pepper	se_look_pepper	辣椒
+obj_name	peppers	se_look_peppers	辣椒
+obj_name	pile of diamonds	se_look_pile_of_diamonds	鑽石堆
+obj_name	pinde	se_look_pinde	品德草
+obj_name	plant	se_look_plant	植物
+obj_name	plesiosaur	se_look_plesiosaur	蛇頸龍
+obj_name	poisoned dart\s	se_look_poisoned_dart_s	毒鏢
+obj_name	poisoned dart	se_look_poisoned_dart	毒鏢
+obj_name	poisoned darts	se_look_poisoned_darts	毒鏢
+obj_name	pool of ichor	se_look_pool_of_ichor	膿液池
+obj_name	portcullis	se_look_portcullis	吊閘門
+obj_name	post	se_look_post	木柱
+obj_name	potassium nitrate	se_look_potassium_nitrate	硝酸鉀
+obj_name	professor	se_look_professor	教授
+obj_name	pteranodon	se_look_pteranodon	無齒翼龍
+obj_name	pteranodon nest	se_look_pteranodon_nest	無齒翼龍巢
+obj_name	pyramid	se_look_pyramid	金字塔
+obj_name	raft	se_look_raft	木筏
+obj_name	rattle	se_look_rattle	沙鈴
+obj_name	reporter	se_look_reporter	記者
+obj_name	rib bone\s	se_look_rib_bone_s	肋骨
+obj_name	rib bone	se_look_rib_bone	肋骨
+obj_name	rib bones	se_look_rib_bones	肋骨
+obj_name	rifle bullet\s	se_look_rifle_bullet_s	步槍子彈
+obj_name	rifle bullet	se_look_rifle_bullet	步槍子彈
+obj_name	rifle bullets	se_look_rifle_bullets	步槍子彈
+obj_name	ring	se_look_ring	戒指
+obj_name	roast pteranodon	se_look_roast_pteranodon	烤翼龍肉
+obj_name	robosaurus	se_look_robosaurus	機械恐龍
+obj_name	rock	se_look_rock	岩石
+obj_name	rock hammer	se_look_rock_hammer	石鎚
+obj_name	rock outcropping	se_look_rock_outcropping	岩石露頭
+obj_name	rock wall	se_look_rock_wall	岩壁
+obj_name	rocks	se_look_rocks	碎石
+obj_name	rod	se_look_rod	鐵棒
+obj_name	rope	se_look_rope	繩索
+obj_name	rope hanging from a hole	se_look_rope_hanging_from_a_hole	垂自洞口的繩索
+obj_name	rub/y\ies	se_look_rub_y_ies	紅寶石
+obj_name	ruby	se_look_ruby	紅寶石
+obj_name	rubies	se_look_rubies	紅寶石
+obj_name	ruined shield	se_look_ruined_shield	破損的盾牌
+obj_name	sabretooth tiger	se_look_sabretooth_tiger	劍齒虎
+obj_name	sacred hide	se_look_sacred_hide	聖獸皮
+obj_name	scissors	se_look_scissors	剪刀
+obj_name	scorch mark	se_look_scorch_mark	焦痕
+obj_name	serpent woman	se_look_serpent_woman	蛇女
+obj_name	shield of krukk	se_look_shield_of_krukk	克魯克之盾
+obj_name	shore	se_look_shore	岸邊
+obj_name	silver cup	se_look_silver_cup	銀杯
+obj_name	silver statue	se_look_silver_statue	銀雕像
+obj_name	skeleton	se_look_skeleton	骷髏
+obj_name	skillet	se_look_skillet	平底鍋
+obj_name	skull on pole	se_look_skull_on_pole	木柱頭骨
+obj_name	sloth	se_look_sloth	樹懶
+obj_name	small bones	se_look_small_bones	小骨頭
+obj_name	small mat	se_look_small_mat	小草蓆
+obj_name	small pot	se_look_small_pot	小陶鍋
+obj_name	snake	se_look_snake	毒蛇
+obj_name	soft clay pot\s	se_look_soft_clay_pot_s	未燒製陶罐
+obj_name	soft clay pot	se_look_soft_clay_pot	未燒製陶罐
+obj_name	soft clay pots	se_look_soft_clay_pots	未燒製陶罐
+obj_name	some plachta	se_look_some_plachta	一些普拉赫塔酒
+obj_name	something you shouldn't	se_look_something_you_shouldn_t	不該看見的東西
+obj_name	spear of shamap	se_look_spear_of_shamap	沙馬普之矛
+obj_name	spear\s	se_look_spear_s	長矛
+obj_name	spear	se_look_spear	長矛
+obj_name	spears	se_look_spears	長矛
+obj_name	stairs	se_look_stairs	階梯
+obj_name	stalagmite	se_look_stalagmite	石筍
+obj_name	stalagmites	se_look_stalagmites	石筍群
+obj_name	statue	se_look_statue	雕像
+obj_name	stegosaurus	se_look_stegosaurus	劍龍
+obj_name	stegosaurus shield	se_look_stegosaurus_shield	劍龍鱗盾
+obj_name	stepping stone	se_look_stepping_stone	踏腳石
+obj_name	steps	se_look_steps	石階
+obj_name	stick	se_look_stick	木棍
+obj_name	stone doorway	se_look_stone_doorway	石門道
+obj_name	stone head	se_look_stone_head	石頭像
+obj_name	stone snake	se_look_stone_snake	石蛇像
+obj_name	stone statue	se_look_stone_statue	石像
+obj_name	stone tiles	se_look_stone_tiles	石磚
+obj_name	stone wall	se_look_stone_wall	石牆
+obj_name	stump	se_look_stump	樹樁
+obj_name	sulfur	se_look_sulfur	硫磺
+obj_name	sulphur pit	se_look_sulphur_pit	硫磺坑
+obj_name	sundial	se_look_sundial	日晷
+obj_name	swamp	se_look_swamp	沼澤
+obj_name	tapestry	se_look_tapestry	掛毯
+obj_name	tar	se_look_tar	焦油
+obj_name	tar pit	se_look_tar_pit	焦油坑
+obj_name	tarred cloth strip\s	se_look_tarred_cloth_strip_s	浸焦油布條
+obj_name	tarred cloth strip	se_look_tarred_cloth_strip	浸焦油布條
+obj_name	tarred cloth strips	se_look_tarred_cloth_strips	浸焦油布條
+obj_name	throwing axe\s	se_look_throwing_axe_s	飛斧
+obj_name	throwing axe	se_look_throwing_axe	飛斧
+obj_name	throwing axes	se_look_throwing_axes	飛斧
+obj_name	tooth necklace	se_look_tooth_necklace	獸牙項鍊
+obj_name	torch\es	se_look_torch_es	火把
+obj_name	torch	se_look_torch	火把
+obj_name	torches	se_look_torches	火把
+obj_name	tortilla\s	se_look_tortilla_s	玉米餅
+obj_name	tortilla	se_look_tortilla	玉米餅
+obj_name	tortillas	se_look_tortillas	玉米餅
+obj_name	totem of aphazz	se_look_totem_of_aphazz	阿法茲圖騰
+obj_name	totem of heluzz	se_look_totem_of_heluzz	赫魯茲圖騰
+obj_name	totem of motazz	se_look_totem_of_motazz	莫塔茲圖騰
+obj_name	trap door	se_look_trap_door	活板門
+obj_name	tree branch\es	se_look_tree_branch_es	樹枝
+obj_name	tree branch	se_look_tree_branch	樹枝
+obj_name	tree branches	se_look_tree_branches	樹枝
+obj_name	tree stump	se_look_tree_stump	樹樁
+obj_name	triceratops	se_look_triceratops	三角龍
+obj_name	turtle	se_look_turtle	巨龜
+obj_name	turtle bait	se_look_turtle_bait	巨龜誘餌
+obj_name	turtle rider	se_look_turtle_rider	巨龜騎手
+obj_name	two handed hammer	se_look_two_handed_hammer	雙手大鎚
+obj_name	tyrannosaurus	se_look_tyrannosaurus	暴龍
+obj_name	unusual object	se_look_unusual_object	奇特物品
+obj_name	vine	se_look_vine	藤蔓
+obj_name	vines	se_look_vines	藤蔓群
+obj_name	water	se_look_water	水域
+obj_name	waterfall	se_look_waterfall	瀑布
+obj_name	web	se_look_web	蜘蛛網
+obj_name	well	se_look_well	水井
+obj_name	window	se_look_window	窗戶
+obj_name	wire screen	se_look_wire_screen	鐵絲網
+obj_name	wisp	se_look_wisp	精靈火
+obj_name	woman	se_look_woman	女子
+obj_name	yopo	se_look_yopo	約波果
+obj_name	yucca plant	se_look_yucca_plant	絲蘭植物

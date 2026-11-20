@@ -1,0 +1,130 @@
+# WOU_ZH_PACK v1
+@game se
+@exe_sha256 19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122
+
+# --- NPC 33: Intanya (Kurak Shaman) ---
+dlg_txt	33:f8677fa82f72f5dc	intanya_desc	一名頭戴華麗美洲豹頭飾的原住民男子。\n
+dlg_txt	33:ef86c7bf882af5b4	intanya_open_1	「你正逐漸甦醒過來，這真是太好了。」\n
+dlg_txt	33:eea29c3123b9925e	intanya_open_2	\n「印坦亞的藥水蘊含強大魔力，已賦予你理解山谷各部族語言的能力。現在你能聽懂大家所說的話了。」\n
+dlg_txt	33:a6dc56094b6c7db5	intanya_open_3	\n「你在高燒囈語時反覆提到我們酋長的女兒{kw:艾拉(Aiela)}，還有{kw:拉夫金(Rafkin)}與{kw:吉米(Jimmy)}。印坦亞認為你必須盡快找到他們。」\n
+dlg_txt	33:92d11c473f38cd16	intanya_open_4	\n「但這座山谷危機四伏。在讓$P起身尋找同伴之前，印坦亞必須先問$P一個問題，確認你的心智與身體都已康復。」\n
+dlg_txt	33:314373ef70196607	intanya_open_alt	「印坦亞很高興見到$P再次醒來。族人發現你時你傷勢極重，便將$P帶回這裡療傷。」\n
+dlg_txt	33:4f7f20557cae583e	intanya_quiz_intro	\n「你的傷口已癒合，但我必須確認你的記憶完整無缺。這個問題取自你自己的記憶，因此以你熟悉的語句提問。」\n
+dlg_txt	33:0a57a09634b88a4e	intanya_quiz_pass_1	薩滿露出滿意的神情。「印坦亞看出$P的記憶已然恢復，足以再次踏上旅程。」\n
+dlg_txt	33:9637f801055e81e0	intanya_quiz_pass_2	\n他的神色轉為凝重。「印坦亞曾在夢中多次見過如$P這般的人物，印坦亞深信$P肩負重任。」\n
+dlg_txt	33:bf0856efa3433dd3	intanya_quiz_pass_3	\n「印坦亞的{kw:族人(men)}會設法跟隨並保護處於險境的$P。印坦亞的戰士是伊歐頓山谷最精銳的，無論何處都能找到$P……哪怕是在{kw:蟻人(Myrmidex)}洞窟之中。」\n
+dlg_txt	33:adb15516b22a4ea0	intanya_quiz_pass_4	\n「我的學徒{kw:特里奧洛(Triolo)}將與你同行，一同尋找{kw:吉米(Jimmy)}與{kw:拉夫金(Rafkin)}。他已學會數種基礎祝禱，會盡全力協助你。」\n
+dlg_txt	33:dafe8b1e3bf8b67a	intanya_ask_prompt	「說吧，$P想問什麼都可以。」\n
+dlg_txt	33:633f798ea0fb21b3	intanya_name	「印坦亞這個名字已經傳承久遠。」\n
+dlg_txt	33:befe39e954bbd382	intanya_job	「印坦亞是庫拉克部落的薩滿。印坦亞向{kw:精靈(spirits)}請示，也為病患與傷者進行{kw:治療(heals)}。」\n
+dlg_txt	33:cef2f48cdb893c1a	intanya_tribe	薩滿環顧四周。「這裡是庫拉克部落。阿洛倫是我們的酋長，$P應該前去與他談談。」\n
+dlg_txt	33:60113054e9768458	intanya_myrmidex	「蟻人是奇特而兇猛的戰士。那些體型如人的巨蟲毫無緣由地襲擊並殺害我們的族人。」\n
+dlg_txt	33:9f8cc296d74f319f	intanya_men	「印坦亞在各部族都有許多戰士朋友。他們遊歷整座山谷，探索未知並向印坦亞稟報一切。」\n
+dlg_txt	33:dacad05409ceea09	intanya_triolo	「特里奧洛在許多月亮之前來到這座山谷。印坦亞收他為助手，一直教導他薩滿的奧秘。」\n
+dlg_txt	33:9d60a63ddabfd373	intanya_spirits_1	「伊歐頓山谷裡有各式各樣的精靈：樹木與風之靈、野獸與生命之靈。」\n
+dlg_txt	33:00024b179d09a446	intanya_spirits_2	\n「印坦亞能感知精靈的意志並轉告族人，也能借助精靈之力{kw:治療(heal)}需要醫治之人。」\n
+dlg_txt	33:54034e6b8757eeff	intanya_magic	「印坦亞通曉許多法術，皆是呼喚{kw:精靈(spirits)}來施展的力量，也已傳授了一部分給特里奧洛。」\n
+dlg_txt	33:5ce1f6f174602b54	intanya_heal	「印坦亞擁有強大的治療之力。」\n
+dlg_txt	33:526263a5cf36f3d8	intanya_aiela_1	「戰士們正在山谷各處搜尋艾拉的下落。烏拉里族藏得極為隱密，連精靈也不願向印坦亞透露他們的居所。」\n
+dlg_txt	33:9e4abce4c72d00eb	intanya_aiela_2	\n「然而精靈預言必有人能尋獲她。若你想協助搜救，應該去與我們的酋長阿洛倫談談。」\n
+dlg_txt	33:6cccdd27ead59dcb	intanya_jimmy_1	「印坦亞曾在夢中見到此人。往南方遙遠的迪斯基基族尋找吧；夢中浮現吉米·馬龍的面容時，印坦亞聽見了他們的鼓聲與樂音。」\n
+dlg_txt	33:9ed8d472151e1801	intanya_jimmy_2	「迪斯基基族是快樂的民族，但他們的薩滿懂得不多。他們住在遠方，位於{kw:納瓦特拉(Nahuatla)}大石城的西方。」\n
+dlg_txt	33:43eb90067cedd5b7	intanya_rafkin	「有消息傳到印坦亞耳中，那樣一位學者正待在東邊的約拉魯部落。」\n
+dlg_txt	33:736912080f916286	intanya_brit_1	他瞇起雙眼。「印坦亞從夢中得知，$P曾造訪名為不列顛尼亞的夢境之地，並在彼處享有崇高稱號。夢境說$P是強大的戰士與英雄。」\n
+dlg_txt	33:449593af2d6b2f73	intanya_brit_2	\n「印坦亞知道的還不止於此，多得多呢。」他眼中閃過笑意，卻不再多言。\n
+dlg_txt	33:23a1fb836412aed0	intanya_unknown	「關於$Z的事，$P必須靠自己去探索。」\n
+dlg_txt	33:c03354246212b775	intanya_bye	「願精靈護佑你，$P聖者。」\n
+dlg_txt	33:4bc2014c06611b05	intanya_return_1	\n「印坦亞很高興見到$P平安歸來。」\n
+dlg_txt	33:9ef3e8deae252587	intanya_return_2	\n「印坦亞很高興見到$P與同伴們都安然無恙。」\n
+dlg_txt	33:5281ef97b1e13a86	intanya_unwell	「精靈告訴印坦亞，你們之中有人身受不適。」\n
+
+# --- NPC 9: Triolo (Shaman-in-training, initial party companion) ---
+dlg_txt	9:fbb38e0a46f48d93	triolo_desc	一名目光機警、留著灰白鬍鬚的敏捷男子。\n
+dlg_txt	9:d5a44b1a185faac6	triolo_open_1	他凝視了你片刻才開口，彷彿在努力辨認你的面容。\n
+dlg_txt	9:967911644f406730	triolo_open_2	\n「特里奧洛聽說過$P。不知為何，$P的臉龐看起來十分眼熟。」\n
+dlg_txt	9:a86d87efb55765f6	triolo_open_3	「$P需要什麼協助嗎？」\n
+dlg_txt	9:86ebb228afbe6878	triolo_name	「特里奧洛是{kw:庫拉克族(Kuraks)}賜予我的名字。」\n
+dlg_txt	9:66da01950b9a5f64	triolo_job_1	「特里奧洛正在修行成為薩滿。偉大的薩滿{kw:印坦亞(Intanya)}是特里奧洛的導師。」\n
+dlg_txt	9:31b2e29d08f1d615	triolo_job_2	\n「特里奧洛最新的任務就是跟隨在$P身邊……並向你傳達{kw:精靈(spirits)}的旨意。」\n
+dlg_txt	9:d3c1d8d03586b7fb	triolo_tribe	「特里奧洛隸屬庫拉克部落，但並非生於此處。許多月亮之前，我失去名字與記憶，跌跌撞撞走出叢林。從那時起，{kw:印坦亞(Intanya)}便教導我薩滿之道。」\n
+dlg_txt	9:d26206aa208a237c	triolo_spirits	「特里奧洛只學到印坦亞所知的一小部分。雖然只是小法術，卻相當實用。」\n
+dlg_txt	9:4ba57834dce20a85	triolo_intanya	「印坦亞是一位偉大的人物，也是庫拉克部落的薩滿。特里奧洛向他學習薩滿的精靈法術。」\n
+dlg_txt	9:38270a11df9ce4e7	triolo_aiela_1	「啊，美麗的艾拉。特里奧洛還曾為她寫過幾首歌呢。」\n
+dlg_txt	9:83d6fae134cff15f	triolo_aiela_2	\n「邪惡的達登擄走了她，至今仍將她囚禁。我深信只要找到烏拉里族的藏身處，我們就能救出她。」\n
+dlg_txt	9:1585f6ba558c4bf4	triolo_unite	「各部族彼此攻伐之際，可怕的強敵{kw:蟻人(Myrmidex)}正將他們逐一殲滅。印坦亞竭盡全力，卻始終無法說服各位酋長團結一致。」\n
+dlg_txt	9:bfe2164557ad8186	triolo_myrmidex	「蟻人長得像螞蟻……卻有成年人般高大，是極為兇猛的食肉怪物。」\n
+dlg_txt	9:5091018e0622e7a6	triolo_bard	「沒錯，特里奧洛會唱歌。$P是怎麼知道的？」\n
+dlg_txt	9:b197b2e5f75d90aa	triolo_iolo	他皺起眉頭。「$P說出的名字在特里奧洛腦海中喚起許多畫面——遙遠的大地、遺忘姓名的人臉。或許$P正在喚醒記憶之靈吧。」\n
+
+# --- NPC 16: Chief Aloron (Kurak Village Chief) ---
+dlg_txt	16:ef391f8e7f19f89b	aloron_desc	一位年邁但仍威嚴剛健、目光睿智的戰士。\n
+dlg_txt	16:c17b249a1a46a04e	aloron_job	「這位戰士正是庫拉克部落的酋長，率領庫拉克戰士抵禦{kw:蟻人(Myrmidex)}與{kw:約拉魯族(Yolaru)}。」\n
+
+# --- Objects & Equipment (SE LOOK.LZC >= 15 entries) ---
+obj_id	1060	se_skin	獸皮
+obj_name	skin	se_skin	獸皮
+obj_name	knife	se_knife	小刀
+obj_name	bowie knife	se_bowie	博伊獵刀
+obj_name	torch	se_torch	火把
+obj_name	spear	se_spear	長矛
+obj_name	club	se_club	木棒
+obj_name	shield	se_shield	盾牌
+obj_name	drum	se_drum	戰鼓
+obj_name	skull	se_skull	頭骨
+obj_name	pot	se_pot	陶罐
+obj_name	bowl	se_bowl	木碗
+obj_name	basket	se_basket	竹籃
+obj_name	table	se_table	木桌
+obj_name	bed	se_bed	獸皮床
+obj_name	wall	se_wall	茅屋牆壁
+obj_name	door	se_door	木門
+obj_name	tree	se_tree	叢林巨樹
+obj_name	grass	se_grass	草地
+obj_name	bush	se_bush	灌木叢
+obj_name	bamboo	se_bamboo	竹子
+obj_name	bone	se_bone	獸骨
+obj_name	flint	se_flint	燧石
+obj_name	meat	se_meat	肉塊
+obj_name	fruit	se_fruit	野果
+obj_name	totem	se_totem	圖騰
+obj_name	pouch	se_pouch	隨身袋
+obj_name	hut	se_hut	茅屋
+obj_name	fire	se_fire	營火
+obj_name	shaman	se_shaman	薩滿
+obj_name	intanya	se_intanya	印坦亞
+obj_name	triolo	se_triolo	特里奧洛
+
+# --- UI, Commands, Panel Labels & Directions (>= 15 entries) ---
+ui	2:\nYou say:	se_prompt	\n你說：
+ui	2:\n\nPress any key...	se_anykey	\n\n請按任意鍵繼續...
+ui	2:You see 	se_yousee_dlg	你看見
+ui	3:CMD:Look	se_cmd_look	察看-
+ui	3:CMD:Talk	se_cmd_talk	交談-
+ui	3:CMD:Use	se_cmd_use	使用-
+ui	3:CMD:Get	se_cmd_get	拾取-
+ui	3:CMD:Drop	se_cmd_drop	丟棄-
+ui	3:CMD:Move	se_cmd_move	移動-
+ui	3:CMD:Rest	se_cmd_rest	休息-
+ui	3:CMD:Attack	se_cmd_attack	攻擊-
+ui	3:Pass!\n	se_pass	略過！
+ui	3:Save game? 	se_saveq	儲存進度？
+ui	3:Saving...\n	se_saving	儲存中...
+ui	3:Done.\n	se_done	完成。
+ui	3:Blocked!\n	se_blocked	受阻！
+ui	3:Nothing.\n	se_nothing	空無一物。
+ui	3:what?\n	se_what	什麼？
+ui	3:No effect.\n	se_noeff	沒有效果。
+ui	1:CMND	se_panel_cmnd	指令
+ui	1:E:	se_panel_e	裝:
+ui	1:I:	se_panel_i	物:
+ui	1:Intanya	se_panel_intanya	印坦亞
+ui	1:Triolo	se_panel_triolo	特里奧洛
+ui	1:shaman	se_panel_shaman	薩滿
+dir	North	dir_n	北
+dir	South	dir_s	南
+dir	East	dir_e	東
+dir	West	dir_w	西
+dir	Northeast	dir_ne	東北
+dir	Northwest	dir_nw	西北
+dir	Southeast	dir_se	東南
+dir	Southwest	dir_sw	西南

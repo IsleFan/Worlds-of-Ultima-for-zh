@@ -1,0 +1,136 @@
+# WOU_ZH_PACK v1
+@game md
+@exe_sha256 c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3
+
+# --- NPC 2: Dr. Johann Spector (Party Companion) ---
+dlg_txt	2:53c8dc2f26fa356c	spector_desc	一名清瘦、留著深色鬍鬚且眼神慈祥的男子。\n
+dlg_txt	2:0469f4966c6e6a82	spector_greet	「怎麼了，$P？」\n
+dlg_txt	2:a7b12626de312a6c	spector_name_1	「我當然是約翰·史派克特博士。」\n
+dlg_txt	2:02ac4e0f81024797	spector_name_2	「你還好嗎，$P？你要知道，缺氧可是會造成暫時性失憶的……」\n
+dlg_txt	2:b43a6a4b6154bec2	spector_doc	「不必拘禮，直接叫我約翰就好。」\n
+dlg_txt	2:4ffdff78ea75c859	spector_johann	「怎麼了，$P，有什麼我能幫上忙的？」\n
+dlg_txt	2:36360d8ccffa9384	spector_job_1	他咧嘴一笑。\n「就是看著你別惹麻煩呀，$P。」\n
+dlg_txt	2:99d0a2319907e948	spector_job_2	\n「說正經的，眼下我很樂意擔任你在這場探險中的助手。」\n
+dlg_txt	2:666ed8daf551048a	spector_avatar	「沒錯，大家都是這麼稱呼你的。你確定自己身體沒問題嗎？」\n
+dlg_txt	2:bb960da29c85aba5	spector_freud	「確實是個耐人尋味的人物，天資過人。要知道，他最具影響力的幾項研究還沒發表呢。」\n
+dlg_txt	2:c09a19a344e1831a	spector_blood	「其實我對他的研究了解不多，只知道他過去……抱歉，是現在主要以含氧空氣療法醫治病患。」\n
+dlg_txt	2:61ef67f8be469f38	spector_bly_1	「一位極具魅力的女性。你知道她曾獨自環遊世界嗎？」\n
+dlg_txt	2:9ef6252e231d12e6	spector_bly_2	\n「而且還比儒勒·凡爾納小說裡假設的八十天更快完成。在這個時代，她真是獨一無二的人物。」\n
+dlg_txt	2:86b57f46abca6899	spector_garrett_1	「我對蓋瑞特先生了解不多，不過他看起來確實像個道地的西部牛仔，不是嗎？」\n
+dlg_txt	2:ccc19a1884ad0772	spector_garrett_2	\n「我相信帶他同行一定能派上大用場。」\n
+dlg_txt	2:6ebc551d655bad96	spector_tesla_1	「特斯拉是一流的科學家。雖然作風確實不按牌理出牌，但他在電磁學領域締造了許多驚人突破。」\n
+dlg_txt	2:27f8c21d77227750	spector_tesla_2	\n「真慶幸他是站在我們這邊的！」\n他笑了起來。\n
+dlg_txt	2:6ce99f1be6d4e28b	spector_lowell_1	「關於羅威爾舉止反常的傳聞讓我很擔憂，$P。他可是當代首屈一指的科學家。」\n
+dlg_txt	2:8b7adf61d054ed85	spector_lowell_2	\n「但願沒有發生什麼嚴重變故。」\n
+dlg_txt	2:b9cc154b8a5cdcb5	spector_mars_1	「維多利亞時代的假設，似乎與我們現代對這顆紅色星球的認知不太相符，$P。」\n
+dlg_txt	2:0858e36db3c62982	spector_mars_2	\n「我們得看看，究竟是我們的現代科學，還是他們聰明的推測更為準確。」\n
+dlg_txt	2:91934920c0d97a6d	spector_mars_3	他咧嘴一笑，示意你湊近些。\n
+dlg_txt	2:4270c861e1a6b998	spector_mars_4	\n「念在你過往遊歷奇幻世界與科學謎團的經歷，你敢不敢賭一把，這顆火星背後究竟藏著什麼科學真相？」\n
+dlg_txt	2:a355ead8b8fbf40f	spector_bye	「好的，好的，我們待會再聊。」\n
+dlg_txt	2:e113fb776e0e3714	spector_unknown	「你能不能換個方式說呢？」\n
+
+# --- NPC 3: Nellie Bly (Journalist, Party Companion) ---
+dlg_txt	3:b61884124a367ffe	nellie_desc	一名年近三十、端莊秀麗且舉止得體的女子。\n
+dlg_txt	3:11736d4679a061e9	nellie_greet	「親愛的$P，很高興再次與你交談。」\n
+dlg_txt	3:2c89123b39655bab	nellie_name	她放下{kw:筆記本(notebook)}並伸出手。\n「我目前使用『奈莉·布萊』這個筆名，不過我的本名是{kw:伊莉莎白·科克倫(Elizabeth)}。」\n
+dlg_txt	3:edf2afda3103fa72	nellie_yes	「有什麼事嗎？」\n
+dlg_txt	3:c9c14610c5d67775	nellie_eliz_1	「雖然我覺得伊莉莎白·科克倫是個好名字，但當我聽見《快訊報》主編哼著史蒂芬·{kw:福斯特(Foster)}的同名曲調後，便決定採用『奈莉·布萊』為筆名。」\n
+dlg_txt	3:9dccbdca5f31f20d	nellie_eliz_2	\n「我覺得這個名字很適合我。」\n
+dlg_txt	3:d679f6540c9c3de9	nellie_job_1	「我為約瑟夫·{kw:普立茲(Pulitzer)}先生旗下的《世界報》擔任記者，我認為那是現今最傑出的報紙。」\n
+dlg_txt	3:21946311b9364dbd	nellie_job_2	\n「或許你讀過我的報導，我曾揭露{kw:布萊克威爾島(Blackwell)}收容所裡病患的悲慘處境。」\n
+dlg_txt	3:d896556b51f89587	nellie_job_3	\n「我甚至親自假扮病患住進那裡，只為第一手見證那些可憐靈魂的苦難。」\n
+dlg_txt	3:8164dacce6c92e63	nellie_pulitzer	「我十分同情普立茲先生，因為他深受視力衰退與失眠之苦。」\n
+dlg_txt	3:4ffad8ccb42fa44d	nellie_bye	「好的，$P，我們稍後再繼續談話吧。」\n
+dlg_txt	3:67c1c81d6e997d42	nellie_unknown	「喔天哪，這件事恐怕我幫不上忙。也許和善的史派克特博士或特斯拉先生能協助你。」\n
+dlg_txt	3:76c4ee88c9619c70	nellie_note_1	布萊小姐翻開筆記本，開始朗讀：\n
+dlg_txt	3:aa7a62a3997ff030	nellie_note_empty	「目前我的筆記裡還沒有未完成的待辦任務！也許我們該找人打聽，看看如何才能協助大家返回地球……」\n
+dlg_txt	3:5edb47b3a3c841c5	nellie_note_close	「我想以上就是目前掌握的所有情報了。」\n奈莉闔上了筆記本。\n
+
+# --- NPC 16 (Tesla) & NPC 19 (Garrett) & NPC 4 (Dibbs) — MD-specific $G dynamic templates ---
+dlg_txt	16:4cef4347ebd29e3b	tesla_desc	一名俊朗、深色頭髮、目光銳利的年輕男子。\n
+dlg_txt	16:07908e345f5ff81c	tesla_pry	「動手吧，我的朋友，撬開艙門。\n讓我們展開這場偉大的冒險！」\n
+dlg_txt	16:1e5e5e4cbcb444de	tesla_ah	「啊，$P。」\n
+dlg_txt	16:330bff028c37d1cf	tesla_land	「來吧，我的朋友，我們著陸了！\n讓我看看我對著陸點的計算有多精準。」\n\n
+dlg_txt	19:43cf934d4246b628	garrett_desc	一名三十多歲、飽經風霜的男子。\n
+dlg_txt	19:888baa7944ea8af7	garrett_greet	「你好啊，$P，有什麼需要幫忙的嗎？」\n
+dlg_txt	19:8f60997fac9b5100	garrett_pry_g	「我已經把撬棍交給您了，$G。預算裡可沒編列再給第二支啊。」\n
+dlg_txt	19:844382c229dd91e2	garrett_pry_give	「好咧，拿去吧。只要把這玩意卡進門縫用力一撬就行。」\n
+dlg_txt	19:71eb5919296f57ef	garrett_gear	「在動手前，我建議先去貨艙找點保暖衣物和{kw:裝備(gear)}。」\n
+dlg_txt	4:f0a69e49e13d1a11	dibbs_name_g	「報告$G，我是迪布斯，女王陛下黑馬衛隊中尉。」\n
+
+# --- Objects & Equipment (MD LOOK.LZC >= 15 entries) ---
+obj_id	965	md_porthole	舷窗
+obj_name	porthole	md_porthole	舷窗
+obj_name	door	md_door	艙門
+obj_name	hatch	md_hatch	艙蓋
+obj_name	prybar	md_prybar	撬棍
+obj_name	crowbar	md_crowbar	鐵撬
+obj_name	oxium	md_oxium	氧石
+obj_name	coal	md_coal	煤炭
+obj_name	rifle	md_rifle	步槍
+obj_name	revolver	md_revolver	左輪手槍
+obj_name	pistol	md_pistol	手槍
+obj_name	lantern	md_lantern	提燈
+obj_name	lamp	md_lamp	油燈
+obj_name	coat	md_coat	厚大衣
+obj_name	boots	md_boots	長靴
+obj_name	gloves	md_gloves	手套
+obj_name	rubber gloves	md_rgloves	橡膠手套
+obj_name	crate	md_crate	木箱
+obj_name	chest	md_chest	儲物箱
+obj_name	bed	md_bed	臥鋪
+obj_name	chair	md_chair	座椅
+obj_name	table	md_table	桌案
+obj_name	wall	md_wall	艙壁
+obj_name	floor	md_floor	艙板
+obj_name	window	md_window	觀景窗
+obj_name	switch	md_switch	開關
+obj_name	lever	md_lever	拉桿
+obj_name	compass	md_compass	羅盤
+obj_name	watch	md_watch	懷錶
+obj_name	notebook	md_notebook	筆記本
+obj_name	wrench	md_wrench	扳手
+obj_name	hammer	md_hammer	鐵鎚
+obj_name	shovel	md_shovel	鏟子
+obj_name	rope	md_rope	繩索
+obj_name	capsule	md_capsule	太空艙
+
+# --- UI, Commands, Panel Labels & Directions (>= 15 entries) ---
+ui	2:\nYou say:	md_prompt	\n你說：
+ui	2:\n\nPress any key...	md_anykey	\n\n請按任意鍵繼續...
+ui	2:You see 	md_yousee_dlg	你看見
+ui	3:CMD:Look	md_cmd_look	察看-
+ui	3:CMD:Talk	md_cmd_talk	交談-
+ui	3:CMD:Use	md_cmd_use	使用-
+ui	3:CMD:Get	md_cmd_get	拾取-
+ui	3:CMD:Drop	md_cmd_drop	丟棄-
+ui	3:CMD:Move	md_cmd_move	移動-
+ui	3:CMD:Rest	md_cmd_rest	休息-
+ui	3:CMD:Attack	md_cmd_attack	攻擊-
+ui	3:Pass!\n	md_pass	略過！
+ui	3:Save game? 	md_saveq	儲存進度？
+ui	3:Saving...\n	md_saving	儲存中...
+ui	3:Done.\n	md_done	完成。
+ui	3:Blocked!\n	md_blocked	受阻！
+ui	3:Nothing.\n	md_nothing	空無一物。
+ui	3:what?\n	md_what	什麼？
+ui	3:No effect.\n	md_noeff	沒有效果。
+ui	1:CMND	md_panel_cmnd	指令
+ui	1:RANGE	md_panel_range	遠程
+ui	1:E:	md_panel_e	裝:
+ui	1:I:	md_panel_i	物:
+ui	1:Spector	md_panel_spector	史派克特
+ui	1:Nellie Bly	md_panel_nellie	奈莉·布萊
+ui	1:Nellie_Bly	md_panel_nellie_u	奈莉·布萊
+ui	1:Tesla	md_panel_tesla	特斯拉
+ui	1:Freud	md_panel_freud	佛洛伊德
+ui	1:Blood	md_panel_blood	布拉德
+ui	1:Garrett	md_panel_garrett	蓋瑞特
+dir	North	dir_n	北
+dir	South	dir_s	南
+dir	East	dir_e	東
+dir	West	dir_w	西
+dir	Northeast	dir_ne	東北
+dir	Northwest	dir_nw	西北
+dir	Southeast	dir_se	東南
+dir	Southwest	dir_sw	西南

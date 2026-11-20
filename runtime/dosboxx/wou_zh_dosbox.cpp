@@ -1,0 +1,1513 @@
+/*
+ * Worlds of Ultima Traditional Chinese High-Res Localization
+ * DOSBox-X Native Semantic Hook + FreeType High-Res Overlay Compositor
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#include "wou_zh.h"
+#include "wou_zh_core.h"
+
+#include "cpu.h"
+#include "dos_inc.h"
+#include "logging.h"
+#include "mem.h"
+#include "regs.h"
+
+#include <ft2build.h>
+#include FT_FREETYPE_H
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+bool g_wou_zh_hooks_active = false;
+
+namespace {
+
+using namespace wou_zh;
+
+/* ============================================================================
+ * 1. FreeType High-Res Glyph Cache (supports 2x 640x400 and 4x 1280x800)
+ * ============================================================================ */
+
+struct CachedGlyph {
+    bool valid = false;
+    int width = 0;
+    int height = 0;
+    int left = 0;
+    int top = 0;
+    int advance_px = 0;
+    std::vector<uint8_t> alpha; /* width * height grayscale alpha */
+};
+
+class FreeTypeFontCache {
+public:
+    ~FreeTypeFontCache() { Shutdown(); }
+
+    bool Init(const std::string &font_path) {
+        Shutdown();
+        if (font_path.empty()) return false;
+        if (FT_Init_FreeType(&lib_) != 0) {
+            lib_ = nullptr;
+            return false;
+        }
+        if (FT_New_Face(lib_, font_path.c_str(), 0, &face_) != 0) {
+            FT_Done_FreeType(lib_);
+            lib_ = nullptr;
+            face_ = nullptr;
+            return false;
+        }
+        FT_Select_Charmap(face_, FT_ENCODING_UNICODE);
+        font_path_ = font_path;
+        ready_ = true;
+        return true;
+    }
+
+    void Shutdown() {
+        cache_.clear();
+        if (face_) {
+            FT_Done_Face(face_);
+            face_ = nullptr;
+        }
+        if (lib_) {
+            FT_Done_FreeType(lib_);
+            lib_ = nullptr;
+        }
+        cur_px_size_ = 0;
+        ready_ = false;
+    }
+
+    bool IsReady() const { return ready_; }
+
+    bool SetPixelSize(int px_size) {
+        if (!ready_ || px_size <= 0) return false;
+        if (cur_px_size_ == px_size) return true;
+        if (FT_Set_Pixel_Sizes(face_, 0, FT_UInt(px_size)) != 0) return false;
+        cur_px_size_ = px_size;
+        return true;
+    }
+
+    const CachedGlyph &GetGlyph(int px_size, uint32_t cp) {
+        static const CachedGlyph kInvalid{};
+        if (!SetPixelSize(px_size)) return kInvalid;
+
+        uint64_t key = (uint64_t(uint32_t(px_size)) << 32) | uint64_t(cp);
+        auto it = cache_.find(key);
+        if (it != cache_.end()) return it->second;
+
+        CachedGlyph g;
+        FT_UInt gidx = FT_Get_Char_Index(face_, FT_ULong(cp));
+        if (gidx == 0 && cp != ' ') {
+            g.valid = false;
+            return cache_.emplace(key, std::move(g)).first->second;
+        }
+        if (FT_Load_Glyph(face_, gidx, FT_LOAD_DEFAULT | FT_LOAD_TARGET_NORMAL) != 0) {
+            g.valid = false;
+            return cache_.emplace(key, std::move(g)).first->second;
+        }
+        if (FT_Render_Glyph(face_->glyph, FT_RENDER_MODE_NORMAL) != 0) {
+            g.valid = false;
+            return cache_.emplace(key, std::move(g)).first->second;
+        }
+
+        const FT_GlyphSlot slot = face_->glyph;
+        const FT_Bitmap &bm = slot->bitmap;
+        g.valid = true;
+        g.width = int(bm.width);
+        g.height = int(bm.rows);
+        g.left = slot->bitmap_left;
+        g.top = slot->bitmap_top;
+        g.advance_px = int((slot->advance.x + 32) >> 6);
+        if (g.advance_px <= 0) g.advance_px = std::max(1, px_size / 2);
+
+        if (g.width > 0 && g.height > 0 && bm.buffer) {
+            g.alpha.resize(size_t(g.width) * size_t(g.height));
+            for (int row = 0; row < g.height; ++row) {
+                const uint8_t *src = bm.buffer + row * bm.pitch;
+                std::memcpy(g.alpha.data() + size_t(row) * size_t(g.width), src, size_t(g.width));
+            }
+        }
+        return cache_.emplace(key, std::move(g)).first->second;
+    }
+
+    GlyphMeasurer MakeMeasurer(int px_size) {
+        return [this, px_size](uint32_t cp) -> GlyphMetrics {
+            const CachedGlyph &g = GetGlyph(px_size, cp);
+            return {g.advance_px, g.valid};
+        };
+    }
+
+private:
+    FT_Library lib_ = nullptr;
+    FT_Face face_ = nullptr;
+    std::string font_path_;
+    int cur_px_size_ = 0;
+    bool ready_ = false;
+    std::unordered_map<uint64_t, CachedGlyph> cache_;
+};
+
+/* ============================================================================
+ * 2. SE / MD Profile Tables (P1-verified offsets only)
+ * ============================================================================ */
+
+struct GameAdapterProfile {
+    std::string game_id;
+    std::string profile_id;
+    std::string exe_sha256;
+    bool has_vroomm = false;
+
+    uint16_t dgroup_delta = 0;
+    uint16_t far_data_delta = 0;
+    uint16_t con_delta = 0;
+    uint16_t obj_delta = 0;
+    uint16_t stat_delta = 0;
+    uint16_t talkdr_delta = 0;     /* SE resident talkdr */
+    uint16_t stub_talkdr_delta = 0;/* MD resident VROOMM stub */
+
+    /* Resident console.c offsets */
+    uint16_t off_CON_DrawCharCb = 0;
+    uint16_t off_CON_ScrollUpCb = 0;
+    uint16_t off_CON_prompt = 0;
+    uint16_t off_CON_EchoChar = 0;
+    uint16_t off_CON_gets = 0;
+    uint16_t off_CON_putch0 = 0;
+    uint16_t off_CON_putch = 0;
+    uint16_t off_CON_printf = 0;
+
+    /* Resident object.c / status.c / talkdr offsets */
+    uint16_t off_GetObjectString = 0;
+    uint16_t off_STAT_ShowParty = 0;
+    uint16_t off_STAT_ShowPortrait = 0;
+    uint16_t off_STAT_ShowInventory = 0;
+    uint16_t off_TalkDriver = 0;   /* SE resident offset OR MD stub entry offset */
+
+    /* Resident DGROUP variable offsets */
+    uint16_t ds_CurClip = 0;
+    uint16_t ds_TextWindows = 0;
+    uint16_t ds_IsInConversation = 0;
+    uint16_t ds_TalkBuf = 0;
+    uint16_t ds_VarInt = 0;
+    uint16_t ds_VarStr = 0;
+    uint16_t ds_LinesBeforeMore = 0;
+    uint16_t ds_TalkNpcs = 0;
+    uint16_t ds_Talk_PC = 0;
+    uint16_t ds_InGetString = 0;
+    uint16_t ds_MouseOn = 0;
+    uint16_t ds_Mouse = 0;
+    uint16_t ds_ColorRed = 0;
+    uint16_t ds_ColorText = 0;
+    uint16_t ds_ColorPrompt = 0;
+};
+
+GameAdapterProfile MakeSeProfile() {
+    GameAdapterProfile p;
+    p.game_id = "se";
+    p.profile_id = "se-gog-game-1.6";
+    p.exe_sha256 = "19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122";
+    p.has_vroomm = false;
+
+    p.dgroup_delta = 0x2FA6;
+    p.far_data_delta = 0x2F65;
+    p.con_delta = 0x05D0;
+    p.obj_delta = 0x0A5D;
+    p.stat_delta = 0x0E13;
+    p.talkdr_delta = 0x0F8D;
+
+    p.off_CON_DrawCharCb = 0x028B;
+    p.off_CON_ScrollUpCb = 0x02FD;
+    p.off_CON_prompt = 0x0E2D;
+    p.off_CON_EchoChar = 0x0F0E;
+    p.off_CON_gets = 0x2494;
+    p.off_CON_putch0 = 0x264F;
+    p.off_CON_putch = 0x2B58;
+    p.off_CON_printf = 0x2DB9;
+
+    p.off_GetObjectString = 0x3A76;
+    p.off_STAT_ShowParty = 0x000A;
+    p.off_STAT_ShowPortrait = 0x0254;
+    p.off_STAT_ShowInventory = 0x0EC8;
+    p.off_TalkDriver = 0x20C8;
+
+    p.ds_CurClip = 0x03EC;
+    p.ds_TextWindows = 0xB644;
+    p.ds_IsInConversation = 0x0A39;
+    p.ds_TalkBuf = 0x6EF8;
+    p.ds_VarInt = 0xB5FA;
+    p.ds_VarStr = 0xB66E;
+    p.ds_LinesBeforeMore = 0xB6B6;
+    p.ds_TalkNpcs = 0xE682;
+    p.ds_Talk_PC = 0xE6EC;
+    p.ds_InGetString = 0x03AD;
+    p.ds_MouseOn = 0x00D8;
+    p.ds_Mouse = 0x3E9C;
+    p.ds_ColorRed = 0x24D8;
+    p.ds_ColorText = 0x24E6;
+    p.ds_ColorPrompt = 0x24F0;
+    return p;
+}
+
+GameAdapterProfile MakeMdProfile() {
+    GameAdapterProfile p;
+    p.game_id = "md";
+    p.profile_id = "md-gog-game";
+    p.exe_sha256 = "c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3";
+    p.has_vroomm = true;
+
+    p.dgroup_delta = 0x2FAB;
+    p.far_data_delta = 0x2BB4;
+    p.con_delta = 0x2238;
+    p.obj_delta = 0x1B09;
+    p.stat_delta = 0x2077;
+    p.stub_talkdr_delta = 0x2F88;
+
+    p.off_CON_DrawCharCb = 0x02FF;
+    p.off_CON_ScrollUpCb = 0x0371;
+    p.off_CON_prompt = 0x1303;
+    p.off_CON_EchoChar = 0x13D0;
+    p.off_CON_gets = 0x2AF1;
+    p.off_CON_putch0 = 0x2CAC;
+    p.off_CON_putch = 0x3197;
+    p.off_CON_printf = 0x33F8;
+
+    p.off_GetObjectString = 0x4759;
+    p.off_STAT_ShowParty = 0x009D;
+    p.off_STAT_ShowPortrait = 0x03F1;
+    p.off_STAT_ShowInventory = 0x11ED;
+    p.off_TalkDriver = 0x0034; /* resident stub entry in stub_talkdr */
+
+    p.ds_CurClip = 0x1BDB;
+    p.ds_TextWindows = 0xEBD0;
+    p.ds_IsInConversation = 0x2805;
+    p.ds_TalkBuf = 0x6EC2;
+    p.ds_VarInt = 0xEB86;
+    p.ds_VarStr = 0xEBFA;
+    p.ds_LinesBeforeMore = 0xEC42;
+    p.ds_TalkNpcs = 0xECA4;
+    p.ds_Talk_PC = 0xECDC;
+    p.ds_InGetString = 0x1B8C;
+    p.ds_MouseOn = 0x00DA;
+    p.ds_Mouse = 0x3E66;
+    p.ds_ColorRed = 0x0810;
+    p.ds_ColorText = 0x081E;
+    p.ds_ColorPrompt = 0x081E;
+    return p;
+}
+
+/* ============================================================================
+ * 3. Guest Memory Readers & Helpers
+ * ============================================================================ */
+
+std::string ReadGuestCString(uint16_t seg, uint16_t off, size_t max_len = 256) {
+    std::string out;
+    if (seg == 0 && off == 0) return out;
+    PhysPt base = PhysMake(seg, off);
+    out.reserve(std::min<size_t>(max_len, 64));
+    for (size_t i = 0; i < max_len; ++i) {
+        uint8_t b = mem_readb(base + PhysPt(i));
+        if (b == 0) break;
+        out.push_back(char(b));
+    }
+    return out;
+}
+
+bool CheckGuestBytes(uint16_t seg, uint16_t off, const uint8_t *sig, size_t len) {
+    PhysPt base = PhysMake(seg, off);
+    for (size_t i = 0; i < len; ++i) {
+        if (mem_readb(base + PhysPt(i)) != sig[i]) return false;
+    }
+    return true;
+}
+
+bool HashDosFileSha256(const char *dos_name, std::string &out_hex) {
+    uint16_t handle = 0;
+    if (!DOS_OpenFile(dos_name, OPEN_READ, &handle)) {
+        return false;
+    }
+    std::vector<uint8_t> all;
+    all.reserve(350000);
+    uint8_t buf[8192];
+    for (;;) {
+        uint16_t to_read = sizeof(buf);
+        if (!DOS_ReadFile(handle, buf, &to_read)) break;
+        if (to_read == 0) break;
+        all.insert(all.end(), buf, buf + to_read);
+        if (all.size() > 4 * 1024 * 1024) break; /* safety cap */
+    }
+    DOS_CloseFile(handle);
+    if (all.empty()) return false;
+    out_hex = Sha256Hex(all.data(), all.size());
+    return true;
+}
+
+std::string GetEnvStr(const char *name) {
+    const char *v = std::getenv(name);
+    return v ? std::string(v) : std::string();
+}
+
+/* ============================================================================
+ * 4. Runtime State
+ * ============================================================================ */
+
+struct RuntimeState {
+    bool initialized = false;
+    bool enabled = false;
+    bool raw_capture = false;
+    std::string font_path;
+    std::string pack_se_path;
+    std::string pack_md_path;
+    std::string log_path;
+    std::ofstream log_file;
+
+    FreeTypeFontCache font;
+    TranslationPack pack;
+    GameAdapterProfile prof;
+
+    uint16_t active_psp = 0;
+    uint16_t load_seg = 0;
+    uint16_t dgroup_seg = 0;
+    uint16_t con_seg = 0;
+    uint16_t obj_seg = 0;
+    uint16_t stat_seg = 0;
+    uint16_t talkdr_seg = 0;
+    uint16_t stub_talkdr_seg = 0;
+
+    /* MD VROOMM tracking */
+    uint16_t last_vroomm_talkdr_seg = 0;
+    uint16_t last_vroomm_talkdr_gen = 0;
+    uint32_t vroomm_reload_events = 0;
+
+    /* Logical layout width in 2x pixels (288 for win2, 256 for win3).
+     * We layout in 2x reference coordinates and scale identically or re-layout at current render scale. */
+    int current_scale = 2; /* 2 -> 640x400 (14px font), 4 -> 1280x800 (28px font) */
+
+    WindowOverlay win[4];
+
+    /* Active CON_printf tracking */
+    bool in_con_printf = false;
+    uint16_t printf_ret_cs = 0;
+    uint16_t printf_ret_ip = 0;
+    int printf_win = -1;
+    bool suppress_printf = false;
+
+    /* Active script text run tracking (Window 2 Talk) */
+    uint16_t active_run_start = 0xFFFF;
+    uint16_t active_run_end = 0xFFFF;
+    bool active_run_committed = false;
+    bool suppress_win2_script = false;
+    int zh_lines_since_pause = 0;
+
+    /* Look combiner (Window 3 Message Log) */
+    bool look_pending = false;
+    std::string look_buf;
+    int last_obj_num = -1;
+    bool last_obj_valid = false;
+
+    /* Stats */
+    uint32_t stat_dlg_hits = 0;
+    uint32_t stat_dlg_misses = 0;
+    uint32_t stat_ui_hits = 0;
+    uint32_t stat_obj_hits = 0;
+    uint32_t stat_draw_suppressed = 0;
+
+    void Log(const std::string &msg) {
+        LOG_MSG("[WOU_ZH] %s", msg.c_str());
+        if (log_file.is_open()) {
+            log_file << msg << "\n";
+            log_file.flush();
+        }
+    }
+
+    void ResetSession() {
+        g_wou_zh_hooks_active = false;
+        active_psp = 0;
+        load_seg = dgroup_seg = con_seg = obj_seg = stat_seg = talkdr_seg = stub_talkdr_seg = 0;
+        last_vroomm_talkdr_seg = 0;
+        last_vroomm_talkdr_gen = 0;
+        vroomm_reload_events = 0;
+        in_con_printf = false;
+        printf_ret_cs = printf_ret_ip = 0;
+        printf_win = -1;
+        suppress_printf = false;
+        active_run_start = active_run_end = 0xFFFF;
+        active_run_committed = false;
+        suppress_win2_script = false;
+        zh_lines_since_pause = 0;
+        look_pending = false;
+        look_buf.clear();
+        last_obj_num = -1;
+        last_obj_valid = false;
+        for (int i = 0; i < 4; ++i) win[i].Clear();
+        pack.Clear();
+    }
+};
+
+RuntimeState g_rt;
+
+/* Helper: read current TextWindow index (0..3) and clip struct from DGROUP */
+struct ClipSnapshot {
+    int win_idx = -1;
+    uint8_t ox = 0, oy = 0, cols = 0, rows = 0;
+    uint8_t cx = 0, cy = 0, fg = 0, bg = 0, attr = 0;
+};
+
+ClipSnapshot ReadCurrentClip() {
+    ClipSnapshot s;
+    uint16_t cur_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_CurClip));
+    if (cur_off >= g_rt.prof.ds_TextWindows && cur_off < g_rt.prof.ds_TextWindows + 36) {
+        s.win_idx = int((cur_off - g_rt.prof.ds_TextWindows) / 9);
+    }
+    PhysPt p = PhysMake(g_rt.dgroup_seg, cur_off);
+    s.ox = mem_readb(p + 0);
+    s.oy = mem_readb(p + 1);
+    s.cols = mem_readb(p + 2);
+    s.rows = mem_readb(p + 3);
+    s.cx = mem_readb(p + 4);
+    s.cy = mem_readb(p + 5);
+    s.fg = mem_readb(p + 6);
+    s.bg = mem_readb(p + 7);
+    s.attr = mem_readb(p + 8);
+    return s;
+}
+
+TokenContext ReadLiveTokenContext() {
+    TokenContext ctx;
+    auto read_var_str = [&](int idx) -> std::string {
+        uint16_t ptr_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_VarStr + uint16_t(idx * 2)));
+        if (ptr_off == 0) return "";
+        return ReadGuestCString(g_rt.dgroup_seg, ptr_off, 48);
+    };
+    ctx.var_P = read_var_str(25); /* 'P' - 0x37 */
+    ctx.var_N = read_var_str(23); /* 'N' - 0x37 */
+    ctx.var_G = read_var_str(16); /* 'G' - 0x37 */
+    if (g_rt.prof.game_id == "md") {
+        if (ctx.var_G == "Sir" || ctx.var_G == "sir") ctx.var_G = "先生";
+        else if (ctx.var_G == "Madam" || ctx.var_G == "madam" || ctx.var_G == "Ma'am") ctx.var_G = "女士";
+    }
+    ctx.var_Y = read_var_str(34); /* 'Y' - 0x37 */
+    ctx.var_Z = read_var_str(35); /* 'Z' - 0x37 */
+    for (int i = 0; i < 10; ++i) {
+        ctx.var_int[i] = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_VarInt + uint16_t(i * 2))));
+    }
+    return ctx;
+}
+
+void SyncWindowGeom(int widx, const ClipSnapshot &clip) {
+    if (widx < 0 || widx > 3) return;
+    auto &w = g_rt.win[widx];
+    w.origin_x = clip.ox;
+    w.origin_y = clip.oy;
+    w.cols = clip.cols;
+    w.rows = clip.rows;
+    w.bg_pal = clip.bg;
+    w.fg_pal = uint8_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_ColorText)) & 0xFF);
+    w.red_pal = uint8_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_ColorRed)) & 0xFF);
+    w.prompt_pal = (g_rt.prof.game_id == "se")
+                       ? uint8_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_ColorPrompt)) & 0xFF)
+                       : 1; /* MD blue/dark-accent */
+}
+
+int LayoutPxSize() {
+    /* Reference layout at 2x (640x400): 14px glyph inside 16px line cell.
+     * At 4x (1280x800), we render using 28px native FreeType glyphs at 2x coordinates! */
+    return 14;
+}
+
+int WindowInnerWidth2x(int widx) {
+    if (widx == 2) return 18 * 16 - 4; /* 284px inside 288px window */
+    if (widx == 3) return 16 * 16 - 4; /* 252px inside 256px window */
+    if (widx == 1) return 16 * 16;
+    return 640;
+}
+
+bool CheckVroommStatus(const char *tag) {
+    if (!g_rt.prof.has_vroomm || g_rt.stub_talkdr_seg == 0) return false;
+    PhysPt hdr = PhysMake(g_rt.stub_talkdr_seg, 0);
+    uint16_t loaded_seg = mem_readw(hdr + 0x10);
+    uint16_t gen = mem_readw(hdr + 0x1A);
+    if (loaded_seg != g_rt.last_vroomm_talkdr_seg || gen != g_rt.last_vroomm_talkdr_gen) {
+        char buf[192];
+        snprintf(buf, sizeof(buf),
+                 "VROOMM_TRACK [%s] stub=%04X loaded_seg %04X->%04X gen %04X->%04X",
+                 tag, g_rt.stub_talkdr_seg,
+                 g_rt.last_vroomm_talkdr_seg, loaded_seg,
+                 g_rt.last_vroomm_talkdr_gen, gen);
+        g_rt.Log(buf);
+        g_rt.last_vroomm_talkdr_seg = loaded_seg;
+        g_rt.last_vroomm_talkdr_gen = gen;
+        g_rt.vroomm_reload_events++;
+        return true;
+    }
+    return false;
+}
+
+/* Strip WOU single-char escape markers for clean English fallback display when a line isn't in pack */
+std::string FormatRawEnglishFallback(const std::string &raw, const TokenContext &ctx) {
+    std::string out;
+    out.reserve(raw.size() + 16);
+    for (size_t i = 0; i < raw.size(); ++i) {
+        char c = raw[i];
+        if (c == '$' && i + 1 < raw.size()) {
+            char k = char(std::toupper(static_cast<unsigned char>(raw[i + 1])));
+            if (k == 'P') { out += ctx.var_P; ++i; continue; }
+            if (k == 'N') { out += ctx.var_N; ++i; continue; }
+            if (k == 'G') { out += ctx.var_G; ++i; continue; }
+            if (k == 'Y') { out += ctx.var_Y; ++i; continue; }
+            if (k == 'Z') { out += ctx.var_Z; ++i; continue; }
+        } else if (c == '#' && i + 1 < raw.size()) {
+            char k = raw[i + 1];
+            if (k >= '0' && k <= '9') { out += std::to_string(ctx.var_int[k - '0']); ++i; continue; }
+        } else if (c == '@' || c == '*' || c == '`' || c == '&' || c == '\\' || c == '/') {
+            continue;
+        }
+        if (uint8_t(c) >= 32 || c == '\n') out.push_back(c);
+    }
+    return out;
+}
+
+/* ============================================================================
+ * 5. Semantic Event Handlers
+ * ============================================================================ */
+
+void HandleTalkScriptChar() {
+    ClipSnapshot clip = ReadCurrentClip();
+    if (clip.win_idx != 2) return;
+    SyncWindowGeom(2, clip);
+    CheckVroommStatus("CON_putch");
+
+    uint16_t talk_pc = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Talk_PC));
+    if (talk_pc == 0) return;
+    uint16_t cur_pc = uint16_t(talk_pc - 1);
+
+    /* If we are still inside the same script text run, preserve suppression & paging guard */
+    if (cur_pc >= g_rt.active_run_start && cur_pc < g_rt.active_run_end) {
+        if (g_rt.active_run_committed) {
+            /* Keep English line counter from prematurely firing --More-- when Chinese is shorter */
+            PhysPt lbm_pt = PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_LinesBeforeMore);
+            uint16_t lbm = mem_readw(lbm_pt);
+            if (g_rt.zh_lines_since_pause < 14 && lbm <= 1) {
+                mem_writew(lbm_pt, 4);
+            }
+        }
+        return;
+    }
+
+    /* New script text run! Read TalkBuf[cur_pc .. next opcode >= 0x80] */
+    uint16_t tb_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkBuf));
+    uint16_t tb_seg = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkBuf + 2));
+    if (tb_seg == 0) return;
+
+    std::string raw_run;
+    raw_run.reserve(256);
+    uint16_t scan = cur_pc;
+    for (int k = 0; k < 1024; ++k) {
+        uint8_t b = mem_readb(PhysMake(tb_seg, uint16_t(tb_off + scan)));
+        if (b == 0 || b >= 0x80) break;
+        raw_run.push_back(char(b));
+        ++scan;
+    }
+    if (raw_run.empty()) return;
+
+    g_rt.active_run_start = cur_pc;
+    g_rt.active_run_end = scan;
+
+    /* Ignore pure whitespace/newline runs if window 2 isn't active yet */
+    bool only_ws = true;
+    for (char c : raw_run) {
+        if (c != ' ' && c != '\n' && c != '\r' && c != '\t' && c != '&') {
+            only_ws = false;
+            break;
+        }
+    }
+    if (only_ws) {
+        g_rt.active_run_committed = g_rt.win[2].active;
+        g_rt.suppress_win2_script = g_rt.win[2].active;
+        return;
+    }
+
+    int npc_id = int(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkNpcs)));
+    TokenContext ctx = ReadLiveTokenContext();
+    std::string zh_tmpl;
+    bool hit = g_rt.pack.LookupDialogue(npc_id, cur_pc, raw_run, zh_tmpl);
+
+    auto measurer = g_rt.font.MakeMeasurer(LayoutPxSize());
+    if (hit) {
+        auto runs = ExpandTemplateToRuns(zh_tmpl, ctx, SpanStyle::Normal);
+        CommitResult cr = ValidateAndLayout(runs, WindowInnerWidth2x(2), measurer);
+        if (cr.committed) {
+            g_rt.win[2].AppendLines(cr.lines, false);
+            g_rt.zh_lines_since_pause += int(cr.lines.size());
+            g_rt.active_run_committed = true;
+            g_rt.suppress_win2_script = true;
+            g_rt.stat_dlg_hits++;
+
+            /* Paging sync: if Chinese already filled >= 14 lines since last pause, let guest pause cleanly */
+            PhysPt lbm_pt = PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_LinesBeforeMore);
+            if (g_rt.zh_lines_since_pause < 14) {
+                if (mem_readw(lbm_pt) <= 2) mem_writew(lbm_pt, 6);
+            }
+            char lbuf[160];
+            snprintf(lbuf, sizeof(lbuf), "DLG_COMMIT npc=%d pc=%04X lines=%zu",
+                     npc_id, cur_pc, cr.lines.size());
+            g_rt.Log(lbuf);
+            return;
+        } else {
+            g_rt.Log("DLG_GATE_REJECT (" + cr.reject_reason + ") -> fallback English");
+        }
+    }
+
+    /* Untranslated or gate-rejected: safe English fallback! */
+    g_rt.stat_dlg_misses++;
+    if (g_rt.win[2].active) {
+        /* Keep mixed conversation tidy in high-res overlay with zero overlap */
+        std::string en_clean = FormatRawEnglishFallback(raw_run, ctx);
+        if (!en_clean.empty()) {
+            CommitResult cr = ValidateAndLayout({{en_clean, SpanStyle::Normal}},
+                                                WindowInnerWidth2x(2), measurer);
+            if (cr.committed) {
+                for (auto &ln : cr.lines) ln.is_english_fallback = true;
+                g_rt.win[2].AppendLines(cr.lines, false);
+                g_rt.active_run_committed = true;
+                g_rt.suppress_win2_script = true;
+                return;
+            }
+        }
+    }
+    /* Pure VGA English fallback (zero suppression) */
+    g_rt.active_run_committed = false;
+    g_rt.suppress_win2_script = false;
+}
+
+void HandleConPrintf() {
+    uint16_t cur_ss = SegValue(ss);
+    uint16_t cur_sp = reg_sp;
+    PhysPt sp_pt = PhysMake(cur_ss, cur_sp);
+
+    g_rt.printf_ret_ip = mem_readw(sp_pt + 0);
+    g_rt.printf_ret_cs = mem_readw(sp_pt + 2);
+    uint16_t fmt_off = mem_readw(sp_pt + 4);
+    uint16_t fmt_seg = mem_readw(sp_pt + 6);
+    std::string fmt = ReadGuestCString(fmt_seg, fmt_off, 180);
+
+    ClipSnapshot clip = ReadCurrentClip();
+    g_rt.in_con_printf = true;
+    g_rt.printf_win = clip.win_idx;
+    g_rt.suppress_printf = false;
+
+    if (clip.win_idx < 1 || clip.win_idx > 3) return;
+    SyncWindowGeom(clip.win_idx, clip);
+
+    /* Optional near char* first argument for %s formats */
+    std::string arg0_s;
+    if (fmt.find("%s") != std::string::npos) {
+        uint16_t a0 = mem_readw(sp_pt + 8);
+        if (a0 != 0) arg0_s = ReadGuestCString(g_rt.dgroup_seg, a0, 64);
+    }
+
+    auto measurer = g_rt.font.MakeMeasurer(LayoutPxSize());
+
+    /* ---- Window 2: Conversation UI strings ---- */
+    if (clip.win_idx == 2) {
+        if (fmt == "\nYou say:") {
+            std::string zh;
+            if (!g_rt.pack.LookupUi(2, fmt, zh)) zh = "你說：";
+            while (!zh.empty() && zh[0] == '\n') zh.erase(zh.begin());
+            CommitResult cr = ValidateAndLayout({{zh, SpanStyle::Prompt}}, WindowInnerWidth2x(2), measurer);
+            if (cr.committed) {
+                /* Add a subtle blank spacer line if previous line wasn't empty */
+                if (!g_rt.win[2].lines.empty() && !g_rt.win[2].lines.back().chars.empty()) {
+                    g_rt.win[2].AppendLines({StyledLine{}}, false);
+                }
+                g_rt.win[2].AppendLines(cr.lines, false);
+                g_rt.win[2].input_echo.clear();
+                g_rt.win[2].show_cursor = true;
+                g_rt.suppress_printf = true;
+                g_rt.stat_ui_hits++;
+            }
+            return;
+        }
+        if (fmt == "\n\nPress any key...") {
+            std::string zh;
+            if (!g_rt.pack.LookupUi(2, fmt, zh)) zh = "請按任意鍵繼續...";
+            while (!zh.empty() && zh[0] == '\n') zh.erase(zh.begin());
+            CommitResult cr = ValidateAndLayout({{zh, SpanStyle::Prompt}}, WindowInnerWidth2x(2), measurer);
+            if (cr.committed) {
+                g_rt.win[2].AppendLines({StyledLine{}}, false);
+                g_rt.win[2].AppendLines(cr.lines, false);
+                g_rt.win[2].input_echo.clear();
+                g_rt.win[2].show_cursor = false;
+                g_rt.suppress_printf = true;
+                g_rt.stat_ui_hits++;
+            }
+            return;
+        }
+        if (fmt == "You see ") {
+            std::string zh;
+            if (g_rt.pack.LookupUi(2, fmt, zh)) {
+                CommitResult cr = ValidateAndLayout({{zh, SpanStyle::Normal}}, WindowInnerWidth2x(2), measurer);
+                if (cr.committed) {
+                    g_rt.win[2].AppendLines(cr.lines, false);
+                    g_rt.suppress_printf = true;
+                    g_rt.stat_ui_hits++;
+                }
+            }
+            return;
+        }
+        if (g_rt.win[2].active) {
+            if (fmt == "\n" || fmt == "\n\n") {
+                /* End of typed keyword line: bake input_echo onto last line */
+                if (!g_rt.win[2].input_echo.empty()) {
+                    CommitResult cr = ValidateAndLayout({{g_rt.win[2].input_echo, SpanStyle::Prompt}},
+                                                        WindowInnerWidth2x(2), measurer);
+                    if (cr.committed) {
+                        g_rt.win[2].AppendLines(cr.lines, true);
+                    }
+                    g_rt.win[2].input_echo.clear();
+                }
+                g_rt.win[2].show_cursor = false;
+                g_rt.suppress_printf = true;
+                return;
+            }
+        }
+        return;
+    }
+
+    /* ---- Window 3: Bottom-right Message Log & Look Combiner ---- */
+    if (clip.win_idx == 3) {
+        auto commit_log = [&](const std::string &text, SpanStyle st, bool inline_append) -> bool {
+            CommitResult cr = ValidateAndLayout({{text, st}}, WindowInnerWidth2x(3), measurer);
+            if (!cr.committed) return false;
+            g_rt.win[3].AppendLines(cr.lines, inline_append);
+            g_rt.suppress_printf = true;
+            return true;
+        };
+
+        /* Look combiner state machine */
+        if (fmt == "You see ") {
+            g_rt.look_pending = true;
+            g_rt.look_buf = "你看見";
+            g_rt.suppress_printf = true;
+            return;
+        }
+        if (g_rt.look_pending) {
+            if (fmt == "a " || fmt == "an " || fmt == "the " || fmt == "some ") {
+                g_rt.suppress_printf = true;
+                return;
+            }
+            if (fmt == ".\n" || fmt == ".\r\n" || fmt == ".") {
+                g_rt.look_buf += "。";
+                g_rt.look_pending = false;
+                if (commit_log(g_rt.look_buf, SpanStyle::Normal, false)) {
+                    g_rt.stat_obj_hits++;
+                }
+                g_rt.look_buf.clear();
+                return;
+            }
+            /* Object / tile name printed during Look! */
+            std::string obj_zh;
+            int oid = g_rt.last_obj_valid ? g_rt.last_obj_num : -1;
+            g_rt.last_obj_valid = false;
+            if (g_rt.pack.LookupObject(oid, fmt, obj_zh)) {
+                g_rt.look_buf += obj_zh;
+            } else {
+                g_rt.look_buf += fmt;
+            }
+            g_rt.suppress_printf = true;
+            return;
+        }
+
+        /* Command prompt: "%s%>" or "\n%s%>" */
+        if (fmt == "%s%>" || fmt == "\n%s%>") {
+            if (g_rt.win[3].active) {
+                std::string p_name = arg0_s.empty() ? "聖者" : arg0_s;
+                commit_log(p_name + ">", SpanStyle::Normal, false);
+                g_rt.win[3].show_cursor = true;
+            }
+            return;
+        }
+
+        /* Command verb: "%s-" (Look, Talk, Use, Get, Drop, Move, Rest, Attack) */
+        if (fmt == "%s-" && !arg0_s.empty()) {
+            std::string zh_cmd;
+            if (g_rt.pack.LookupUi(3, "CMD:" + arg0_s, zh_cmd)) {
+                commit_log(zh_cmd, SpanStyle::System, true);
+                g_rt.win[3].show_cursor = false;
+                g_rt.stat_ui_hits++;
+                return;
+            }
+            if (g_rt.win[3].active) {
+                commit_log(arg0_s + "-", SpanStyle::Normal, true);
+                return;
+            }
+        }
+
+        /* Dynamic UI templates */
+        if (fmt == "%s can't be used.\n" && !arg0_s.empty()) {
+            std::string obj_zh = arg0_s;
+            g_rt.pack.LookupObject(-1, arg0_s, obj_zh);
+            if (commit_log(obj_zh + "無法使用。", SpanStyle::Normal, false)) {
+                g_rt.stat_ui_hits++;
+            }
+            return;
+        }
+        if (fmt == "You hear something to the %s!\n" && !arg0_s.empty()) {
+            std::string dir_zh = arg0_s;
+            g_rt.pack.LookupDirection(arg0_s, dir_zh);
+            if (commit_log("你聽見" + dir_zh + "方傳來動靜！", SpanStyle::Normal, false)) {
+                g_rt.stat_ui_hits++;
+            }
+            return;
+        }
+
+        /* Direct UI table lookup */
+        std::string zh_ui;
+        if (g_rt.pack.LookupUi(3, fmt, zh_ui)) {
+            bool inline_app = (fmt == "Save game? " || fmt == "Pass!\n" || fmt == "what?\n");
+            while (!zh_ui.empty() && zh_ui.back() == '\n') zh_ui.pop_back();
+            if (commit_log(zh_ui, SpanStyle::Normal, inline_app)) {
+                g_rt.stat_ui_hits++;
+            }
+            return;
+        }
+
+        /* Single char echo like 'Y' after Save game? */
+        if (fmt == "%c\n" && g_rt.win[3].active) {
+            char ch = char(mem_readw(sp_pt + 8) & 0xFF);
+            if (ch >= 32 && ch < 127) {
+                commit_log(std::string(1, ch), SpanStyle::Normal, true);
+            }
+            return;
+        }
+
+        /* Bare object or NPC name printed after Talk-/Use-/Get- in Window 3 */
+        if (g_rt.win[3].active && fmt != "\n" && !fmt.empty()) {
+            std::string trimmed = fmt;
+            while (!trimmed.empty() && (trimmed.back() == '\n' || trimmed.back() == '\r')) trimmed.pop_back();
+            std::string lookup_name = (trimmed == "%s" && !arg0_s.empty()) ? arg0_s : trimmed;
+            std::string zh_nm;
+            if (g_rt.pack.LookupObject(-1, lookup_name, zh_nm) || g_rt.pack.LookupUi(1, lookup_name, zh_nm)) {
+                commit_log(zh_nm, SpanStyle::Normal, true);
+                g_rt.stat_obj_hits++;
+                return;
+            }
+            std::string fb = trimmed;
+            size_t pos = fb.find("%s");
+            if (pos != std::string::npos && !arg0_s.empty()) {
+                std::string obj_zh = arg0_s;
+                if (!g_rt.pack.LookupObject(-1, arg0_s, obj_zh)) {
+                    g_rt.pack.LookupUi(1, arg0_s, obj_zh);
+                }
+                fb.replace(pos, 2, obj_zh);
+            }
+            if (!fb.empty()) {
+                commit_log(fb, SpanStyle::Normal, false);
+            } else {
+                g_rt.suppress_printf = true;
+            }
+        }
+        return;
+    }
+
+    /* ---- Window 1: Tight Per-Span Panel Labels (NEVER covers portraits/slots) ---- */
+    if (clip.win_idx == 1) {
+        std::string lookup_key = fmt;
+        int cell_w = int(fmt.size());
+        if ((fmt == "%s" || fmt == "%s\n") && !arg0_s.empty()) {
+            lookup_key = arg0_s;
+            cell_w = int(arg0_s.size());
+        }
+        std::string zh_lbl;
+        if (g_rt.pack.LookupUi(1, lookup_key, zh_lbl)) {
+            int max_w_px = std::max(cell_w, 4) * 16;
+            CommitResult cr = ValidateAndLayout({{zh_lbl, SpanStyle::Normal}}, max_w_px, measurer);
+            if (cr.committed && !cr.lines.empty()) {
+                PanelLabelSpan span;
+                span.cell_x = clip.ox + clip.cx;
+                span.cell_y = clip.oy + clip.cy;
+                span.cell_w = std::max(cell_w, int((cr.lines[0].width_px + 15) / 16));
+                /* Clamp to window 1 right edge */
+                int max_cells = (clip.ox + clip.cols) - span.cell_x;
+                if (span.cell_w > max_cells) span.cell_w = max_cells;
+                span.bg_pal = clip.bg;
+                span.fg_pal = clip.fg;
+                span.center = (clip.attr & 0x02) != 0;
+                span.line = cr.lines[0];
+                g_rt.win[1].UpsertPanelLabel(span);
+                g_rt.suppress_printf = true;
+                g_rt.stat_ui_hits++;
+            }
+        }
+    }
+}
+
+/* ============================================================================
+ * 6. High-Res Rendering & Alpha Blending (Supports 2x 640x400 & 4x 1280x800)
+ * ============================================================================ */
+
+inline void WritePixel32(uint8_t *dst, uint8_t r, uint8_t g, uint8_t b,
+                         unsigned int rs, unsigned int gs, unsigned int bs) {
+    uint32_t v = (uint32_t(r) << rs) | (uint32_t(g) << gs) | (uint32_t(b) << bs) | 0xFF000000u;
+    /* Note: for RGBA8888 (rs=0, gs=8, bs=16), alpha is at bit 24 (0xFF000000).
+     * For BGRA (bs=0, gs=8, rs=16), alpha is also at bit 24. */
+    std::memcpy(dst, &v, 4);
+}
+
+inline void BlendPixel32(uint8_t *dst, uint8_t r, uint8_t g, uint8_t b, uint8_t alpha,
+                         unsigned int rs, unsigned int gs, unsigned int bs) {
+    if (alpha == 0) return;
+    if (alpha == 255) {
+        WritePixel32(dst, r, g, b, rs, gs, bs);
+        return;
+    }
+    uint32_t cur = 0;
+    std::memcpy(&cur, dst, 4);
+    uint8_t dr = uint8_t((cur >> rs) & 0xFFu);
+    uint8_t dg = uint8_t((cur >> gs) & 0xFFu);
+    uint8_t db = uint8_t((cur >> bs) & 0xFFu);
+    uint8_t nr = uint8_t((uint32_t(r) * alpha + uint32_t(dr) * (255u - alpha)) / 255u);
+    uint8_t ng = uint8_t((uint32_t(g) * alpha + uint32_t(dg) * (255u - alpha)) / 255u);
+    uint8_t nb = uint8_t((uint32_t(b) * alpha + uint32_t(db) * (255u - alpha)) / 255u);
+    WritePixel32(dst, nr, ng, nb, rs, gs, bs);
+}
+
+void GetPalRgb(const uint8_t *vga_pal_rgba, uint8_t idx, uint8_t &r, uint8_t &g, uint8_t &b) {
+    if (!vga_pal_rgba) { r = g = b = 0; return; }
+    r = vga_pal_rgba[size_t(idx) * 4 + 0];
+    g = vga_pal_rgba[size_t(idx) * 4 + 1];
+    b = vga_pal_rgba[size_t(idx) * 4 + 2];
+}
+
+void FillRect32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+                int x0, int y0, int w, int h,
+                uint8_t r, uint8_t g, uint8_t b,
+                unsigned int rs, unsigned int gs, unsigned int bs) {
+    int x1 = std::min<int>(int(out_w), x0 + w);
+    int y1 = std::min<int>(int(out_h), y0 + h);
+    x0 = std::max<int>(0, x0);
+    y0 = std::max<int>(0, y0);
+    for (int y = y0; y < y1; ++y) {
+        uint8_t *row = out_base + size_t(y) * out_pitch;
+        for (int x = x0; x < x1; ++x) {
+            WritePixel32(row + size_t(x) * 4, r, g, b, rs, gs, bs);
+        }
+    }
+}
+
+void DrawStyledLine32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+                      int pen_x, int baseline_y, int clip_x1, int clip_y0, int clip_y1,
+                      int font_px_size,
+                      const StyledLine &line,
+                      const WindowOverlay &win,
+                      const uint8_t *vga_pal_rgba,
+                      unsigned int rs, unsigned int gs, unsigned int bs,
+                      const std::string &extra_ascii = "",
+                      bool draw_cursor = false) {
+    uint8_t fg_r = 0, fg_g = 0, fg_b = 0;
+    uint8_t kw_r = 180, kw_g = 24, kw_b = 24;
+    uint8_t pr_r = 20, pr_g = 40, pr_b = 180;
+    GetPalRgb(vga_pal_rgba, win.fg_pal, fg_r, fg_g, fg_b);
+    GetPalRgb(vga_pal_rgba, win.red_pal, kw_r, kw_g, kw_b);
+    if (win.prompt_pal != win.fg_pal) {
+        GetPalRgb(vga_pal_rgba, win.prompt_pal, pr_r, pr_g, pr_b);
+    }
+
+    auto blit_cp = [&](uint32_t cp, SpanStyle st) {
+        const CachedGlyph &g = g_rt.font.GetGlyph(font_px_size, cp);
+        if (!g.valid) return;
+        uint8_t r = fg_r, gr = fg_g, b = fg_b;
+        if (st == SpanStyle::Keyword) { r = kw_r; gr = kw_g; b = kw_b; }
+        else if (st == SpanStyle::Prompt) { r = pr_r; gr = pr_g; b = pr_b; }
+
+        int gx0 = pen_x + g.left;
+        int gy0 = baseline_y - g.top;
+        for (int row = 0; row < g.height; ++row) {
+            int dy = gy0 + row;
+            if (dy < clip_y0 || dy >= clip_y1 || dy < 0 || dy >= int(out_h)) continue;
+            uint8_t *dst_row = out_base + size_t(dy) * out_pitch;
+            const uint8_t *src_row = g.alpha.data() + size_t(row) * size_t(g.width);
+            for (int col = 0; col < g.width; ++col) {
+                int dx = gx0 + col;
+                if (dx < 0 || dx >= clip_x1 || dx >= int(out_w)) continue;
+                uint8_t a = src_row[col];
+                if (a > 0) {
+                    BlendPixel32(dst_row + size_t(dx) * 4, r, gr, b, a, rs, gs, bs);
+                }
+            }
+        }
+        pen_x += g.advance_px;
+    };
+
+    for (const auto &sc : line.chars) {
+        if (pen_x >= clip_x1) break;
+        blit_cp(sc.cp, sc.style);
+    }
+    for (unsigned char c : extra_ascii) {
+        if (pen_x >= clip_x1) break;
+        blit_cp(uint32_t(c), SpanStyle::Prompt);
+    }
+    if (draw_cursor && pen_x + 4 < clip_x1) {
+        int cur_w = std::max(2, font_px_size / 2);
+        int cur_h = std::max(4, font_px_size - 2);
+        FillRect32(out_base, out_w, out_h, out_pitch,
+                   pen_x + 1, baseline_y - cur_h + 2, cur_w, cur_h,
+                   pr_r, pr_g, pr_b, rs, gs, bs);
+    }
+}
+
+/* Preserve software VGA mouse cursor pixels on top of any active overlay rect */
+void RestoreMouseCursorOverRect32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    int rx0, int ry0, int rx1, int ry1,
+    uint8_t bg_pal,
+    const uint8_t *vga_src, Bitu vga_w, Bitu vga_h, Bitu vga_pitch,
+    const uint8_t *vga_pal_rgba,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    if (!vga_src || !vga_pal_rgba || vga_w < 320 || vga_h < 200) return;
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseOn)) == 0) return;
+
+    int16_t mx = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Mouse + 2)));
+    int16_t my = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Mouse + 4)));
+
+    uint8_t bg_r = 0, bg_g = 0, bg_b = 0;
+    GetPalRgb(vga_pal_rgba, bg_pal, bg_r, bg_g, bg_b);
+    const bool is_32bpp = (vga_pitch >= vga_w * 4);
+    const bool is_16bpp = (!is_32bpp && vga_pitch >= vga_w * 2);
+
+    double sx = double(out_w) / 320.0;
+    double sy = double(out_h) / 200.0;
+    double vga_sx = double(vga_w) / 320.0;
+    double vga_sy = double(vga_h) / 200.0;
+
+    int lx0 = std::max(0, int(mx) - 16);
+    int ly0 = std::max(0, int(my) - 16);
+    int lx1 = std::min(320, int(mx) + 17);
+    int ly1 = std::min(200, int(my) + 17);
+
+    for (int ly = ly0; ly < ly1; ++ly) {
+        int vy = std::min<int>(int(vga_h) - 1, int(ly * vga_sy));
+        const uint8_t *vrow = vga_src + size_t(vy) * vga_pitch;
+        int dy0 = int(ly * sy);
+        int dy1 = std::min<int>(int(out_h), int((ly + 1) * sy));
+        if (dy1 <= ry0 || dy0 >= ry1) continue;
+        for (int lx = lx0; lx < lx1; ++lx) {
+            int vx = std::min<int>(int(vga_w) - 1, int(lx * vga_sx));
+            uint8_t r = 0, g = 0, b = 0;
+            if (is_32bpp) {
+                const uint8_t *p = vrow + size_t(vx) * 4;
+                b = p[0]; g = p[1]; r = p[2]; /* DOSBox-X 32bpp cache is B,G,R,0 */
+            } else if (is_16bpp) {
+                continue; /* Unsupported intermediate 16bpp cache */
+            } else {
+                uint8_t idx = vrow[vx];
+                if (idx == bg_pal) continue;
+                GetPalRgb(vga_pal_rgba, idx, r, g, b);
+            }
+            if (std::abs(int(r) - int(bg_r)) <= 4 &&
+                std::abs(int(g) - int(bg_g)) <= 4 &&
+                std::abs(int(b) - int(bg_b)) <= 4) {
+                continue;
+            }
+            int dx0 = int(lx * sx);
+            int dx1 = std::min<int>(int(out_w), int((lx + 1) * sx));
+            if (dx1 <= rx0 || dx0 >= rx1) continue;
+            for (int dy = std::max(dy0, ry0); dy < std::min(dy1, ry1); ++dy) {
+                uint8_t *orow = out_base + size_t(dy) * out_pitch;
+                for (int dx = std::max(dx0, rx0); dx < std::min(dx1, rx1); ++dx) {
+                    WritePixel32(orow + size_t(dx) * 4, r, g, b, rs, gs, bs);
+                }
+            }
+        }
+    }
+}
+
+void CompositeAllOverlays32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    unsigned int rs, unsigned int gs, unsigned int bs,
+    const uint8_t *vga_src_8bpp, Bitu vga_w, Bitu vga_h, Bitu vga_pitch,
+    const uint8_t *vga_pal_rgba) {
+    if (!g_wou_zh_hooks_active || !g_rt.font.IsReady() || !out_base || out_w < 640 || out_h < 400) {
+        return;
+    }
+
+    /* Live conversation end check: clear Window 2 immediately when IsInConversation drops to 0 */
+    if (g_rt.win[2].active) {
+        uint8_t in_conv = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation));
+        if (in_conv == 0) {
+            g_rt.win[2].Clear();
+            g_rt.suppress_win2_script = false;
+            g_rt.active_run_start = g_rt.active_run_end = 0xFFFF;
+        }
+    }
+
+    double sx = double(out_w) / 320.0;
+    double sy = double(out_h) / 200.0;
+    int scale_factor = std::max(2, int((out_h + 100) / 200));
+    int font_px = 7 * scale_factor; /* 14px @ 640x400 (2x), 28px @ 1280x800 (4x) */
+    int line_h_px = 8 * scale_factor; /* 16px @ 2x, 32px @ 4x */
+    int baseline_ofs = int(line_h_px * 0.80);
+
+    /* Composite full-rect windows: Window 2 (Talk) and Window 3 (Message Log) */
+    for (int widx : {2, 3}) {
+        const auto &w = g_rt.win[widx];
+        if (!w.active || w.cols <= 0 || w.rows <= 0) continue;
+
+        int rx0 = int(w.origin_x * 8 * sx);
+        int ry0 = int(w.origin_y * 8 * sy);
+        int rw = int(w.cols * 8 * sx);
+        int rh = int(w.rows * 8 * sy);
+
+        uint8_t bg_r = 160, bg_g = 148, bg_b = 112;
+        GetPalRgb(vga_pal_rgba, w.bg_pal, bg_r, bg_g, bg_b);
+        FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, bg_r, bg_g, bg_b, rs, gs, bs);
+
+        int pad_x = scale_factor;
+        int n_lines = int(w.lines.size());
+        int start_ln = (n_lines > w.rows) ? (n_lines - w.rows) : 0;
+        for (int row = 0; row < w.rows && (start_ln + row) < n_lines; ++row) {
+            bool is_last = (start_ln + row == n_lines - 1);
+            int ly = ry0 + row * line_h_px;
+            DrawStyledLine32(
+                out_base, out_w, out_h, out_pitch,
+                rx0 + pad_x, ly + baseline_ofs,
+                rx0 + rw - pad_x, ry0, ry0 + rh,
+                font_px,
+                w.lines[size_t(start_ln + row)],
+                w, vga_pal_rgba, rs, gs, bs,
+                is_last ? w.input_echo : "",
+                is_last && w.show_cursor);
+        }
+
+        RestoreMouseCursorOverRect32(
+            out_base, out_w, out_h, out_pitch,
+            rx0, ry0, rx0 + rw, ry0 + rh,
+            w.bg_pal, vga_src_8bpp, vga_w, vga_h, vga_pitch,
+            vga_pal_rgba, rs, gs, bs);
+    }
+
+    /* Composite Window 1 tight per-span labels (NEVER covers portraits/paperdoll/slots) */
+    const auto &w1 = g_rt.win[1];
+    if (w1.active && !w1.panel_labels.empty()) {
+        for (const auto &lbl : w1.panel_labels) {
+            int rx0 = int(lbl.cell_x * 8 * sx);
+            int ry0 = int(lbl.cell_y * 8 * sy);
+            int rw = int(lbl.cell_w * 8 * sx);
+            int rh = line_h_px;
+            uint8_t bg_r = 160, bg_g = 148, bg_b = 112;
+            GetPalRgb(vga_pal_rgba, lbl.bg_pal, bg_r, bg_g, bg_b);
+            FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, bg_r, bg_g, bg_b, rs, gs, bs);
+
+            int text_x = rx0 + scale_factor;
+            if (lbl.center) {
+                int est_w = int(lbl.line.width_px * (double(scale_factor) / 2.0));
+                if (est_w < rw) text_x = rx0 + (rw - est_w) / 2;
+            }
+            DrawStyledLine32(
+                out_base, out_w, out_h, out_pitch,
+                text_x, ry0 + baseline_ofs,
+                rx0 + rw, ry0, ry0 + rh,
+                font_px, lbl.line, w1, vga_pal_rgba, rs, gs, bs);
+
+            RestoreMouseCursorOverRect32(
+                out_base, out_w, out_h, out_pitch,
+                rx0, ry0, rx0 + rw, ry0 + rh,
+                lbl.bg_pal, vga_src_8bpp, vga_w, vga_h, vga_pitch,
+                vga_pal_rgba, rs, gs, bs);
+        }
+    }
+}
+
+} /* namespace */
+
+/* ============================================================================
+ * 7. Public C API called by DOSBox-X
+ * ============================================================================ */
+
+void WOU_ZH_Init(void) {
+    if (g_rt.initialized) return;
+    g_rt.initialized = true;
+
+    std::string en = GetEnvStr("WOU_ZH_ENABLED");
+    g_rt.font_path = GetEnvStr("WOU_ZH_FONT");
+    g_rt.pack_se_path = GetEnvStr("WOU_ZH_PACK_SE");
+    g_rt.pack_md_path = GetEnvStr("WOU_ZH_PACK_MD");
+    g_rt.log_path = GetEnvStr("WOU_ZH_LOG");
+    g_rt.raw_capture = (GetEnvStr("WOU_ZH_RAW_CAPTURE") == "1");
+
+    if (!g_rt.log_path.empty()) {
+        g_rt.log_file.open(g_rt.log_path, std::ios::out | std::ios::trunc);
+    }
+
+    if (en == "0") {
+        g_rt.enabled = false;
+        g_rt.Log("Disabled explicitly via WOU_ZH_ENABLED=0 (pure English fallback mode).");
+        return;
+    }
+    if (g_rt.font_path.empty() || (g_rt.pack_se_path.empty() && g_rt.pack_md_path.empty())) {
+        g_rt.enabled = false;
+        return;
+    }
+
+    if (!g_rt.font.Init(g_rt.font_path)) {
+        g_rt.enabled = false;
+        g_rt.Log("ERROR: FreeType failed to load font: " + g_rt.font_path + " -> English fallback.");
+        return;
+    }
+
+    g_rt.enabled = true;
+    g_rt.Log("Initialized FreeType font: " + g_rt.font_path);
+}
+
+void WOU_ZH_Shutdown(void) {
+    if (g_rt.active_psp != 0) {
+        char buf[192];
+        snprintf(buf, sizeof(buf),
+                 "Shutdown stats: dlg_hits=%u dlg_misses=%u ui_hits=%u obj_hits=%u suppressed=%u vroomm_events=%u",
+                 g_rt.stat_dlg_hits, g_rt.stat_dlg_misses, g_rt.stat_ui_hits,
+                 g_rt.stat_obj_hits, g_rt.stat_draw_suppressed, g_rt.vroomm_reload_events);
+        g_rt.Log(buf);
+    }
+    g_rt.ResetSession();
+    g_rt.font.Shutdown();
+    if (g_rt.log_file.is_open()) g_rt.log_file.close();
+    g_rt.initialized = false;
+}
+
+void WOU_ZH_OnDosExecute(const char *dos_name, uint16_t psp_seg) {
+    if (!g_rt.initialized) WOU_ZH_Init();
+    if (!g_rt.enabled || !dos_name) return;
+
+    /* Only inspect .EXE launches */
+    std::string nm(dos_name);
+    std::string low = nm;
+    for (char &c : low) c = char(std::tolower(static_cast<unsigned char>(c)));
+    if (low.find("game.exe") == std::string::npos) return;
+
+    std::string sha256;
+    if (!HashDosFileSha256(dos_name, sha256)) {
+        g_rt.Log("Version guard: failed to hash " + nm + " -> disabled.");
+        return;
+    }
+
+    GameVersionMatch m = IdentifySupportedGameExe(sha256);
+    if (!m.matched) {
+        g_rt.Log("Version guard REJECT: unsupported GAME.EXE sha256=" + sha256 + " -> pure English.");
+        g_rt.ResetSession();
+        return;
+    }
+
+    g_rt.ResetSession();
+    g_rt.prof = (m.game_id == "se") ? MakeSeProfile() : MakeMdProfile();
+    g_rt.active_psp = psp_seg;
+    g_rt.load_seg = uint16_t(psp_seg + 0x10);
+    g_rt.dgroup_seg = uint16_t(g_rt.load_seg + g_rt.prof.dgroup_delta);
+    g_rt.con_seg = uint16_t(g_rt.load_seg + g_rt.prof.con_delta);
+    g_rt.obj_seg = uint16_t(g_rt.load_seg + g_rt.prof.obj_delta);
+    g_rt.stat_seg = uint16_t(g_rt.load_seg + g_rt.prof.stat_delta);
+    g_rt.talkdr_seg = g_rt.prof.has_vroomm ? 0 : uint16_t(g_rt.load_seg + g_rt.prof.talkdr_delta);
+    g_rt.stub_talkdr_seg = g_rt.prof.has_vroomm ? uint16_t(g_rt.load_seg + g_rt.prof.stub_talkdr_delta) : 0;
+
+    /* Secondary in-RAM verification: FAR_DATA:0000 == "critical!\n" + CON_printf prologue */
+    uint16_t far_seg = uint16_t(g_rt.load_seg + g_rt.prof.far_data_delta);
+    std::string fp = ReadGuestCString(far_seg, 0, 16);
+    const uint8_t kConPrintfSig[7] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x18, 0x56};
+    if (fp != "critical!\n" || !CheckGuestBytes(g_rt.con_seg, g_rt.prof.off_CON_printf, kConPrintfSig, 7)) {
+        g_rt.Log("Version guard REJECT: in-RAM fingerprint/signature mismatch -> pure English.");
+        g_rt.ResetSession();
+        return;
+    }
+
+    std::string pack_path = (m.game_id == "se") ? g_rt.pack_se_path : g_rt.pack_md_path;
+    if (pack_path.empty()) {
+        g_rt.Log("No translation pack configured for " + m.game_id + " -> pure English.");
+        g_rt.ResetSession();
+        return;
+    }
+
+    std::string pack_err;
+    if (!g_rt.pack.LoadFromFile(pack_path, m.game_id, m.exe_sha256, pack_err)) {
+        g_rt.Log("Pack load REJECT (" + pack_err + ") -> pure English fallback.");
+        g_rt.ResetSession();
+        return;
+    }
+
+    g_wou_zh_hooks_active = true;
+    char buf[256];
+    snprintf(buf, sizeof(buf),
+             "ACTIVATED profile=%s load_seg=%04X dgroup=%04X con=%04X pack_entries=%zu",
+             g_rt.prof.profile_id.c_str(), g_rt.load_seg, g_rt.dgroup_seg,
+             g_rt.con_seg, g_rt.pack.EntryCount());
+    g_rt.Log(buf);
+}
+
+void WOU_ZH_OnDosTerminate(uint16_t psp_seg) {
+    if (g_rt.active_psp != 0 && psp_seg == g_rt.active_psp) {
+        char buf[192];
+        snprintf(buf, sizeof(buf),
+                 "Deactivating on DOS_Terminate psp=%04X (dlg=%u/%u ui=%u obj=%u sup=%u vroomm=%u)",
+                 psp_seg, g_rt.stat_dlg_hits, g_rt.stat_dlg_misses,
+                 g_rt.stat_ui_hits, g_rt.stat_obj_hits,
+                 g_rt.stat_draw_suppressed, g_rt.vroomm_reload_events);
+        g_rt.Log(buf);
+        g_rt.ResetSession();
+    }
+}
+
+bool WOU_ZH_OnInstruction(void) {
+    if (!g_wou_zh_hooks_active) return false;
+
+    const uint16_t cur_cs = SegValue(cs);
+    const uint16_t cur_ip = reg_ip;
+
+    /* Check return from active CON_printf first */
+    if (g_rt.in_con_printf && cur_cs == g_rt.printf_ret_cs && cur_ip == g_rt.printf_ret_ip) {
+        g_rt.in_con_printf = false;
+        g_rt.suppress_printf = false;
+        g_rt.printf_win = -1;
+    }
+
+    /* Fast path: only watched code segments */
+    if (cur_cs == g_rt.con_seg) {
+        if (cur_ip == g_rt.prof.off_CON_DrawCharCb) {
+            uint16_t cur_ss = SegValue(ss);
+            uint16_t cur_sp = reg_sp;
+            PhysPt sp_pt = PhysMake(cur_ss, cur_sp);
+            /* Pascal CON_DrawCharCb(int16 ch, int16 x, int16 y):
+             * [SP+4]=y, [SP+6]=x, [SP+8]=ch */
+            int16_t cy = int16_t(mem_readw(sp_pt + 4));
+            int16_t cx = int16_t(mem_readw(sp_pt + 6));
+            int16_t ch = int16_t(mem_readw(sp_pt + 8));
+
+            /* Identify which window owns cell (cx, cy) */
+            bool suppress = false;
+            if (g_rt.win[2].active &&
+                cx >= g_rt.win[2].origin_x && cx < g_rt.win[2].origin_x + g_rt.win[2].cols &&
+                cy >= g_rt.win[2].origin_y && cy < g_rt.win[2].origin_y + g_rt.win[2].rows) {
+                uint8_t in_gets = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString));
+                if (g_rt.suppress_win2_script || g_rt.suppress_printf || in_gets != 0 || ch < 0x20 || ch == ' ') {
+                    suppress = true;
+                }
+            } else if (g_rt.win[3].active &&
+                       cx >= g_rt.win[3].origin_x && cx < g_rt.win[3].origin_x + g_rt.win[3].cols &&
+                       cy >= g_rt.win[3].origin_y && cy < g_rt.win[3].origin_y + g_rt.win[3].rows) {
+                if (g_rt.suppress_printf || ch < 0x20) {
+                    suppress = true;
+                }
+            } else if (g_rt.suppress_printf && g_rt.printf_win == 1) {
+                suppress = true;
+            }
+
+            if (suppress) {
+                /* Execute exact Pascal RETF 6 without modifying any guest bytes! */
+                uint16_t ret_ip = CPU_Pop16();
+                uint16_t ret_cs = CPU_Pop16();
+                reg_sp = uint16_t(reg_sp + 6);
+                SegSet16(cs, ret_cs);
+                reg_eip = ret_ip;
+                g_rt.stat_draw_suppressed++;
+                return true;
+            }
+            return false;
+        }
+        if (cur_ip == g_rt.prof.off_CON_printf) {
+            HandleConPrintf();
+            return false;
+        }
+        if (cur_ip == g_rt.prof.off_CON_putch) {
+            uint8_t in_conv = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation));
+            if (in_conv == 0 && g_rt.win[2].active) {
+                g_rt.win[2].Clear();
+                g_rt.suppress_win2_script = false;
+            } else if (in_conv != 0 && !g_rt.in_con_printf) {
+                HandleTalkScriptChar();
+            }
+            return false;
+        }
+        if (cur_ip == g_rt.prof.off_CON_EchoChar) {
+            if (g_rt.win[2].active &&
+                mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0) {
+                uint16_t ch = mem_readw(PhysMake(SegValue(ss), uint16_t(reg_sp + 4)));
+                if (ch == 8) {
+                    if (!g_rt.win[2].input_echo.empty()) g_rt.win[2].input_echo.pop_back();
+                } else if (ch >= 32 && ch < 127 && g_rt.win[2].input_echo.size() < 48) {
+                    g_rt.win[2].input_echo.push_back(char(ch));
+                }
+            }
+            return false;
+        }
+        if (cur_ip == g_rt.prof.off_CON_prompt) {
+            g_rt.zh_lines_since_pause = 0;
+            return false;
+        }
+        return false;
+    }
+
+    if (cur_cs == g_rt.obj_seg && cur_ip == g_rt.prof.off_GetObjectString) {
+        g_rt.last_obj_num = int16_t(mem_readw(PhysMake(SegValue(ss), uint16_t(reg_sp + 4))));
+        g_rt.last_obj_valid = true;
+        return false;
+    }
+
+    if (cur_cs == g_rt.stat_seg) {
+        if (cur_ip == g_rt.prof.off_STAT_ShowParty ||
+            cur_ip == g_rt.prof.off_STAT_ShowPortrait ||
+            cur_ip == g_rt.prof.off_STAT_ShowInventory) {
+            g_rt.win[1].Clear();
+        }
+        return false;
+    }
+
+    if ((!g_rt.prof.has_vroomm && cur_cs == g_rt.talkdr_seg && cur_ip == g_rt.prof.off_TalkDriver) ||
+        (g_rt.prof.has_vroomm && cur_cs == g_rt.stub_talkdr_seg && cur_ip == g_rt.prof.off_TalkDriver)) {
+        g_rt.win[1].Clear(); /* Clear prior Party/Inventory labels before ShowPortrait() draws portrait */
+        g_rt.win[2].Clear();
+        g_rt.active_run_start = g_rt.active_run_end = 0xFFFF;
+        g_rt.active_run_committed = false;
+        g_rt.suppress_win2_script = false;
+        g_rt.zh_lines_since_pause = 0;
+        CheckVroommStatus("TalkDriver");
+        return false;
+    }
+
+    return false;
+}
+
+bool WOU_ZH_IsOverlayVisible(void) {
+    if (!g_wou_zh_hooks_active) return false;
+    return g_rt.win[1].active || g_rt.win[2].active || g_rt.win[3].active;
+}
+
+void WOU_ZH_CompositeSurface32(
+    uint8_t *out_base, Bitu out_width, Bitu out_height, Bitu out_pitch,
+    unsigned int r_shift, unsigned int g_shift, unsigned int b_shift,
+    const uint8_t *vga_src_8bpp, Bitu vga_w, Bitu vga_h, Bitu vga_pitch,
+    const uint8_t *vga_pal_rgba) {
+    CompositeAllOverlays32(out_base, out_width, out_height, out_pitch,
+                           r_shift, g_shift, b_shift,
+                           vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba);
+}
+
+bool WOU_ZH_CompositeRGBA8888(
+    uint8_t *rgba_buf, Bitu out_width, Bitu out_height,
+    const uint8_t *vga_src_8bpp, Bitu vga_w, Bitu vga_h, Bitu vga_pitch,
+    const uint8_t *vga_pal_rgba) {
+    if (!WOU_ZH_IsOverlayVisible()) return false;
+    CompositeAllOverlays32(rgba_buf, out_width, out_height, out_width * 4,
+                           0u, 8u, 16u,
+                           vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba);
+    return true;
+}
+
+bool WOU_ZH_WantCompositedCapture(void) {
+    return g_wou_zh_hooks_active && !g_rt.raw_capture && WOU_ZH_IsOverlayVisible();
+}
+
+unsigned int WOU_ZH_GetCaptureScale(Bitu render_out_w, Bitu render_out_h) {
+    if (render_out_w >= 1280 || render_out_h >= 800) return 4;
+    return 2;
+}

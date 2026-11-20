@@ -12,8 +12,9 @@
 | MCP | [pmanyeh/DOSBox-X-MCP-Debugger](https://github.com/pmanyeh/DOSBox-X-MCP-Debugger) | 本機既有路徑（透過 `config/local.json` 指向）<br>HEAD：`c89933650892dfa9d9da575bb88e1bcbf154c72b`（dirty：`M docs/dosbox-ai-bridge.md`、`?? .mcp.json`）<br>`dosbox-src` 子模組：`f27fb08fc0a1b831d8cad47a8bb134302ee7e762`（clean） | - `dosbox-src`（DOSBox-X fork）：`GPL-2.0`<br>- Python `ai/` & `tests/`：作者明確宣告**尚未選定授權（All Rights Reserved）** | 本機研發與自動化實機除錯／驗收（不降版、不修改該專案）；若 P2 基於 DOSBox-X GPL-2.0 延伸客製版，須遵守 GPL-2.0 對應原始碼義務 | 複製未授權的 `ai/` Python 碼至本專案對外散布；修改使用者原有 MCP 專案 | `LOCAL_DEV_TOOL_ONLY`；DOSBox-X 客製底層另依 `GPL-2.0` 獨立維護 |
 | GOG-SE / GOG-MD | GOG DOS 版原版遊戲（使用者合法取得） | 本機唯讀來源（透過 `config/local.json` 指向）與 `local/work-copy/{se,md}` 工作副本 | 專有商業軟體（Electronic Arts Inc. / Origin Systems） | 本機唯讀基線雜湊比對、隔離工作副本實機測試與本地原文抽取至 `private/` | 上傳任何原版 EXE、`.LZC`、存檔、手冊、完整原文語料或未審核原圖至 Git／公開 release | `LOCAL_PRIVATE_ONLY` |
 | Legacy DOS Tools | Borland Turbo C++ 1.00/1.01、MASM 3.0、TLINK 3.0 | 本機未配置（`legacy_tools_dir: null`） | 歷史專有商業軟體（非自由軟體） | 若使用者合法持有，僅作本機選配基線重建驗證 | 尋找不明來源下載、納入 repo 或作為必過門檻 | `NOT_PRESENT`（`PARITY_BUILD_NOT_RUN`） |
+| FONT-JF | [justfont/open-huninn-font](https://github.com/justfont/open-huninn-font)（`jf-openhuninn-2.1.ttf`） | 使用者指定本機字型（透過 `config/local.json` 之 `font_path` 指向）<br>大小：4,911,464 bytes<br>SHA-256：`9d5bf4932d31fe94c18cd8cfddc98bc1b14ce10f4e354c682179db290a99c825` | `SIL Open Font License 1.1`（OFL-1.1） | P2–P5 高解析繁體中文 FreeType 渲染字型；發行時須保留原始 OFL 授權全文與署名 | 未附 OFL-1.1 授權全文即散布，或以保留名稱單獨販售字型本身 | `APPROVED_RUNTIME_FONT`（使用者核准於 P2 啟用） |
 
 ## 補充說明
 
 1. **為何本地 MCP commit 與計畫表 2.1 不同**：計畫表 2.1 記錄之快照為 `c12b3e5a`（2026-09-30），使用者本機既有可運作版本為 `c8993365`（Phase 7E，提供 37 個工具與 Phase 6A–7E 能力）。依計畫第 2.1 節規定「不要求使用者的既有 MCP 專案降版；以現有可工作的本機版本優先」，本機版本完整保留並詳細記錄如上。
-2. **中文字型（P2 階段鎖定）**：預計採用具明確可再散布授權之繁體中文字型（如 `SIL OFL 1.1` 之 Noto Sans CJK TC，或 `Apache-2.0` 之文泉驛正黑），將於 P2 正式選定並登記檔名、SHA-256 與授權全文。
+2. **中文字型（P2 已鎖定）**：已依使用者指示鎖定 `jf-openhuninn-2.1.ttf`（jf open 粉圓 2.1，`SIL OFL 1.1`），本機路徑透過 gitignored `config/local.json` 設定，不將字型二進位直接硬編進測試版 repo。

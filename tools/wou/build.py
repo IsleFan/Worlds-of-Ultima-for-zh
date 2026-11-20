@@ -1,0 +1,108 @@
+"""P3 Public Translation Pack, Input Alias Table & Manifest Builder (`python -m tools.wou build`).
+
+Strictly respects docs/ASSET_POLICY.md:
+  - Emits ONLY IDs, hashes, zh_tw translations, and input alias mappings.
+  - NEVER embeds original copyrighted English prose into public artifacts.
+  - Modifying translations never requires rebuilding DOSBox-X.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from . import EXTRACTOR_VERSION, ROOT, SUPPORTED_EXES, sha256_bytes
+from .lint import load_authority_glossary, run_lint
+
+
+def build_input_aliases(game: str, glossary: dict, out_dir: Path) -> Path:
+    """Generate bidirectional Chinese->English keyword alias table from authority_glossary.json."""
+    aliases_zh_to_en: dict[str, str] = {}
+    en_to_display_zh: dict[str, str] = {}
+    quick_keywords: list[dict[str, str]] = []
+
+    for entry in glossary.get("entries", []):
+        scope = entry.get("scope", "common")
+        if scope not in ("common", game):
+            continue
+        en_raw = entry.get("en", "").strip()
+        zh_tw = entry.get("zh_tw", "").strip()
+        if not en_raw or not zh_tw:
+            continue
+        # Only dialogue-relevant categories feed keyword input matching
+        cat = entry.get("category", "")
+        if cat not in ("keyword", "character", "tribe", "place", "item", "concept", "creature"):
+            continue
+        en_kw = en_raw.split()[0].lower()
+        en_to_display_zh[en_kw] = zh_tw
+        for alias in entry.get("aliases_zh", []):
+            a = alias.strip()
+            if a and a not in aliases_zh_to_en:
+                aliases_zh_to_en[a] = en_kw
+        if cat == "keyword" and en_kw in ("name", "job", "bye", "yes", "no"):
+            quick_keywords.append({"en": en_kw, "zh_tw": zh_tw})
+
+    payload = {
+        "schema_version": "1.0.0",
+        "game": game,
+        "glossary_revision": glossary.get("revision", ""),
+        "quick_keywords": quick_keywords,
+        "en_to_display_zh": en_to_display_zh,
+        "zh_to_en_aliases": aliases_zh_to_en,
+    }
+    out_path = out_dir / game / "input_aliases.json"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    return out_path
+
+
+def run_build(
+    games: list[str],
+    *,
+    out_root: Path | None = None,
+    glossary_path: Path | None = None,
+    skip_lint: bool = False,
+) -> dict:
+    """Build public alias tables & versioned manifest after passing QA lint."""
+    t_root = out_root or (ROOT / "translations")
+    if not skip_lint:
+        lres = run_lint(games, glossary_path=glossary_path, packs_dir=t_root)
+        if not lres.ok:
+            errs = "; ".join(f"{f.code}@{f.location}: {f.message}" for f in lres.findings if f.severity == "ERROR")
+            raise RuntimeError(f"Refusing to build: lint failed with {lres.error_count} error(s): {errs}")
+
+    glossary = load_authority_glossary(glossary_path)
+    manifest: dict = {
+        "schema_version": "1.0.0",
+        "builder_version": EXTRACTOR_VERSION,
+        "glossary_revision": glossary.get("revision", ""),
+        "games": {},
+    }
+
+    for g in games:
+        alias_path = build_input_aliases(g, glossary, t_root)
+        pack_path = t_root / g / "p2_poc.woupack"
+        pack_entries = 0
+        pack_sha = ""
+        if pack_path.exists():
+            raw = pack_path.read_bytes()
+            pack_sha = sha256_bytes(raw)
+            pack_entries = sum(
+                1
+                for ln in raw.decode("utf-8").splitlines()
+                if ln.strip() and not ln.startswith("#") and not ln.startswith("@")
+            )
+        manifest["games"][g] = {
+            "profile_id": SUPPORTED_EXES[g]["game_exe"]["profile_id"],
+            "expected_game_exe_sha256": SUPPORTED_EXES[g]["game_exe"]["sha256"],
+            "active_pack": f"{g}/p2_poc.woupack",
+            "active_pack_sha256": pack_sha,
+            "active_pack_entries": pack_entries,
+            "input_aliases": f"{g}/input_aliases.json",
+            "input_aliases_sha256": sha256_bytes(alias_path.read_bytes()),
+            "input_alias_count": len(json.loads(alias_path.read_text(encoding="utf-8"))["zh_to_en_aliases"]),
+        }
+
+    manifest_path = t_root / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    return manifest

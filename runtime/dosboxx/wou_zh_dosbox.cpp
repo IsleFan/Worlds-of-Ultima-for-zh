@@ -405,10 +405,13 @@ struct RuntimeState {
     bool is_launcher = false;
     uint16_t launcher_main_seg = 0;
     uint16_t launcher_txtputs_seg = 0;
+    uint16_t launcher_txtprintf_seg = 0;
     uint16_t launcher_off_reset = 0;
     uint16_t launcher_off_fade = 0;
     uint16_t launcher_off_print = 0;
     uint16_t launcher_off_txtputs = 0;
+    uint16_t launcher_off_txtprintf1 = 0;
+    uint16_t launcher_off_txtprintf2 = 0;
     bool launcher_suppress_puts = false;
     uint16_t launcher_ret_cs = 0;
     uint16_t launcher_ret_ip = 0;
@@ -468,8 +471,9 @@ struct RuntimeState {
         active_psp = 0;
         load_seg = dgroup_seg = con_seg = obj_seg = stat_seg = talkdr_seg = stub_talkdr_seg = 0;
         is_launcher = false;
-        launcher_main_seg = launcher_txtputs_seg = 0;
+        launcher_main_seg = launcher_txtputs_seg = launcher_txtprintf_seg = 0;
         launcher_off_reset = launcher_off_fade = launcher_off_print = launcher_off_txtputs = 0;
+        launcher_off_txtprintf1 = launcher_off_txtprintf2 = 0;
         launcher_suppress_puts = false;
         launcher_ret_cs = launcher_ret_ip = 0;
         launcher_captions.clear();
@@ -1931,9 +1935,12 @@ void WOU_ZH_OnDosExecute(const char *dos_name, uint16_t psp_seg) {
         if (m.game_id == "se") {
             g_rt.launcher_main_seg = uint16_t(g_rt.load_seg + 0x034C);
             g_rt.launcher_txtputs_seg = uint16_t(g_rt.load_seg + 0x0756);
+            g_rt.launcher_txtprintf_seg = uint16_t(g_rt.load_seg + 0x078E);
             g_rt.launcher_off_reset = 0x0822;
             g_rt.launcher_off_fade = 0x07C4;
             g_rt.launcher_off_txtputs = 0x0002;
+            g_rt.launcher_off_txtprintf1 = 0x0230;
+            g_rt.launcher_off_txtprintf2 = 0x0252;
         } else {
             g_rt.launcher_main_seg = uint16_t(g_rt.load_seg + 0x04FE);
             g_rt.launcher_txtputs_seg = uint16_t(g_rt.load_seg + 0x0E7E);
@@ -2086,6 +2093,63 @@ bool WOU_ZH_OnInstruction(void) {
                 }
                 return false;
             }
+        }
+        if (g_rt.prof.game_id == "se" &&
+            cur_cs == g_rt.launcher_txtprintf_seg &&
+            (cur_ip == g_rt.launcher_off_txtprintf1 || cur_ip == g_rt.launcher_off_txtprintf2)) {
+            /* SAVAGE.EXE cdecl far TXT_printf(char far *fmt, ...):
+             * Catches ALL launcher strings including virtue quiz (a)/(b) choices without trailing \n. */
+            PhysPt sp_pt = PhysMake(SegValue(ss), reg_sp);
+            uint16_t s_off = mem_readw(sp_pt + 4);
+            uint16_t s_seg = mem_readw(sp_pt + 6);
+            std::string s = ReadGuestCString(s_seg, s_off, 256);
+            std::string zh;
+            if (!s.empty() && g_rt.pack.LookupUi(4, s, zh)) {
+                uint16_t ds_seg = SegValue(ds);
+                uint16_t surf_off = mem_readw(PhysMake(ds_seg, 0x2B72));
+                int16_t left = 0x19, top = 0x88, right = 0x125, bottom = 0xB3;
+                uint8_t fg = 0, bg = 15, just = 0;
+                if (surf_off != 0) {
+                    left = int16_t(mem_readw(PhysMake(ds_seg, surf_off + 4)));
+                    top = int16_t(mem_readw(PhysMake(ds_seg, surf_off + 6)));
+                    right = int16_t(mem_readw(PhysMake(ds_seg, surf_off + 8)));
+                    bottom = int16_t(mem_readw(PhysMake(ds_seg, surf_off + 10)));
+                    fg = mem_readb(PhysMake(ds_seg, 0x2B72 + 0x0A));
+                    bg = mem_readb(PhysMake(ds_seg, 0x2B72 + 0x0B));
+                    just = mem_readb(PhysMake(ds_seg, 0x2B72 + 0x10));
+                }
+                auto measurer = g_rt.font.MakeMeasurer(LayoutPxSize());
+                int max_w_2x = std::max(80, (int(right) - int(left)) * 2 - 4);
+                CommitResult cr = ValidateAndLayout({{zh, SpanStyle::Normal}}, max_w_2x, measurer);
+                if (cr.committed && !cr.lines.empty()) {
+                    if (g_rt.launcher_captions.empty()) {
+                        RuntimeState::LauncherCaption cap;
+                        cap.x0 = left; cap.y0 = top; cap.x1 = right; cap.y1 = bottom;
+                        cap.fg_pal = fg; cap.bg_pal = bg;
+                        cap.fill_bg = true; cap.center = (just != 0);
+                        cap.lines = std::move(cr.lines);
+                        g_rt.launcher_captions.push_back(std::move(cap));
+                    } else {
+                        auto &cap = g_rt.launcher_captions.back();
+                        if (!cap.lines.empty() && !cap.lines.back().chars.empty()) {
+                            /* Add clean visual paragraph break before (a)/(b) choice prompt */
+                            if (s.rfind("Will you", 0) == 0 || s.rfind("Do you", 0) == 0) {
+                                cap.lines.push_back(StyledLine{});
+                            }
+                        }
+                        cap.lines.insert(cap.lines.end(), cr.lines.begin(), cr.lines.end());
+                    }
+                    /* Clean cdecl far return (caller cleans stack) */
+                    uint16_t ret_ip = CPU_Pop16();
+                    uint16_t ret_cs = CPU_Pop16();
+                    SegSet16(cs, ret_cs);
+                    reg_eip = ret_ip;
+                    g_rt.stat_ui_hits++;
+                    g_rt.stat_draw_suppressed++;
+                    return true;
+                }
+            }
+            return false;
         }
         if (cur_cs == g_rt.launcher_txtputs_seg && cur_ip == g_rt.launcher_off_txtputs) {
             if (g_rt.launcher_suppress_puts) {

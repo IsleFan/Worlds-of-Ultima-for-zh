@@ -228,6 +228,8 @@ struct GameAdapterProfile {
     uint16_t ds_NPCStatus = 0;
     uint16_t ds_ObjPos = 0;
     uint16_t ds_ObjShapeType = 0;
+    uint16_t ds_InvenSlotObj = 0;
+    uint16_t ds_InCombat = 0;
     uint16_t ds_ColorRed = 0;
     uint16_t ds_ColorText = 0;
     uint16_t ds_ColorPrompt = 0;
@@ -284,6 +286,8 @@ GameAdapterProfile MakeSeProfile() {
     p.ds_NPCStatus = 0x6CF0;
     p.ds_ObjPos = 0x78E4;
     p.ds_ObjShapeType = 0x9CFA;
+    p.ds_InvenSlotObj = 0xE628;
+    p.ds_InCombat = 0x2860;
     p.ds_ColorRed = 0x24D8;
     p.ds_ColorText = 0x24E6;
     p.ds_ColorPrompt = 0x24F0;
@@ -341,6 +345,8 @@ GameAdapterProfile MakeMdProfile() {
     p.ds_NPCStatus = 0x6CBA;
     p.ds_ObjPos = 0x78AE;
     p.ds_ObjShapeType = 0x9CC4;
+    p.ds_InvenSlotObj = 0xEAD8;
+    p.ds_InCombat = 0x16A4;
     p.ds_ColorRed = 0x0810;
     p.ds_ColorText = 0x081E;
     p.ds_ColorPrompt = 0x081E;
@@ -449,6 +455,7 @@ struct RuntimeState {
     enum class U7Zone { None = 0, Map = 1, EquipInvenSlot = 2, RightPanel = 3 };
     enum class U7ActStage {
         Idle = 0,
+        AutoWalk,
         SendHotkey,
         Click1Move,
         Click1Down,
@@ -465,6 +472,14 @@ struct RuntimeState {
         int x0 = 0, y0 = 0;
         bool has_pos2 = false;
         int x1 = 0, y1 = 0;
+        bool track_world = false;
+        int target_wx = 0, target_wy = 0, target_wz = 0;
+        int desired_reach = 1;
+        bool has_push_dir = false;
+        int push_dx = 0, push_dy = 0;
+        int last_map_x = -1, last_map_y = -1;
+        int stuck_frames = 0;
+        bool walk_holding = false;
         int wait_frames = 0;
         int timeout_frames = 0;
         bool saw_in_gets = false;
@@ -615,7 +630,7 @@ struct RuntimeState {
         win2_sb_x0 = win2_sb_y0 = win2_sb_x1 = win2_sb_y1 = 0;
         win2_sb_max_scroll = 0;
         win2_hotspots.clear();
-        if (u7.rmb_moving) {
+        if (u7.rmb_moving || u7.act.walk_holding) {
             Mouse_ButtonReleased(0);
         }
         u7.Reset();
@@ -1191,6 +1206,15 @@ void HandleConPrintf() {
                 g_rt.suppress_printf = true;
                 return;
             }
+            if (fmt == "%d " || fmt == "%u ") {
+                /* PrintObjCountOrArticle calls CON_printf("%d ", count) for stackable items */
+                uint16_t raw_cnt = mem_readw(sp_pt + 8);
+                int cnt = (fmt == "%d ") ? int(int16_t(raw_cnt)) : int(raw_cnt);
+                if (!g_rt.look_buf.empty() && g_rt.look_buf.back() != ' ') g_rt.look_buf.push_back(' ');
+                g_rt.look_buf += std::to_string(cnt) + " ";
+                g_rt.suppress_printf = true;
+                return;
+            }
             if (fmt == ".\n" || fmt == ".\r\n" || fmt == ".") {
                 g_rt.look_buf += "。";
                 g_rt.look_pending = false;
@@ -1206,6 +1230,8 @@ void HandleConPrintf() {
             g_rt.last_obj_valid = false;
             if (g_rt.pack.LookupObject(oid, fmt, obj_zh)) {
                 g_rt.look_buf += obj_zh;
+            } else if (fmt.find('%') != std::string::npos) {
+                g_rt.look_buf += format_con_printf_zh(fmt, fmt);
             } else {
                 g_rt.look_buf += fmt;
             }
@@ -3125,8 +3151,81 @@ bool U7IsFriendlyLivingNpcAtMapPixel(int vx, int vy) {
     return false;
 }
 
+bool U7IsContainerOrEquippable(uint16_t obj_typ) {
+    if (g_rt.prof.game_id == "se") {
+        static const uint16_t kSeCont[9] = {0x3b, 0x3c, 0x102, 0xb5, 0xbc, 0xb7, 0xb6, 0xb8, 0x61};
+        for (uint16_t t : kSeCont) if (t == obj_typ) return true;
+        if (obj_typ == 0x54 || obj_typ == 0x55 || obj_typ == 0x87) return true; /* neck */
+        if (obj_typ == 7 || obj_typ == 8 || obj_typ == 9) return true;          /* chest */
+        if (obj_typ == 0x1f || obj_typ == 0x20 || obj_typ == 0x22 || obj_typ == 0x28 ||
+            obj_typ == 0x32 || obj_typ == 0x5e || obj_typ == 0x76 || obj_typ == 0x80 ||
+            obj_typ == 0x83 || obj_typ == 0xaf || obj_typ == 0xd4) return true; /* 2H */
+        if (obj_typ == 2 || obj_typ == 0xd || obj_typ == 0xe || obj_typ == 0xf || obj_typ == 0x43) return true; /* LH */
+        static const uint16_t kSe1H[22] = {
+            0x01,0x18,0x19,0x1a,0x1b,0x1c,0x1d,0x21,0x25,0x27,0x2c,0x34,0x77,0x89,0xb1,0xd0,
+            0xce,0xf0,0x15,0x8a,0xd1,0xf1
+        };
+        for (uint16_t t : kSe1H) if (t == obj_typ) return true;
+        return false;
+    } else {
+        static const uint16_t kMdCont[15] = {
+            0x50,0x51,0x52,0x53,0x55,0x56,0x57,0x59,0x130,0x8b,0x155,0x101,0x68,0x11c,0x11d
+        };
+        for (uint16_t t : kMdCont) if (t == obj_typ) return true;
+        if ((obj_typ >= 1 && obj_typ <= 5) ||
+            (obj_typ >= 6 && obj_typ <= 8) || obj_typ == 0xea ||
+            (obj_typ >= 9 && obj_typ <= 0xf) ||
+            (obj_typ >= 0x11 && obj_typ <= 0x17) || obj_typ == 0x5a ||
+            (obj_typ >= 0x19 && obj_typ <= 0x1e) ||
+            (obj_typ >= 0x21 && obj_typ <= 0x27)) return true;
+        static const uint16_t kMd2H[22] = {
+            0x2b,0x2c,0x2d,0x2e,0x2f,0x30,0x34,0x41,0x42,0x43,0x44,0x45,0x46,0x47,0x48,0x191,
+            0xf0,0xf1,0x139,0xa2,0xa1,0x28
+        };
+        for (uint16_t t : kMd2H) if (t == obj_typ) return true;
+        static const uint16_t kMd1H[14] = {0x29,0x2a,0x31,0x32,0x33,0x36,0x37,0x38,0x10,0xf2,0x81,0x105,0x88,0x66};
+        for (uint16_t t : kMd1H) if (t == obj_typ) return true;
+        static const uint16_t kMdLH[10] = {0x6d,0x6f,0x71,0x73,0x75,0x6e,0x70,0x72,0x74,0x76};
+        for (uint16_t t : kMdLH) if (t == obj_typ) return true;
+        return false;
+    }
+}
+
+bool U7ShouldUseOnInvenDoubleClick(int vx, int vy) {
+    /* Only for the 4x4 inventory grid (paperdoll equipment slots always unequip natively).
+     * Food, potions, keys, tools, books, etc. (not container & not equippable) -> Use ('u')! */
+    if (g_rt.dgroup_seg == 0) return false;
+    if (!(vx >= 248 && vx < 312 && vy >= 32 && vy < 96)) return false;
+    int slot = ((vx - 248) >> 4) + (((vy - 32) >> 4) << 2);
+    if (slot < 0 || slot >= 16) return false;
+    int16_t obj = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_InvenSlotObj + slot * 2))));
+    if (obj <= 0) return false;
+    uint16_t obj_typ = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj * 2))) & 0x3FF;
+    if (obj_typ == 0) return false;
+    return !U7IsContainerOrEquippable(obj_typ);
+}
+
+int U7WrappedDelta(int target, int origin) {
+    int d = (target - origin) & 0x3FF;
+    if (d >= 512) d -= 1024;
+    return d;
+}
+
+void U7CancelAutoWalk() {
+    auto &a = g_rt.u7.act;
+    if (a.stage == RuntimeState::U7ActStage::AutoWalk) {
+        if (a.walk_holding) {
+            Mouse_ButtonReleased(0);
+            a.walk_holding = false;
+        }
+        U7MoveGuestCursor(g_rt.u7.cur_vx, g_rt.u7.cur_vy);
+        a = RuntimeState::U7Action{};
+    }
+}
+
 void U7StartAction(uint16_t hotkey, int x0, int y0, bool has_pos2 = false, int x1 = 0, int y1 = 0) {
     auto &a = g_rt.u7.act;
+    if (a.walk_holding) Mouse_ButtonReleased(0);
     a = RuntimeState::U7Action{};
     a.hotkey = hotkey;
     a.x0 = x0;
@@ -3141,6 +3240,68 @@ void U7StartAction(uint16_t hotkey, int x0, int y0, bool has_pos2 = false, int x
     char buf[128];
     snprintf(buf, sizeof(buf), "U7_ACT key=%04X p1=(%d,%d) p2=%d(%d,%d)",
              hotkey, x0, y0, has_pos2 ? 1 : 0, x1, y1);
+    g_rt.Log(buf);
+}
+
+void U7StartMapActionWithWalk(
+    uint16_t hotkey, int x0, int y0, int desired_reach,
+    bool has_pos2 = false, int x1 = 0, int y1 = 0) {
+    if (g_rt.dgroup_seg == 0) {
+        U7StartAction(hotkey, x0, y0, has_pos2, x1, y1);
+        return;
+    }
+    int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+    int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+    int16_t map_z = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
+    uint8_t in_combat = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InCombat));
+
+    int twx = ((x0 >> 4) + int(map_x) - 5) & 0x3FF;
+    int twy = ((y0 >> 4) + int(map_y) - 5) & 0x3FF;
+    int dx = U7WrappedDelta(twx, int(map_x));
+    int dy = U7WrappedDelta(twy, int(map_y));
+    int dist = std::max(std::abs(dx), std::abs(dy));
+
+    /* If already in reach or in turn-based combat, execute immediately without auto-walking */
+    if (dist <= desired_reach || in_combat != 0) {
+        U7StartAction(hotkey, x0, y0, has_pos2, x1, y1);
+        return;
+    }
+
+    auto &a = g_rt.u7.act;
+    if (a.walk_holding) Mouse_ButtonReleased(0);
+    a = RuntimeState::U7Action{};
+    a.stage = RuntimeState::U7ActStage::AutoWalk;
+    a.hotkey = hotkey;
+    a.x0 = x0;
+    a.y0 = y0;
+    a.has_pos2 = has_pos2;
+    a.x1 = x1;
+    a.y1 = y1;
+    a.track_world = true;
+    a.target_wx = twx;
+    a.target_wy = twy;
+    a.target_wz = int(map_z);
+    a.desired_reach = desired_reach;
+    a.last_map_x = int(map_x);
+    a.last_map_y = int(map_y);
+    a.stuck_frames = 0;
+    a.walk_holding = false;
+    if (has_pos2) {
+        int ewx = ((x1 >> 4) + int(map_x) - 5) & 0x3FF;
+        int ewy = ((y1 >> 4) + int(map_y) - 5) & 0x3FF;
+        int pdx = U7WrappedDelta(ewx, twx);
+        int pdy = U7WrappedDelta(ewy, twy);
+        if (pdx == 0 && pdy == 0) {
+            pdx = x1 - x0;
+            pdy = y1 - y0;
+        }
+        a.has_push_dir = true;
+        a.push_dx = (pdx > 0) ? 1 : ((pdx < 0) ? -1 : 0);
+        a.push_dy = (pdy > 0) ? 1 : ((pdy < 0) ? -1 : 0);
+    }
+    char buf[160];
+    snprintf(buf, sizeof(buf), "U7_WALK_ACT key=%04X target=(%d,%d) dist=%d reach=%d push=(%d,%d)",
+             hotkey, twx, twy, dist, desired_reach, a.push_dx, a.push_dy);
     g_rt.Log(buf);
 }
 
@@ -3226,6 +3387,87 @@ void WOU_ZH_TickAndDrawU7Mouse32(
             a.wait_frames--;
         } else {
             switch (a.stage) {
+                case RuntimeState::U7ActStage::AutoWalk: {
+                    int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+                    int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+                    int16_t map_z = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
+                    uint8_t in_combat = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InCombat));
+                    if (in_gets || in_combat != 0 || int(map_z) != a.target_wz) {
+                        if (a.walk_holding) { Mouse_ButtonReleased(0); a.walk_holding = false; }
+                        a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                        a.wait_frames = 0;
+                        break;
+                    }
+                    int dx = U7WrappedDelta(a.target_wx, int(map_x));
+                    int dy = U7WrappedDelta(a.target_wy, int(map_y));
+                    int dist = std::max(std::abs(dx), std::abs(dy));
+
+                    auto refresh_target_screen = [&]() {
+                        a.x0 = std::max(12, std::min(162, (dx + 5) * 16 + 8));
+                        a.y0 = std::max(20, std::min(154, (dy + 5) * 16 + 8));
+                        if (a.has_pos2 && a.has_push_dir) {
+                            a.x1 = std::max(12, std::min(162, a.x0 + a.push_dx * 16));
+                            a.y1 = std::max(20, std::min(154, a.y0 + a.push_dy * 16));
+                        }
+                    };
+
+                    if (dist <= a.desired_reach) {
+                        /* Arrived next to target! Release walking button & execute action */
+                        if (a.walk_holding) { Mouse_ButtonReleased(0); a.walk_holding = false; }
+                        refresh_target_screen();
+                        a.stage = RuntimeState::U7ActStage::SendHotkey;
+                        a.wait_frames = 2;
+                        a.timeout_frames = 20;
+                        break;
+                    }
+
+                    if (int(map_x) != a.last_map_x || int(map_y) != a.last_map_y) {
+                        a.last_map_x = int(map_x);
+                        a.last_map_y = int(map_y);
+                        a.stuck_frames = 0;
+                    } else {
+                        a.stuck_frames++;
+                    }
+                    if (a.stuck_frames >= 32 || dist > 10) {
+                        /* Blocked by obstacle or too far: stop cleanly; still attempt Use/Talk if nearby */
+                        if (a.walk_holding) { Mouse_ButtonReleased(0); a.walk_holding = false; }
+                        if (dist <= 4 && (a.hotkey == 0x1675 || a.hotkey == 0x1474)) {
+                            refresh_target_screen();
+                            a.stage = RuntimeState::U7ActStage::SendHotkey;
+                            a.wait_frames = 2;
+                            a.timeout_frames = 20;
+                        } else {
+                            a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                            a.wait_frames = 0;
+                        }
+                        break;
+                    }
+
+                    /* Hold guest left mouse button aimed toward target tile for smooth native walking */
+                    int walk_vx = std::max(12, std::min(162, (dx + 5) * 16 + 8));
+                    int walk_vy = std::max(20, std::min(154, (dy + 5) * 16 + 8));
+                    U7MoveGuestCursor(walk_vx, walk_vy);
+                    if (!a.walk_holding) {
+                        Mouse_ButtonPressed(0);
+                        a.walk_holding = true;
+                    }
+
+                    /* Draw subtle golden destination ring on target tile while auto-walking */
+                    if (dx >= -4 && dx <= 4 && dy >= -4 && dy <= 4) {
+                        int tx0 = int(((dx + 5) * 16) * sx);
+                        int ty0 = int(((dy + 5) * 16) * sy);
+                        int tw = int(16 * sx);
+                        int th = int(16 * sy);
+                        int border = std::max(2, scale_factor);
+                        DrawBoxOutline32(out_base, out_w, out_h, out_pitch,
+                                         tx0 - 1, ty0 - 1, tw + 2, th + 2, border + 1,
+                                         20, 16, 10, rs, gs, bs);
+                        DrawBoxOutline32(out_base, out_w, out_h, out_pitch,
+                                         tx0, ty0, tw, th, border,
+                                         140, 232, 255, rs, gs, bs);
+                    }
+                    break;
+                }
                 case RuntimeState::U7ActStage::SendHotkey:
                     BIOS_AddKeyToBuffer(a.hotkey);
                     a.stage = RuntimeState::U7ActStage::Click1Move;
@@ -3463,15 +3705,15 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
                 if (!U7IsGameplayMouseActive()) return true;
 
                 if (was_drag) {
-                    /* Drag completed: execute Move / Get / Drop */
+                    /* Drag completed: execute Move / Get / Drop (auto-walk closer if out of reach) */
                     if (start_zone == RuntimeState::U7Zone::Map) {
                         /* Snap map start point to tile center so CmdMove DirOriginX/Y matches cleanly */
                         int cx0 = ((x0 >> 4) << 4) + 8;
                         int cy0 = ((y0 >> 4) << 4) + 8;
                         if (U7IsInMapView(vx, vy)) {
-                            U7StartAction(0x326D /* 'm' Move */, cx0, cy0, true, vx, vy);
+                            U7StartMapActionWithWalk(0x326D /* 'm' Move */, cx0, cy0, 1, true, vx, vy);
                         } else if (U7IsInRightPanel(vx, vy)) {
-                            U7StartAction(0x2267 /* 'g' Get */, cx0, cy0, false);
+                            U7StartMapActionWithWalk(0x2267 /* 'g' Get */, cx0, cy0, 1, false);
                         }
                     } else if (start_zone == RuntimeState::U7Zone::EquipInvenSlot) {
                         if (U7IsInMapView(vx, vy)) {
@@ -3556,6 +3798,11 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
     /* ---- 3. Ultima VII-style gameplay mouse mode ---- */
     if (!U7IsGameplayMouseActive()) return false;
 
+    /* Any new mouse click immediately interrupts an ongoing AutoWalk so player stays in control */
+    if (g_rt.u7.act.stage == RuntimeState::U7ActStage::AutoWalk) {
+        U7CancelAutoWalk();
+    }
+
     int16_t mouse_mode = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)));
     int16_t pending_cmd = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PendingCommand)));
     int16_t status_disp = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay)));
@@ -3564,6 +3811,7 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
         g_rt.u7.pending_click_active = false;
         /* If currently targeting a command (Attack/Move/Use/etc.), right-click cancels with Esc */
         if (mouse_mode != 0 || U7HasPendingCommand(pending_cmd) || g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle) {
+            if (g_rt.u7.act.walk_holding) Mouse_ButtonReleased(0);
             g_rt.u7.act = RuntimeState::U7Action{};
             BIOS_AddKeyToBuffer(0x011B); /* Esc */
             g_rt.u7.rmb_cancel_swallow = true;
@@ -3607,15 +3855,24 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
             g_rt.u7.pending_click_active = false;
             g_rt.u7.lmb_swallow_up = true;
             if (zone == RuntimeState::U7Zone::Map) {
-                /* Smart double-click: friendly living NPC -> Talk ('t'); objects/doors/hostile -> Use ('u') */
+                int cx0 = ((vx >> 4) << 4) + 8;
+                int cy0 = ((vy >> 4) << 4) + 8;
+                /* Smart double-click: friendly living NPC -> Talk ('t', reach 2);
+                 * objects/doors/hostile -> Use ('u', reach 1, auto-walk if far; never auto-attack) */
                 if (U7IsFriendlyLivingNpcAtMapPixel(vx, vy)) {
-                    U7StartAction(0x1474 /* 't' Talk */, vx, vy, false);
+                    U7StartMapActionWithWalk(0x1474 /* 't' Talk */, cx0, cy0, 2, false);
                 } else {
-                    U7StartAction(0x1675 /* 'u' Use */, vx, vy, false);
+                    U7StartMapActionWithWalk(0x1675 /* 'u' Use */, cx0, cy0, 1, false);
                 }
             } else {
-                /* Equipment/Inventory slot double-click: native click equips/unequips or opens container */
-                U7StartAction(0 /* native left click */, vx, vy, false);
+                /* Equipment/Inventory slot double-click:
+                 * Food / usable items (not container & not equippable) -> Use ('u');
+                 * Weapons / armor / containers / equipped paperdoll slots -> native equip/unequip/open! */
+                if (U7ShouldUseOnInvenDoubleClick(vx, vy)) {
+                    U7StartAction(0x1675 /* 'u' Use */, vx, vy, false);
+                } else {
+                    U7StartAction(0 /* native left click */, vx, vy, false);
+                }
             }
             return true;
         }
@@ -3636,6 +3893,11 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
 }
 
 bool WOU_ZH_OnKeyDown(int sdl_sym) {
+    if (g_wou_zh_hooks_active && !g_rt.is_launcher &&
+        g_rt.u7.act.stage == RuntimeState::U7ActStage::AutoWalk) {
+        U7CancelAutoWalk();
+        if (sdl_sym == 27 /* SDLK_ESCAPE */) return true;
+    }
     if (!WOU_ZH_IsInTalkInput()) return false;
 
     /* Dialogue history scroll hotkeys: PageUp / PageDown / End */

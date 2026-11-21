@@ -233,6 +233,8 @@ struct GameAdapterProfile {
     uint16_t ds_StatusMember = 0;
     uint16_t ds_Party = 0;
     uint16_t ds_PartySize = 0;
+    uint16_t ds_Active = 0;
+    uint16_t ds_SoloMember = 0;
     uint16_t ds_ColorRed = 0;
     uint16_t ds_ColorText = 0;
     uint16_t ds_ColorPrompt = 0;
@@ -294,6 +296,8 @@ GameAdapterProfile MakeSeProfile() {
     p.ds_StatusMember = 0x03C5;
     p.ds_Party = 0x4EDA;
     p.ds_PartySize = 0x9CF6;
+    p.ds_Active = 0x27F2;
+    p.ds_SoloMember = 0x2861;
     p.ds_ColorRed = 0x24D8;
     p.ds_ColorText = 0x24E6;
     p.ds_ColorPrompt = 0x24F0;
@@ -356,6 +360,8 @@ GameAdapterProfile MakeMdProfile() {
     p.ds_StatusMember = 0x1BA4;
     p.ds_Party = 0x4EA4;
     p.ds_PartySize = 0x9CC0;
+    p.ds_Active = 0x167A;
+    p.ds_SoloMember = 0x16A5;
     p.ds_ColorRed = 0x0810;
     p.ds_ColorText = 0x081E;
     p.ds_ColorPrompt = 0x081E;
@@ -464,7 +470,12 @@ struct RuntimeState {
     enum class U7Zone { None = 0, Map = 1, EquipInvenSlot = 2, RightPanel = 3 };
     enum class U7ActStage {
         Idle = 0,
+        SwitchToMember,
+        WaitSwitchMember,
         AutoWalk,
+        ClickDropIconMove,
+        ClickDropIconDown,
+        ClickDropIconUp,
         SendHotkey,
         Click1Move,
         Click1Down,
@@ -473,11 +484,16 @@ struct RuntimeState {
         Click2Move,
         Click2Down,
         Click2Up,
+        RestorePartyMode,
         RestoreCursor
     };
     struct U7Action {
         U7ActStage stage = U7ActStage::Idle;
         uint16_t hotkey = 0; /* 0 = no hotkey (native click) */
+        bool use_drop_icon = false; /* Click HUD Drop icon instead of 'd' so StatusMember is preserved */
+        int switch_member = -1;     /* >= 0: temporarily switch Solo Mode to party index for Get */
+        int prev_solo_member = -1;  /* Original SoloMember (-1 = Party Mode) to restore afterward */
+        bool restore_party_after = false;
         int x0 = 0, y0 = 0;
         bool has_pos2 = false;
         int x1 = 0, y1 = 0;
@@ -3188,8 +3204,10 @@ bool U7IsGameplayMouseActive() {
     return true;
 }
 
-bool U7IsOtherPartyMemberAtMapPixel(int vx, int vy) {
-    if (!U7IsInMapView(vx, vy) || g_rt.dgroup_seg == 0) return false;
+/* Returns party index (0..PartySize-1) of a living party member standing at map pixel (vx, vy),
+ * excluding `exclude_party_idx` (-1 to include all). Returns -1 if none. */
+int U7FindPartyMemberAtMapPixel(int vx, int vy, int exclude_party_idx) {
+    if (!U7IsInMapView(vx, vy) || g_rt.dgroup_seg == 0) return -1;
     int tile_x = vx >> 4;
     int tile_y = vy >> 4;
     int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
@@ -3201,10 +3219,9 @@ bool U7IsOtherPartyMemberAtMapPixel(int vx, int vy) {
 
     int party_sz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
     if (party_sz > 8) party_sz = 8;
-    int status_member = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusMember))));
 
     for (int k = 0; k < party_sz; ++k) {
-        if (k == status_member) continue; /* Dropping on own sprite still drops on the ground */
+        if (k == exclude_party_idx) continue;
         int npc = int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + k))));
         if (npc <= 0 || npc >= 256) continue;
         uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + npc)));
@@ -3219,10 +3236,22 @@ bool U7IsOtherPartyMemberAtMapPixel(int vx, int vy) {
         int oy = ((int(b1) | (int(b2) << 8)) >> 2) & 0x3FF;
         int oz = (b2 >> 4) & 0x0F;
         if (ox == wx && oy == wy && oz == wz) {
-            return true;
+            return k;
         }
     }
-    return false;
+    return -1;
+}
+
+bool U7IsOtherPartyMemberAtMapPixel(int vx, int vy) {
+    if (g_rt.dgroup_seg == 0) return false;
+    int status_member = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusMember))));
+    return U7FindPartyMemberAtMapPixel(vx, vy, status_member) >= 0;
+}
+
+uint16_t U7DigitBiosKey(int digit) {
+    if (digit <= 0) return 0x0B30; /* '0' */
+    if (digit >= 1 && digit <= 9) return uint16_t(((digit + 1) << 8) | ('0' + digit));
+    return 0x0B30;
 }
 
 bool U7IsFriendlyLivingNpcAtMapPixel(int vx, int vy) {
@@ -3323,14 +3352,93 @@ int U7WrappedDelta(int target, int origin) {
 
 void U7CancelAutoWalk() {
     auto &a = g_rt.u7.act;
-    if (a.stage == RuntimeState::U7ActStage::AutoWalk) {
+    if (a.stage == RuntimeState::U7ActStage::AutoWalk ||
+        a.stage == RuntimeState::U7ActStage::SwitchToMember ||
+        a.stage == RuntimeState::U7ActStage::WaitSwitchMember) {
         if (a.walk_holding) {
             Mouse_ButtonReleased(0);
             a.walk_holding = false;
         }
+        if (a.restore_party_after) {
+            BIOS_AddKeyToBuffer((a.prev_solo_member < 0) ? 0x0B30 : U7DigitBiosKey(a.prev_solo_member + 1));
+        }
         U7MoveGuestCursor(g_rt.u7.cur_vx, g_rt.u7.cur_vy);
         a = RuntimeState::U7Action{};
     }
+}
+
+void U7StartDropFromInventory(int x0, int y0, int x1, int y1) {
+    /* Click the HUD Drop icon instead of pressing keyboard 'd', because keyboard 'd' in SE/MD
+     * gameloop.c forces StatusMember = Active (resetting a companion's backpack back to Avatar!). */
+    auto &a = g_rt.u7.act;
+    if (a.walk_holding) Mouse_ButtonReleased(0);
+    a = RuntimeState::U7Action{};
+    a.hotkey = 0x2064; /* Signals Click1Move to wait for MouseMode != 0 */
+    a.use_drop_icon = true;
+    a.x0 = x0;
+    a.y0 = y0;
+    a.has_pos2 = true;
+    a.x1 = x1;
+    a.y1 = y1;
+    a.wait_frames = 0;
+    a.timeout_frames = 20;
+    a.stage = RuntimeState::U7ActStage::ClickDropIconMove;
+    char buf[128];
+    snprintf(buf, sizeof(buf), "U7_DROP_ICON p1=(%d,%d) p2=(%d,%d)", x0, y0, x1, y1);
+    g_rt.Log(buf);
+}
+
+void U7StartMapGetForMember(int x0, int y0, int member_idx) {
+    if (g_rt.dgroup_seg == 0) return;
+    int active = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Active)));
+    uint8_t in_combat = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InCombat));
+    int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+    int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+    int16_t map_z = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
+    int twx = ((x0 >> 4) + int(map_x) - 5) & 0x3FF;
+    int twy = ((y0 >> 4) + int(map_y) - 5) & 0x3FF;
+
+    if (member_idx < 0 || member_idx == active || in_combat != 0) {
+        /* Active character or in combat: standard Get with auto-walk */
+        int dx = U7WrappedDelta(twx, int(map_x));
+        int dy = U7WrappedDelta(twy, int(map_y));
+        int dist = std::max(std::abs(dx), std::abs(dy));
+        auto &a = g_rt.u7.act;
+        if (a.walk_holding) Mouse_ButtonReleased(0);
+        a = RuntimeState::U7Action{};
+        a.hotkey = 0x2267; /* 'g' Get */
+        a.x0 = x0; a.y0 = y0;
+        a.track_world = true;
+        a.target_wx = twx; a.target_wy = twy; a.target_wz = int(map_z);
+        a.desired_reach = 1;
+        a.last_map_x = int(map_x); a.last_map_y = int(map_y);
+        a.timeout_frames = 20;
+        a.stage = (dist <= 1 || in_combat != 0) ? RuntimeState::U7ActStage::SendHotkey
+                                                : RuntimeState::U7ActStage::AutoWalk;
+        return;
+    }
+
+    int prev_solo = int(int8_t(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_SoloMember))));
+    auto &a = g_rt.u7.act;
+    if (a.walk_holding) Mouse_ButtonReleased(0);
+    a = RuntimeState::U7Action{};
+    a.stage = RuntimeState::U7ActStage::SwitchToMember;
+    a.switch_member = member_idx;
+    a.prev_solo_member = prev_solo;
+    a.restore_party_after = false;
+    a.hotkey = 0x2267; /* 'g' Get */
+    a.x0 = x0;
+    a.y0 = y0;
+    a.track_world = true;
+    a.target_wx = twx;
+    a.target_wy = twy;
+    a.target_wz = int(map_z);
+    a.desired_reach = 1;
+    a.timeout_frames = 18;
+    char buf[160];
+    snprintf(buf, sizeof(buf), "U7_COMPANION_GET member=%d target=(%d,%d) prev_solo=%d",
+             member_idx, twx, twy, prev_solo);
+    g_rt.Log(buf);
 }
 
 void U7StartAction(uint16_t hotkey, int x0, int y0, bool has_pos2 = false, int x1 = 0, int y1 = 0) {
@@ -3497,6 +3605,29 @@ void WOU_ZH_TickAndDrawU7Mouse32(
             a.wait_frames--;
         } else {
             switch (a.stage) {
+                case RuntimeState::U7ActStage::SwitchToMember:
+                    BIOS_AddKeyToBuffer(U7DigitBiosKey(a.switch_member + 1));
+                    a.stage = RuntimeState::U7ActStage::WaitSwitchMember;
+                    a.wait_frames = 2;
+                    a.timeout_frames = 18;
+                    break;
+                case RuntimeState::U7ActStage::WaitSwitchMember: {
+                    int cur_active = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Active)));
+                    if (cur_active == a.switch_member) {
+                        int16_t mx = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+                        int16_t my = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+                        a.restore_party_after = true;
+                        a.last_map_x = int(mx);
+                        a.last_map_y = int(my);
+                        a.stuck_frames = 0;
+                        a.stage = RuntimeState::U7ActStage::AutoWalk;
+                        a.wait_frames = 1;
+                    } else if (--a.timeout_frames <= 0) {
+                        a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                        a.wait_frames = 0;
+                    }
+                    break;
+                }
                 case RuntimeState::U7ActStage::AutoWalk: {
                     int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
                     int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
@@ -3504,7 +3635,8 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                     uint8_t in_combat = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InCombat));
                     if (in_gets || in_combat != 0 || int(map_z) != a.target_wz) {
                         if (a.walk_holding) { Mouse_ButtonReleased(0); a.walk_holding = false; }
-                        a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                        a.stage = a.restore_party_after ? RuntimeState::U7ActStage::RestorePartyMode
+                                                        : RuntimeState::U7ActStage::RestoreCursor;
                         a.wait_frames = 0;
                         break;
                     }
@@ -3547,7 +3679,8 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                             a.wait_frames = 2;
                             a.timeout_frames = 20;
                         } else {
-                            a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                            a.stage = a.restore_party_after ? RuntimeState::U7ActStage::RestorePartyMode
+                                                            : RuntimeState::U7ActStage::RestoreCursor;
                             a.wait_frames = 0;
                         }
                         break;
@@ -3562,7 +3695,7 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                         a.walk_holding = true;
                     }
 
-                    /* Draw subtle golden destination ring on target tile while auto-walking */
+                    /* Draw subtle destination ring on target tile while auto-walking */
                     if (dx >= -4 && dx <= 4 && dy >= -4 && dy <= 4) {
                         int tx0 = int(((dx + 5) * 16) * sx);
                         int ty0 = int(((dy + 5) * 16) * sy);
@@ -3578,6 +3711,33 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                     }
                     break;
                 }
+                case RuntimeState::U7ActStage::ClickDropIconMove: {
+                    int ix = (g_rt.prof.game_id == "se") ? 52 : 96;
+                    int iy = (g_rt.prof.game_id == "se") ? 187 : 179;
+                    U7MoveGuestCursor(ix, iy);
+                    a.stage = RuntimeState::U7ActStage::ClickDropIconDown;
+                    a.wait_frames = 1;
+                    break;
+                }
+                case RuntimeState::U7ActStage::ClickDropIconDown: {
+                    int ix = (g_rt.prof.game_id == "se") ? 52 : 96;
+                    int iy = (g_rt.prof.game_id == "se") ? 187 : 179;
+                    U7MoveGuestCursor(ix, iy);
+                    Mouse_ButtonPressed(0);
+                    a.stage = RuntimeState::U7ActStage::ClickDropIconUp;
+                    a.wait_frames = 1;
+                    break;
+                }
+                case RuntimeState::U7ActStage::ClickDropIconUp: {
+                    int ix = (g_rt.prof.game_id == "se") ? 52 : 96;
+                    int iy = (g_rt.prof.game_id == "se") ? 187 : 179;
+                    U7MoveGuestCursor(ix, iy);
+                    Mouse_ButtonReleased(0);
+                    a.stage = RuntimeState::U7ActStage::Click1Move;
+                    a.wait_frames = 2;
+                    a.timeout_frames = 20;
+                    break;
+                }
                 case RuntimeState::U7ActStage::SendHotkey:
                     BIOS_AddKeyToBuffer(a.hotkey);
                     a.stage = RuntimeState::U7ActStage::Click1Move;
@@ -3590,7 +3750,8 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                         if (mm == 0) {
                             if (--a.timeout_frames > 0) break;
                             /* Game refused command (e.g. aboard vehicle); abort cleanly */
-                            a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                            a.stage = a.restore_party_after ? RuntimeState::U7ActStage::RestorePartyMode
+                                                            : RuntimeState::U7ActStage::RestoreCursor;
                             a.wait_frames = 0;
                             break;
                         }
@@ -3610,6 +3771,9 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                     Mouse_ButtonReleased(0);
                     if (a.has_pos2) {
                         a.stage = RuntimeState::U7ActStage::WaitBeforeClick2;
+                        a.wait_frames = 3;
+                    } else if (a.restore_party_after) {
+                        a.stage = RuntimeState::U7ActStage::RestorePartyMode;
                         a.wait_frames = 3;
                     } else {
                         a.stage = RuntimeState::U7ActStage::RestoreCursor;
@@ -3631,7 +3795,8 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                     int16_t mm = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)));
                     if (!U7HasPendingCommand(pc) && mm == 0) {
                         /* First click failed (Nothing / Out of range) -> do NOT send stray 2nd click! */
-                        a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                        a.stage = a.restore_party_after ? RuntimeState::U7ActStage::RestorePartyMode
+                                                        : RuntimeState::U7ActStage::RestoreCursor;
                         a.wait_frames = 0;
                     } else {
                         a.stage = RuntimeState::U7ActStage::Click2Move;
@@ -3653,8 +3818,15 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                 case RuntimeState::U7ActStage::Click2Up:
                     U7MoveGuestCursor(a.x1, a.y1);
                     Mouse_ButtonReleased(0);
+                    a.stage = a.restore_party_after ? RuntimeState::U7ActStage::RestorePartyMode
+                                                    : RuntimeState::U7ActStage::RestoreCursor;
+                    a.wait_frames = a.restore_party_after ? 3 : 1;
+                    break;
+                case RuntimeState::U7ActStage::RestorePartyMode:
+                    BIOS_AddKeyToBuffer((a.prev_solo_member < 0) ? 0x0B30 : U7DigitBiosKey(a.prev_solo_member + 1));
+                    a.restore_party_after = false;
                     a.stage = RuntimeState::U7ActStage::RestoreCursor;
-                    a.wait_frames = 1;
+                    a.wait_frames = 2;
                     break;
                 case RuntimeState::U7ActStage::RestoreCursor:
                     U7MoveGuestCursor(g_rt.u7.cur_vx, g_rt.u7.cur_vy);
@@ -3703,9 +3875,17 @@ void WOU_ZH_TickAndDrawU7Mouse32(
         const char *badge = "取消拖曳";
         bool valid_drop = false;
         if (g_rt.u7.drag_start_zone == RuntimeState::U7Zone::Map) {
-            if (U7IsInRightPanel(c_vx, c_vy) ||
-                (U7IsOnAvatarTile(c_vx, c_vy) && !U7IsOnAvatarTile(s_vx, s_vy))) {
-                badge = "拾取";
+            int active_idx = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Active)));
+            int16_t st_disp = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay)));
+            int16_t st_mem = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusMember)));
+            uint8_t in_cbt = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InCombat));
+            int map_pm = U7FindPartyMemberAtMapPixel(c_vx, c_vy, -1);
+            bool same_tile = ((s_vx >> 4) == (c_vx >> 4)) && ((s_vy >> 4) == (c_vy >> 4));
+            if (U7IsInRightPanel(c_vx, c_vy)) {
+                badge = (st_disp == 0x92 && st_mem != active_idx && in_cbt == 0) ? "交給夥伴" : "拾取";
+                valid_drop = true;
+            } else if (map_pm >= 0 && !same_tile && (map_pm == active_idx || in_cbt == 0)) {
+                badge = (map_pm != active_idx) ? "交給夥伴" : "拾取";
                 valid_drop = true;
             } else if (U7IsInMapView(c_vx, c_vy)) {
                 badge = "移動至…";
@@ -3821,9 +4001,19 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
                         /* Snap map start point to tile center so CmdMove DirOriginX/Y matches cleanly */
                         int cx0 = ((x0 >> 4) << 4) + 8;
                         int cy0 = ((y0 >> 4) << 4) + 8;
-                        if (U7IsInRightPanel(vx, vy) ||
-                            (U7IsOnAvatarTile(vx, vy) && !U7IsOnAvatarTile(x0, y0))) {
-                            U7StartMapActionWithWalk(0x2267 /* 'g' Get */, cx0, cy0, 1, false);
+                        int active_idx = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Active)));
+                        int16_t st_disp = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay)));
+                        int16_t st_mem = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusMember)));
+                        uint8_t in_cbt = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InCombat));
+                        int map_pm = U7FindPartyMemberAtMapPixel(vx, vy, -1);
+                        bool same_tile = ((x0 >> 4) == (vx >> 4)) && ((y0 >> 4) == (vy >> 4));
+                        if (U7IsInRightPanel(vx, vy)) {
+                            int target_mem = (st_disp == 0x92 && st_mem != active_idx && in_cbt == 0)
+                                                 ? int(st_mem)
+                                                 : active_idx;
+                            U7StartMapGetForMember(cx0, cy0, target_mem);
+                        } else if (map_pm >= 0 && !same_tile && (map_pm == active_idx || in_cbt == 0)) {
+                            U7StartMapGetForMember(cx0, cy0, map_pm);
                         } else if (U7IsInMapView(vx, vy)) {
                             U7StartMapActionWithWalk(0x326D /* 'm' Move */, cx0, cy0, 1, true, vx, vy);
                         }
@@ -3835,7 +4025,7 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
                                 int ty1 = ((vy >> 4) << 4) + 8;
                                 U7StartAction(0x326D /* 'm' Move */, x0, y0, true, tx1, ty1);
                             } else {
-                                U7StartAction(0x2064 /* 'd' Drop */, x0, y0, true, vx, vy);
+                                U7StartDropFromInventory(x0, y0, vx, vy);
                             }
                         } else if (U7IsInRightPanel(vx, vy)) {
                             U7StartAction(0x326D /* 'm' Move */, x0, y0, true, vx, vy);

@@ -1159,6 +1159,11 @@ void HandleConPrintf() {
 
     /* ---- Window 1: Tight Per-Span Panel Labels (NEVER covers portraits/slots) ---- */
     if (clip.win_idx == 1) {
+        /* When a portrait name bar is drawn at the bottom of Window 1 (cell_y >= 13),
+         * clear any stale party-list / inventory labels above it (e.g. Look-on-NPC portrait). */
+        if (clip.oy + clip.cy >= 13) {
+            g_rt.win[1].panel_labels.clear();
+        }
         std::string lookup_key = fmt;
         int cell_w = int(fmt.size());
         if ((fmt == "%s" || fmt == "%s\n") && !arg0_s.empty()) {

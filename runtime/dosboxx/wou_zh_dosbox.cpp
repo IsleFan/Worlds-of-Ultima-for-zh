@@ -839,7 +839,7 @@ void HandleConPrintf() {
             }
             return;
         }
-        if (fmt == "\n\nPress any key..." || fmt == "\nPress any key..." || fmt == "Press any key...") {
+        if (fmt.find("Press any key") != std::string::npos) {
             flush_book_para();
             std::string zh;
             if (!g_rt.pack.LookupUi(2, fmt, zh) && !g_rt.pack.LookupUi(3, fmt, zh)) zh = "請按任意鍵繼續……";
@@ -1697,10 +1697,11 @@ void CompositeAllOverlays32(
         return;
     }
 
-    /* Live conversation end check: clear Window 2 immediately when IsInConversation drops to 0 */
-    if (g_rt.win[2].active) {
+    /* Live conversation end check: clear Window 2 when IsInConversation drops to 0 AND CurClip left Window 2
+     * (keeps final "Press any key..." prompt and MD book reading visible while Window 2 is still active). */
+    if (!g_rt.is_launcher && g_rt.win[2].active) {
         uint8_t in_conv = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation));
-        if (in_conv == 0) {
+        if (in_conv == 0 && ReadCurrentClip().win_idx != 2) {
             g_rt.win[2].Clear();
             g_rt.suppress_win2_script = false;
             g_rt.active_run_start = g_rt.active_run_end = 0xFFFF;

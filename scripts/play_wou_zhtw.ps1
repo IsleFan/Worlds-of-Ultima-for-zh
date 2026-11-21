@@ -11,7 +11,7 @@
     .\scripts\play_wou_zhtw.ps1 -Game se
     .\scripts\play_wou_zhtw.ps1 -Game md -Scale 4x
     .\scripts\play_wou_zhtw.ps1 -Game md -Mode en
-    .\scripts\play_wou_zhtw.ps1 -Game se -Launcher
+    .\scripts\play_wou_zhtw.ps1 -Game se -DirectGame
 #>
 [CmdletBinding()]
 param(
@@ -27,7 +27,7 @@ param(
 
     [bool]$HudLabels = $true,
 
-    [switch]$Launcher,
+    [switch]$DirectGame,
 
     [switch]$BackupSaves,
 
@@ -135,9 +135,9 @@ if ($Mode -eq "zh") {
     }
 }
 
-# 5. Prepare isolated working copy (NEVER modifies original GOG directory)
+# 5. Prepare isolated player working copy (separate from automated test local\work-copy, NEVER modifies GOG)
 if ([string]::IsNullOrWhiteSpace($WorkDir)) {
-    $WorkDir = Join-Path $Root "local\work-copy\$Game"
+    $WorkDir = Join-Path $Root "local\play\$Game"
 }
 $WorkSub = Join-Path $WorkDir $Info.subdir
 $SrcSub  = Join-Path $GameDir $Info.subdir
@@ -146,14 +146,14 @@ if (!(Test-Path $SrcSub)) {
     exit 2
 }
 if (!(Test-Path $WorkSub)) {
-    Write-Host "[初始化] 正在建立隔離工作副本（原版 GOG 目錄絕不會被更動）：$WorkDir" -ForegroundColor Cyan
+    Write-Host "[初始化] 正在建立乾淨的玩家專屬遊戲副本（原版 GOG 目錄絕不會被更動）：$WorkDir" -ForegroundColor Cyan
     New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
     Copy-Item -Path $SrcSub -Destination $WorkSub -Recurse -Force
 }
 
-# 6. Verify EXE SHA-256 (Version Guard)
-$ExeName = if ($Launcher) { $Info.launch_exe } else { $Info.game_exe }
-$ExpectedSha = if ($Launcher) { $Info.launch_sha256 } else { $Info.game_sha256 }
+# 6. Verify EXE SHA-256 (Version Guard) — default boots official title menu (SAVAGE.EXE / MARTIAN.EXE)
+$ExeName = if ($DirectGame) { $Info.game_exe } else { $Info.launch_exe }
+$ExpectedSha = if ($DirectGame) { $Info.game_sha256 } else { $Info.launch_sha256 }
 $TargetExePath = Join-Path $WorkSub $ExeName
 if (!(Test-Path $TargetExePath)) {
     Write-Host "[錯誤] 工作副本缺少執行檔：$TargetExePath" -ForegroundColor Red

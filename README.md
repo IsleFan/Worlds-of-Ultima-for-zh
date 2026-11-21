@@ -25,15 +25,15 @@
 
 或於 PowerShell 使用進階選項：
 ```powershell
-# 啟動 SE（預設 2x 640x400 繁中高解析 + 選用 HUD 標籤）
+# 啟動 SE（預設從官方主選單 SAVAGE.EXE 啟動，可選開場／創角／繼續冒險）
 .\scripts\play_wou_zhtw.ps1 -Game se
 
 # 啟動 MD（4x 1280x800 超高解析 + 啟動前自動備份存檔）
 .\scripts\play_wou_zhtw.ps1 -Game md -Scale 4x -BackupSaves
 
-# 啟動開場／創角 Launcher（SAVAGE.EXE / MARTIAN.EXE）
-.\scripts\play_wou_zhtw.ps1 -Game se -Launcher
-.\scripts\play_wou_zhtw.ps1 -Game md -Launcher
+# 跳過主選單直接進入上次存檔（GAME.EXE）
+.\scripts\play_wou_zhtw.ps1 -Game se -DirectGame
+.\scripts\play_wou_zhtw.ps1 -Game md -DirectGame
 
 # 關閉選用 HUD 圖像標籤（保留原版拉桿／石雕圖樣）
 .\scripts\play_wou_zhtw.ps1 -Game md -HudLabels:$false

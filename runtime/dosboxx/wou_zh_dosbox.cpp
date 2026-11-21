@@ -377,8 +377,10 @@ struct RuntimeState {
         int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
         std::string en_keyword;
         bool is_quick_bar = false;
+        bool single_key_no_enter = false;
     };
     std::vector<ClickHotspot> win2_hotspots;
+    bool win2_waiting_pause = false;
     int win2_sb_x0 = 0, win2_sb_y0 = 0, win2_sb_x1 = 0, win2_sb_y1 = 0;
     int win2_sb_thumb_y0 = 0, win2_sb_thumb_y1 = 0;
     int win2_sb_max_scroll = 0;
@@ -503,6 +505,7 @@ struct RuntimeState {
         active_run_committed = false;
         suppress_win2_script = false;
         zh_lines_since_pause = 0;
+        win2_waiting_pause = false;
         win2_pending_prefix.clear();
         win2_book_para.clear();
         look_pending = false;
@@ -648,6 +651,7 @@ std::string FormatRawEnglishFallback(const std::string &raw, const TokenContext 
  * ============================================================================ */
 
 void HandleTalkScriptChar() {
+    g_rt.win2_waiting_pause = false;
     ClipSnapshot clip = ReadCurrentClip();
     if (clip.win_idx != 2) return;
     SyncWindowGeom(2, clip);
@@ -820,6 +824,7 @@ void HandleConPrintf() {
         };
 
         if (fmt == "\nYou say:") {
+            g_rt.win2_waiting_pause = false;
             flush_book_para();
             g_rt.win2_pending_prefix.clear();
             std::string zh;
@@ -1171,7 +1176,7 @@ void HandleConPrintf() {
             cell_w = int(arg0_s.size());
         }
         std::string zh_lbl;
-        if (g_rt.pack.LookupUi(1, lookup_key, zh_lbl)) {
+        if (g_rt.pack.LookupUi(1, lookup_key, zh_lbl) || g_rt.pack.LookupObject(-1, lookup_key, zh_lbl)) {
             int max_w_px = std::max(cell_w, 4) * 16;
             CommitResult cr = ValidateAndLayout({{zh_lbl, SpanStyle::Normal}}, max_w_px, measurer);
             if (cr.committed && !cr.lines.empty()) {
@@ -1339,6 +1344,93 @@ void DrawStyledLine32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
         FillRect32(out_base, out_w, out_h, out_pitch,
                    pen_x + 1, baseline_y - cur_h + 2, cur_w, cur_h,
                    pr_r, pr_g, pr_b, rs, gs, bs);
+    }
+}
+
+/* Forward declaration for DrawWin2ChoiceBar32 */
+void DrawUtf8TextCentered32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    int cx0, int cy0, int cw, int ch,
+    int font_px, const char *utf8,
+    uint8_t fg_r, uint8_t fg_g, uint8_t fg_b,
+    unsigned int rs, unsigned int gs, unsigned int bs);
+
+/* Detect active 0xF8 (ASKC single-key choice like "yn") in TalkBuf near Talk_PC */
+std::string DetectActiveAskChoices() {
+    if (g_rt.is_launcher || !g_rt.win[2].active) return {};
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) == 0) return {};
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0) return {};
+    uint16_t tpc = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Talk_PC));
+    if (tpc == 0 || tpc >= 4096) return {};
+    PhysPt base = PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkBuf);
+    int scan_back = std::min<int>(int(tpc), 14);
+    for (int back = 1; back <= scan_back; ++back) {
+        uint8_t b = mem_readb(base + PhysPt(tpc - back));
+        if (b == 0xF8) {
+            std::string choices;
+            for (int k = 1; k < back && k <= 10; ++k) {
+                uint8_t ch = mem_readb(base + PhysPt(tpc - back + k));
+                if (ch >= 0x21 && ch < 0x7F) choices.push_back(char(ch));
+                else break;
+            }
+            if (!choices.empty() && int(choices.size()) + 1 >= back - 1) {
+                return choices;
+            }
+            return {};
+        }
+        if (b >= 0x80) break; /* Hit another opcode before finding 0xF8 */
+    }
+    return {};
+}
+
+/* Draw sleek bottom Quick-Keyword Bar / ASKC Choice Bar / Pause Bar inside Window 2 */
+void DrawWin2ChoiceBar32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+                         int rx0, int bar_y0, int rw, int bar_h,
+                         int scale_factor,
+                         const WindowOverlay &win,
+                         const uint8_t *vga_pal_rgba,
+                         unsigned int rs, unsigned int gs, unsigned int bs,
+                         const std::vector<std::pair<std::string, std::string>> &buttons,
+                         bool single_key_no_enter) {
+    if (buttons.empty()) return;
+    uint8_t bg_r = 160, bg_g = 148, bg_b = 112;
+    uint8_t fg_r = 0, fg_g = 0, fg_b = 0;
+    GetPalRgb(vga_pal_rgba, win.bg_pal, bg_r, bg_g, bg_b);
+    GetPalRgb(vga_pal_rgba, win.fg_pal, fg_r, fg_g, fg_b);
+
+    uint8_t sep_r = uint8_t(std::max(0, int(bg_r) - 48));
+    uint8_t sep_g = uint8_t(std::max(0, int(bg_g) - 44));
+    uint8_t sep_b = uint8_t(std::max(0, int(bg_b) - 36));
+    FillRect32(out_base, out_w, out_h, out_pitch, rx0 + scale_factor, bar_y0, rw - 2 * scale_factor, std::max(1, scale_factor / 2),
+               sep_r, sep_g, sep_b, rs, gs, bs);
+
+    int n = int(buttons.size());
+    int chip_font_px = std::max(11, 5 * scale_factor + scale_factor / 2);
+    int gap = std::max(2, scale_factor + 1);
+    int inner_w = rw - 2 * scale_factor;
+    int chip_w = (inner_w - gap * (n - 1)) / n;
+    int chip_y0 = bar_y0 + scale_factor;
+    int chip_h = std::max(12, bar_h - scale_factor - 1);
+
+    for (int i = 0; i < n; ++i) {
+        int cx0 = rx0 + scale_factor + i * (chip_w + gap);
+        int cx1 = cx0 + chip_w;
+        int cy1 = chip_y0 + chip_h;
+        bool hover = (g_rt.mouse_surf_x >= cx0 && g_rt.mouse_surf_x < cx1 &&
+                      g_rt.mouse_surf_y >= chip_y0 && g_rt.mouse_surf_y < cy1);
+
+        uint8_t pill_r = hover ? uint8_t(std::min(255, int(bg_r) + 34)) : uint8_t(std::max(0, int(bg_r) - 18));
+        uint8_t pill_g = hover ? uint8_t(std::min(255, int(bg_g) + 30)) : uint8_t(std::max(0, int(bg_g) - 18));
+        uint8_t pill_b = hover ? uint8_t(std::min(255, int(bg_b) + 22)) : uint8_t(std::max(0, int(bg_b) - 14));
+        FillRect32(out_base, out_w, out_h, out_pitch, cx0, chip_y0, chip_w, chip_h,
+                   pill_r, pill_g, pill_b, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, cx0, chip_y0, chip_w, 1, sep_r, sep_g, sep_b, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, cx0, cy1 - 1, chip_w, 1, sep_r, sep_g, sep_b, rs, gs, bs);
+
+        DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch, cx0, chip_y0, chip_w, chip_h,
+                               chip_font_px, buttons[size_t(i)].first.c_str(), fg_r, fg_g, fg_b, rs, gs, bs);
+
+        g_rt.win2_hotspots.push_back({cx0, chip_y0, cx1, cy1, buttons[size_t(i)].second, true, single_key_no_enter});
     }
 }
 
@@ -1937,9 +2029,12 @@ void CompositeAllOverlays32(
         GetPalRgb(vga_pal_rgba, w.bg_pal, bg_r, bg_g, bg_b);
         FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, bg_r, bg_g, bg_b, rs, gs, bs);
 
+        std::string askc_choices = (widx == 2 && !in_gets) ? DetectActiveAskChoices() : std::string();
         bool show_quick_bar = (widx == 2 && in_gets && w.rows >= 6);
-        int bar_h = show_quick_bar ? (line_h_px + scale_factor) : 0;
-        int avail_rows = show_quick_bar ? std::max(1, w.rows - 1) : w.rows;
+        bool show_askc_bar = (widx == 2 && !in_gets && !askc_choices.empty() && w.rows >= 6);
+        bool show_pause_bar = (widx == 2 && !in_gets && askc_choices.empty() && g_rt.win2_waiting_pause && w.rows >= 6);
+        int bar_h = (show_quick_bar || show_askc_bar || show_pause_bar) ? (line_h_px + scale_factor) : 0;
+        int avail_rows = (bar_h > 0) ? std::max(1, w.rows - 1) : w.rows;
         int text_clip_y1 = ry0 + rh - bar_h;
 
         int n_lines = int(w.lines.size());
@@ -2017,6 +2112,26 @@ void CompositeAllOverlays32(
             DrawQuickKeywordBar32(out_base, out_w, out_h, out_pitch,
                                   rx0, text_clip_y1, rw, bar_h,
                                   scale_factor, w, vga_pal_rgba, rs, gs, bs);
+        } else if (show_askc_bar) {
+            std::vector<std::pair<std::string, std::string>> btns;
+            if (askc_choices == "yn" || askc_choices == "ny" || askc_choices == "YN" || askc_choices == "NY") {
+                btns.push_back({"Y 是", "y"});
+                btns.push_back({"N 否", "n"});
+            } else {
+                for (char ch : askc_choices) {
+                    std::string s(1, ch);
+                    std::string lbl = "按 " + std::string(1, char(std::toupper(static_cast<unsigned char>(ch))));
+                    btns.push_back({lbl, s});
+                }
+            }
+            DrawWin2ChoiceBar32(out_base, out_w, out_h, out_pitch,
+                                rx0, text_clip_y1, rw, bar_h,
+                                scale_factor, w, vga_pal_rgba, rs, gs, bs, btns, true);
+        } else if (show_pause_bar) {
+            std::vector<std::pair<std::string, std::string>> btns = {{"請按任意鍵或點此繼續", " "}};
+            DrawWin2ChoiceBar32(out_base, out_w, out_h, out_pitch,
+                                rx0, text_clip_y1, rw, bar_h,
+                                scale_factor, w, vga_pal_rgba, rs, gs, bs, btns, true);
         }
 
         RestoreMouseCursorOverRect32(
@@ -2542,6 +2657,7 @@ bool WOU_ZH_OnInstruction(void) {
         }
         if (cur_ip == g_rt.prof.off_CON_prompt) {
             g_rt.zh_lines_since_pause = 0;
+            if (g_rt.win[2].active) g_rt.win2_waiting_pause = true;
             return false;
         }
         return false;
@@ -2724,9 +2840,20 @@ bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h) {
         return true;
     }
 
-    if (!WOU_ZH_IsInTalkInput()) return false;
+    /* Allow clicking ASKC [Y 是]/[N 否] or pause bar even when ds_InGetString == 0 */
+    bool in_talk_gets = WOU_ZH_IsInTalkInput();
     for (const auto &hs : g_rt.win2_hotspots) {
         if (sx >= hs.x0 && sx < hs.x1 && sy >= hs.y0 && sy < hs.y1) {
+            if (hs.single_key_no_enter) {
+                g_rt.win[2].scroll_offset = 0;
+                g_rt.win2_waiting_pause = false;
+                if (!hs.en_keyword.empty()) {
+                    unsigned char c = static_cast<unsigned char>(hs.en_keyword[0]);
+                    BIOS_AddKeyToBuffer(c == ' ' ? 0x3920 : uint16_t(c));
+                }
+                return true;
+            }
+            if (!in_talk_gets) continue;
             g_rt.win[2].scroll_offset = 0;
             InjectKeywordToGuest(hs.en_keyword, hs.is_quick_bar ? "quick_bar" : "red_keyword");
             return true;

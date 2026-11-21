@@ -2213,13 +2213,34 @@ bool WOU_ZH_OnInstruction(void) {
                 return true;
             }
             if (g_rt.prof.game_id == "se") {
-                /* SAVAGE.EXE Pascal TXT_puts(char far *s) */
+                /* SAVAGE.EXE Pascal TXT_puts(char far *s)
+                 * Note: SAVAGE.EXE formats second paragraphs & (a)/(b) choices via "\n%s%P",
+                 * so s may begin with one or more leading '\n' before the canonical string. */
                 PhysPt sp_pt = PhysMake(SegValue(ss), reg_sp);
                 uint16_t s_off = mem_readw(sp_pt + 4);
                 uint16_t s_seg = mem_readw(sp_pt + 6);
                 std::string s = ReadGuestCString(s_seg, s_off, 256);
                 std::string zh;
-                if (!s.empty() && g_rt.pack.LookupUi(4, s, zh)) {
+                bool matched = (!s.empty() && g_rt.pack.LookupUi(4, s, zh));
+                bool had_leading_nl = false;
+                if (!matched && !s.empty()) {
+                    size_t pos = 0;
+                    while (pos < s.size() && (s[pos] == '\n' || s[pos] == '\r')) {
+                        had_leading_nl = true;
+                        ++pos;
+                    }
+                    if (pos > 0 && pos < s.size()) {
+                        std::string stripped = s.substr(pos);
+                        matched = g_rt.pack.LookupUi(4, stripped, zh);
+                        if (!matched) {
+                            while (!stripped.empty() && (stripped.back() == '\n' || stripped.back() == '\r')) {
+                                stripped.pop_back();
+                            }
+                            if (!stripped.empty()) matched = g_rt.pack.LookupUi(4, stripped, zh);
+                        }
+                    }
+                }
+                if (matched) {
                     uint16_t ds_seg = SegValue(ds);
                     uint16_t surf_off = mem_readw(PhysMake(ds_seg, 0x2B72));
                     int16_t left = 0x19, top = 0x88, right = 0x125, bottom = 0xB3;
@@ -2246,6 +2267,9 @@ bool WOU_ZH_OnInstruction(void) {
                             g_rt.launcher_captions.push_back(std::move(cap));
                         } else {
                             auto &cap = g_rt.launcher_captions.back();
+                            if (had_leading_nl && !cap.lines.empty() && !cap.lines.back().chars.empty()) {
+                                cap.lines.push_back(StyledLine{});
+                            }
                             cap.lines.insert(cap.lines.end(), cr.lines.begin(), cr.lines.end());
                         }
                         uint16_t ret_ip = CPU_Pop16();

@@ -77,6 +77,13 @@ def main() -> int:
     )
     patch_once(
         dos_exec,
+        "WOU_ZH_OVERLAY_HOOK",
+        "\tif(flags == OVERLAY) {",
+        "\tif(flags == OVERLAY) {\n"
+        "\t\tWOU_ZH_OnDosExecute(wou_exec_name, (uint16_t)(loadseg - 0x10)); /* WOU_ZH_OVERLAY_HOOK */",
+    )
+    patch_once(
+        dos_exec,
         "WOU_ZH_EXECUTE_HOOK_V2",
         "\tif (flags==LOAD) {",
         "\tif (flags==LOAD || flags==LOADNGO) WOU_ZH_OnDosExecute(wou_exec_name, pspseg); /* WOU_ZH_EXECUTE_HOOK_V2 */\n"

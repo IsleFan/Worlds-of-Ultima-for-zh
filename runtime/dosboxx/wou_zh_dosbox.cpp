@@ -1975,7 +1975,7 @@ void WOU_ZH_OnDosExecute(const char *dos_name, uint16_t psp_seg) {
 
     g_rt.ResetSession();
     g_rt.prof = (m.game_id == "se") ? MakeSeProfile() : MakeMdProfile();
-    g_rt.active_psp = psp_seg;
+    g_rt.active_psp = dos.psp();
     g_rt.load_seg = uint16_t(psp_seg + 0x10);
 
     if (m.is_launcher) {

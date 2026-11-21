@@ -250,6 +250,7 @@ if ($UseFullscreen -or ($FinalW -ne $DefW) -or ($FinalH -ne $DefH)) {
 $WinRes = if ($OutBackend -eq "surface") { "original" } else { "${FinalW}x${FinalH}" }
 $DispRes = "${FinalW}x${FinalH}"
 $FsStr  = if ($UseFullscreen) { "true" } else { "false" }
+$ImeStr = if ($DisableIme) { "false" } else { "true" }
 
 $ConfPath = Join-Path $WorkDir "play_${Game}_${Mode}_${Scale}.conf"
 $LogDir = Join-Path $Root "local\logs"
@@ -267,6 +268,7 @@ autolock=false
 [dosbox]
 machine=svga_s3
 memsize=16
+ime=$ImeStr
 
 [render]
 aspect=false

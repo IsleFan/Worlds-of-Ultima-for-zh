@@ -181,14 +181,19 @@ static void TestRealP2PacksLoadCleanly() {
 
     TranslationPack se_pack, md_pack;
     std::string err;
-    assert(se_pack.LoadFromFile("translations/se/p2_poc.woupack", "se", se_sha, err));
-    assert(se_pack.EntryCount() >= 100);
-    assert(md_pack.LoadFromFile("translations/md/p2_poc.woupack", "md", md_sha, err));
-    assert(md_pack.EntryCount() >= 100);
+    assert(se_pack.LoadFromFile("translations/se/wou_zhtw.woupack", "se", se_sha, err));
+    assert(se_pack.EntryCount() >= 900);
+    assert(md_pack.LoadFromFile("translations/md/wou_zhtw.woupack", "md", md_sha, err));
+    assert(md_pack.EntryCount() >= 1200);
+
+    /* Verify hashed ui_h lookups work seamlessly through LookupUi */
+    std::string zh_ui;
+    assert(se_pack.LookupUi(3, "Begin combat!\n", zh_ui) && zh_ui == "戰鬥開始！");
+    assert(md_pack.LookupUi(3, "You planted the Martian seed.\n", zh_ui) && zh_ui == "你種下了火星種子。");
 
     /* Cross-game rejection: SE pack MUST fail when loaded for MD */
     TranslationPack wrong;
-    assert(!wrong.LoadFromFile("translations/se/p2_poc.woupack", "md", md_sha, err));
+    assert(!wrong.LoadFromFile("translations/se/wou_zhtw.woupack", "md", md_sha, err));
     std::cout << "[PASS] TestRealP2PacksLoadCleanly (SE=" << se_pack.EntryCount()
               << ", MD=" << md_pack.EntryCount() << ")\n";
 }

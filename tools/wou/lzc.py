@@ -302,8 +302,8 @@ def parse_talk_member(member_index: int, buf: bytes) -> ParsedTalkScript:
         op_pc = pos
         pos += 1
 
-        if b == 0xEF:
-            # Keyword match pattern string (ASCII until next opcode >= 0x80 or NUL)
+        if b in (0xEF, 0xF8):
+            # 0xEF keyword match pattern string, or 0xF8 ASKC allowed-char list (e.g. "yn")
             kw_pc = pos
             while pos < n and 0 < buf[pos] < 0x80:
                 pos += 1

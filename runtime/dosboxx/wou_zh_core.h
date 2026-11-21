@@ -109,6 +109,7 @@ private:
     std::unordered_map<int, std::string> obj_id_;
     std::unordered_map<std::string, std::string> obj_name_;
     std::unordered_map<std::string, std::string> ui_;
+    std::unordered_map<std::string, std::string> ui_h_;
     std::unordered_map<std::string, std::string> dir_;
 };
 

@@ -423,6 +423,7 @@ struct RuntimeState {
     std::string look_buf;
     int last_obj_num = -1;
     bool last_obj_valid = false;
+    bool win3_last_ended_nl = true;
 
     /* Stats */
     uint32_t stat_dlg_hits = 0;
@@ -459,6 +460,7 @@ struct RuntimeState {
         look_buf.clear();
         last_obj_num = -1;
         last_obj_valid = false;
+        win3_last_ended_nl = true;
         for (int i = 0; i < 4; ++i) win[i].Clear();
         win2_hotspots.clear();
         pack.Clear();
@@ -819,12 +821,82 @@ void HandleConPrintf() {
 
     /* ---- Window 3: Bottom-right Message Log & Look Combiner ---- */
     if (clip.win_idx == 3) {
-        auto commit_log = [&](const std::string &text, SpanStyle st, bool inline_append) -> bool {
-            CommitResult cr = ValidateAndLayout({{text, st}}, WindowInnerWidth2x(3), measurer);
+        auto commit_log = [&](const std::string &text, SpanStyle st, bool inline_append, bool ends_nl) -> bool {
+            TokenContext empty_ctx;
+            auto runs = ExpandTemplateToRuns(text, empty_ctx, st);
+            CommitResult cr = ValidateAndLayout(runs, WindowInnerWidth2x(3), measurer);
             if (!cr.committed) return false;
             g_rt.win[3].AppendLines(cr.lines, inline_append);
+            g_rt.win3_last_ended_nl = ends_nl;
             g_rt.suppress_printf = true;
             return true;
+        };
+
+        auto format_con_printf_zh = [&](const std::string &en_fmt, const std::string &zh_tpl) -> std::string {
+            /* Extract ordered medium-model Borland C varargs from guest stack (sp_pt + 8) */
+            std::vector<std::string> args;
+            uint16_t arg_off = 8;
+            for (size_t i = 0; i < en_fmt.size(); ++i) {
+                if (en_fmt[i] != '%' || i + 1 >= en_fmt.size()) continue;
+                char next = en_fmt[i + 1];
+                if (next == '%' || next == '/') { ++i; continue; }
+                size_t j = i + 1;
+                while (j < en_fmt.size() && ((en_fmt[j] >= '0' && en_fmt[j] <= '9') || en_fmt[j] == '-' || en_fmt[j] == '+')) {
+                    ++j;
+                }
+                if (j >= en_fmt.size()) break;
+                char spec = en_fmt[j];
+                uint16_t raw = mem_readw(sp_pt + arg_off);
+                arg_off += 2;
+                if (spec == 's') {
+                    std::string s = raw ? ReadGuestCString(g_rt.dgroup_seg, raw, 64) : std::string();
+                    std::string tr = s;
+                    if (!s.empty()) {
+                        if (!g_rt.pack.LookupObject(-1, s, tr) &&
+                            !g_rt.pack.LookupUi(1, s, tr) &&
+                            !g_rt.pack.LookupUi(3, s, tr) &&
+                            !g_rt.pack.LookupDirection(s, tr)) {
+                            tr = s;
+                        }
+                    }
+                    args.push_back(tr);
+                } else if (spec == 'd') {
+                    args.push_back(std::to_string(int16_t(raw)));
+                } else if (spec == 'u') {
+                    args.push_back(std::to_string(unsigned(raw)));
+                } else if (spec == 'x' || spec == 'X') {
+                    char hb[16];
+                    snprintf(hb, sizeof(hb), (spec == 'X') ? "%X" : "%x", unsigned(raw));
+                    args.push_back(hb);
+                } else if (spec == 'c') {
+                    char ch = char(raw & 0xFF);
+                    args.push_back((ch >= 32 && ch < 127) ? std::string(1, ch) : std::string());
+                }
+                i = j;
+            }
+            if (args.empty()) return zh_tpl;
+            std::string out;
+            out.reserve(zh_tpl.size() + 32);
+            size_t ai = 0;
+            for (size_t i = 0; i < zh_tpl.size(); ++i) {
+                if (zh_tpl[i] == '%' && i + 1 < zh_tpl.size()) {
+                    char next = zh_tpl[i + 1];
+                    if (next == '%') { out.push_back('%'); ++i; continue; }
+                    if (next == '/') { out.push_back('/'); ++i; continue; }
+                    size_t j = i + 1;
+                    while (j < zh_tpl.size() && ((zh_tpl[j] >= '0' && zh_tpl[j] <= '9') || zh_tpl[j] == '-' || zh_tpl[j] == '+')) {
+                        ++j;
+                    }
+                    if (j < zh_tpl.size() && (zh_tpl[j] == 's' || zh_tpl[j] == 'd' || zh_tpl[j] == 'u' ||
+                                              zh_tpl[j] == 'x' || zh_tpl[j] == 'X' || zh_tpl[j] == 'c')) {
+                        if (ai < args.size()) out += args[ai++];
+                        i = j;
+                        continue;
+                    }
+                }
+                out.push_back(zh_tpl[i]);
+            }
+            return out;
         };
 
         /* Look combiner state machine */
@@ -842,7 +914,7 @@ void HandleConPrintf() {
             if (fmt == ".\n" || fmt == ".\r\n" || fmt == ".") {
                 g_rt.look_buf += "。";
                 g_rt.look_pending = false;
-                if (commit_log(g_rt.look_buf, SpanStyle::Normal, false)) {
+                if (commit_log(g_rt.look_buf, SpanStyle::Normal, false, true)) {
                     g_rt.stat_obj_hits++;
                 }
                 g_rt.look_buf.clear();
@@ -865,7 +937,7 @@ void HandleConPrintf() {
         if (fmt == "%s%>" || fmt == "\n%s%>") {
             if (g_rt.win[3].active) {
                 std::string p_name = arg0_s.empty() ? "聖者" : arg0_s;
-                commit_log(p_name + ">", SpanStyle::Normal, false);
+                commit_log(p_name + ">", SpanStyle::Normal, false, false);
                 g_rt.win[3].show_cursor = true;
             }
             return;
@@ -875,13 +947,13 @@ void HandleConPrintf() {
         if (fmt == "%s-" && !arg0_s.empty()) {
             std::string zh_cmd;
             if (g_rt.pack.LookupUi(3, "CMD:" + arg0_s, zh_cmd)) {
-                commit_log(zh_cmd, SpanStyle::System, true);
+                commit_log(zh_cmd, SpanStyle::System, true, false);
                 g_rt.win[3].show_cursor = false;
                 g_rt.stat_ui_hits++;
                 return;
             }
             if (g_rt.win[3].active) {
-                commit_log(arg0_s + "-", SpanStyle::Normal, true);
+                commit_log(arg0_s + "-", SpanStyle::Normal, true, false);
                 return;
             }
         }
@@ -890,7 +962,7 @@ void HandleConPrintf() {
         if (fmt == "%s can't be used.\n" && !arg0_s.empty()) {
             std::string obj_zh = arg0_s;
             g_rt.pack.LookupObject(-1, arg0_s, obj_zh);
-            if (commit_log(obj_zh + "無法使用。", SpanStyle::Normal, false)) {
+            if (commit_log(obj_zh + "無法使用。", SpanStyle::Normal, false, true)) {
                 g_rt.stat_ui_hits++;
             }
             return;
@@ -898,18 +970,25 @@ void HandleConPrintf() {
         if (fmt == "You hear something to the %s!\n" && !arg0_s.empty()) {
             std::string dir_zh = arg0_s;
             g_rt.pack.LookupDirection(arg0_s, dir_zh);
-            if (commit_log("你聽見" + dir_zh + "方傳來動靜！", SpanStyle::Normal, false)) {
+            if (commit_log("你聽見" + dir_zh + "方傳來動靜！", SpanStyle::Normal, false, true)) {
                 g_rt.stat_ui_hits++;
             }
             return;
         }
 
-        /* Direct UI table lookup */
+        /* Direct UI table lookup (supports both exact `ui` and hashed `ui_h` + varargs substitution) */
         std::string zh_ui;
         if (g_rt.pack.LookupUi(3, fmt, zh_ui)) {
-            bool inline_app = (fmt == "Save game? " || fmt == "Pass!\n" || fmt == "what?\n");
-            while (!zh_ui.empty() && zh_ui.back() == '\n') zh_ui.pop_back();
-            if (commit_log(zh_ui, SpanStyle::Normal, inline_app)) {
+            bool starts_nl = (!fmt.empty() && (fmt[0] == '\n' || fmt[0] == '\r'));
+            bool ends_nl = (!fmt.empty() && (fmt.back() == '\n' || fmt.back() == '\r'));
+            bool inline_app = (!starts_nl && !g_rt.win3_last_ended_nl) ||
+                              (fmt == "Save game? " || fmt == "Pass!\n" || fmt == "what?\n");
+            if (fmt.find('%') != std::string::npos) {
+                zh_ui = format_con_printf_zh(fmt, zh_ui);
+            }
+            while (!zh_ui.empty() && (zh_ui.front() == '\n' || zh_ui.front() == '\r')) zh_ui.erase(zh_ui.begin());
+            while (!zh_ui.empty() && (zh_ui.back() == '\n' || zh_ui.back() == '\r')) zh_ui.pop_back();
+            if (commit_log(zh_ui, SpanStyle::Normal, inline_app, ends_nl)) {
                 g_rt.stat_ui_hits++;
             }
             return;
@@ -919,19 +998,21 @@ void HandleConPrintf() {
         if (fmt == "%c\n" && g_rt.win[3].active) {
             char ch = char(mem_readw(sp_pt + 8) & 0xFF);
             if (ch >= 32 && ch < 127) {
-                commit_log(std::string(1, ch), SpanStyle::Normal, true);
+                commit_log(std::string(1, ch), SpanStyle::Normal, true, true);
             }
             return;
         }
 
         /* Bare object or NPC name printed after Talk-/Use-/Get- in Window 3 */
         if (g_rt.win[3].active && fmt != "\n" && !fmt.empty()) {
+            bool starts_nl = (fmt[0] == '\n' || fmt[0] == '\r');
+            bool ends_nl = (fmt.back() == '\n' || fmt.back() == '\r');
             std::string trimmed = fmt;
             while (!trimmed.empty() && (trimmed.back() == '\n' || trimmed.back() == '\r')) trimmed.pop_back();
             std::string lookup_name = (trimmed == "%s" && !arg0_s.empty()) ? arg0_s : trimmed;
             std::string zh_nm;
             if (g_rt.pack.LookupObject(-1, lookup_name, zh_nm) || g_rt.pack.LookupUi(1, lookup_name, zh_nm)) {
-                commit_log(zh_nm, SpanStyle::Normal, true);
+                commit_log(zh_nm, SpanStyle::Normal, !starts_nl && !g_rt.win3_last_ended_nl, ends_nl);
                 g_rt.stat_obj_hits++;
                 return;
             }
@@ -945,8 +1026,9 @@ void HandleConPrintf() {
                 fb.replace(pos, 2, obj_zh);
             }
             if (!fb.empty()) {
-                commit_log(fb, SpanStyle::Normal, false);
+                commit_log(fb, SpanStyle::Normal, !starts_nl && !g_rt.win3_last_ended_nl, ends_nl);
             } else {
+                g_rt.win3_last_ended_nl = ends_nl;
                 g_rt.suppress_printf = true;
             }
         }

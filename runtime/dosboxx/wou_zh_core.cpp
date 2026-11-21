@@ -299,6 +299,7 @@ void TranslationPack::Clear() {
     obj_id_.clear();
     obj_name_.clear();
     ui_.clear();
+    ui_h_.clear();
     dir_.clear();
 }
 
@@ -395,6 +396,8 @@ bool TranslationPack::LoadFromStream(std::istream &in,
             obj_name_[ToLowerAscii(key)] = zh_tw;
         } else if (kind == "ui") {
             ui_[key] = zh_tw;
+        } else if (kind == "ui_h") {
+            ui_h_[ToLowerAscii(key)] = zh_tw;
         } else if (kind == "dir") {
             dir_[ToLowerAscii(key)] = zh_tw;
         } else {
@@ -482,6 +485,19 @@ bool TranslationPack::LookupUi(int window_idx, const std::string &english_fmt,
     auto it2 = ui_.find(akey);
     if (it2 != ui_.end()) {
         out_zh = it2->second;
+        return true;
+    }
+    std::string h16 = Sha256HexString(english_fmt).substr(0, 16);
+    std::string whkey = std::to_string(window_idx) + ":" + h16;
+    auto it3 = ui_h_.find(whkey);
+    if (it3 != ui_h_.end()) {
+        out_zh = it3->second;
+        return true;
+    }
+    std::string ahkey = "*:" + h16;
+    auto it4 = ui_h_.find(ahkey);
+    if (it4 != ui_h_.end()) {
+        out_zh = it4->second;
         return true;
     }
     return false;

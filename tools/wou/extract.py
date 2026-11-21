@@ -46,7 +46,7 @@ def _load_existing_p2_pack(game: str) -> dict[tuple[str, str], str]:
             kind, key, _ctx, zh = parts[0], parts[1], parts[2], parts[3]
             zh = zh.replace("\\n", "\n").replace("\\t", "\t").replace("\\r", "\r").replace("\\\\", "\\")
             key_unesc = key.replace("\\n", "\n").replace("\\t", "\t").replace("\\r", "\r").replace("\\\\", "\\")
-            if kind in ("dlg_txt", "dlg_pc", "obj_name", "dir"):
+            if kind in ("dlg_txt", "dlg_pc", "obj_name", "dir", "ui_h"):
                 mapping[(kind, key_unesc.lower())] = zh
             else:
                 mapping[(kind, key_unesc)] = zh
@@ -269,6 +269,41 @@ def _extract_talk_and_look(
         )
 
 
+# Genuine non-displayed internal engine/asset/debug tokens in GAME.EXE
+_EXCLUDED_INTERNAL_UI_STRINGS = {
+    "MThd", "MTrk", "PATH", "vetch", "narp", "animdata", "tileflag", "sepal", "mdpal",
+    "schedule", "basetile", "chunks", "LeaderOnBarge", "CurrentBarge", "numbarges",
+    "bargeids", "controllers", "Test Plaque", "Winona Ryder is a really hot babe",
+    "Winona Ryder", "NPC 0x", "CallGuards(%d)!\n", "Obj%x\n(%x,%x,%x)\n",
+    "QQ%x(%d)/%x(%d)\n", "trigger_jet on a non-object!\r\n",
+    "trigger_jet on a non-jetter!\r\n", "update-jetting a non-jetter!\r\n",
+    "Found %d barge pieces when expecting %d!\r\n", "Dumping Barge Info\n",
+    "Dump Fail\n", "monster %d (0x%x) unplaced.\n", "Worm error!\n",
+    "Argh--drawbridge data inconsistent!\n", "Object mismatch!\n",
+    "Error-too many objects in region!\n", "\nTry to print out a control char\n",
+    "\nCommand for input key expected.", "\nLogical error occured.",
+    "Error occured.\n", "\nUndefined.\n", "Out of Memory...\r\n$",
+    "DISK ERROR!!!! Function: %d, error: %d, file: ",
+    "Music error: getsize, song %d, fe %d, size %dK\n",
+    "Music error: Insufficient EMS, song %d, size %dK\n",
+    "Music error: readpacket, song %d, fe %d\n",
+    "No EMS found; no music possible.\n", "Initializing Roland...", "done!\n",
+    "No music loaded.\n", "Insufficient memory. See your Ref Card.\n",
+    "Insufficient memory.  See your Ref Card.\n",
+    "Initialization problem.  Check your configuration information\r\n",
+    "and free memory as shown in your reference card.\r\n",
+    "(It may be a good idea to turn your machine off, then back on again now.)\r\n",
+    "DISK 1", "DISK 2", "DISK 3", "SFX number: ", "NPC: ", "\nNPC: ", "\nBit: ",
+    "%d is ", "WAIT flag ", "off.", "\nNew value? ", "\nGoto x: ", "invalid",
+    "%dK free for tiles\n\n", "flags 0x%x\n", "Do midgame: ", "LB: %d\n",
+    "Analyze what? ", "Create Item:\nType:0x", "Divine Flare--",
+    "from (%03x,%03x) to (%03x,%03x):", "successful! (%03x,%03x)\n",
+    "failed! (%03x,%03x)\n", "Version 1.6\n", "Version 1.4\n",
+    "STR:%d\n", "DEX:%d\n", "INT:%d\n", "STR:", "DEX:", "INT:", "HM:%3d", "Lev:%2d",
+    "Exper:", "%d%/%ds", "look",
+}
+
+
 def _extract_exe_strings(
     game: str,
     exe_path: Path,
@@ -279,14 +314,37 @@ def _extract_exe_strings(
 ) -> str:
     exe_sha = sha256_bytes(exe_path.read_bytes())
     for es in extract_exe_ui_strings(exe_path):
+        if kind == "game_ui" and es.text in _EXCLUDED_INTERNAL_UI_STRINGS:
+            entries.append(
+                _make_entry(
+                    entry_id=f"{game}:{kind}:{scope_tag}:off{es.file_offset:06x}",
+                    game=game,
+                    kind=kind,
+                    source_locator={"file": exe_path.name, "file_offset": es.file_offset},
+                    source_text=es.text,
+                    raw_bytes=es.raw_bytes,
+                    runtime_key="",
+                    context=f"exe:{exe_path.name}:{scope_tag}",
+                    exe_sha256=exe_sha,
+                    status="EXCLUDED",
+                    notes="Internal engine/debug/asset/DOS-init string (not normal gameplay prose)",
+                )
+            )
+            continue
+        h16 = sha256_text(es.text)[:16]
         p2_zh = ""
         for win_id in (3, 2, 1):
-            cand = p2_seed.get(("ui", f"{win_id}:{es.text}"), "")
+            cand = p2_seed.get(("ui", f"{win_id}:{es.text}"), "") or p2_seed.get(("ui_h", f"{win_id}:{h16}"), "")
             if cand:
                 p2_zh = cand
                 break
         if not p2_zh:
-            p2_zh = p2_seed.get(("ui", f"3:CMD:{es.text}"), "") or p2_seed.get(("dir", es.text.lower()), "")
+            p2_zh = (
+                p2_seed.get(("ui_h", f"*:{h16}"), "")
+                or p2_seed.get(("ui", f"3:CMD:{es.text}"), "")
+                or p2_seed.get(("dir", es.text.lower()), "")
+                or p2_seed.get(("obj_name", es.text.lower()), "")
+            )
         entries.append(
             _make_entry(
                 entry_id=f"{game}:{kind}:{scope_tag}:off{es.file_offset:06x}",
@@ -295,7 +353,7 @@ def _extract_exe_strings(
                 source_locator={"file": exe_path.name, "file_offset": es.file_offset},
                 source_text=es.text,
                 raw_bytes=es.raw_bytes,
-                runtime_key=f"ui\t3:{es.text}" if kind == "game_ui" else "",
+                runtime_key=f"ui_h\t3:{h16}" if kind == "game_ui" else "",
                 context=f"exe:{exe_path.name}:{scope_tag}",
                 exe_sha256=exe_sha,
                 zh_tw=p2_zh,

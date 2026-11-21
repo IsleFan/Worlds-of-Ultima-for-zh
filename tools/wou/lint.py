@@ -342,7 +342,7 @@ def run_lint(
                     continue
                 kind, key, _ctx, zh_esc = parts
                 zh = zh_esc.replace("\\n", "\n").replace("\\t", "\t").replace("\\r", "\r").replace("\\\\", "\\")
-                norm_k = (kind, key.lower() if kind in ("dlg_txt", "dlg_pc", "obj_name", "dir") else key)
+                norm_k = (kind, key.lower() if kind in ("dlg_txt", "dlg_pc", "obj_name", "dir", "ui_h") else key)
                 if norm_k in seen_keys:
                     res.findings.append(
                         LintFinding("ERROR", "DUPLICATE_PACK_KEY", f"{pack_file.name}:{lineno}", f"Duplicate key {norm_k}")

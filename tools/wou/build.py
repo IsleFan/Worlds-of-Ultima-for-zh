@@ -77,7 +77,7 @@ def build_merged_pack(game: str, t_root: Path) -> tuple[Path, int, str]:
             if len(parts) != 4:
                 continue
             kind, key, ctx, zh = parts
-            norm_k = (kind, key.lower() if kind in ("dlg_txt", "dlg_pc", "obj_name", "dir") else key)
+            norm_k = (kind, key.lower() if kind in ("dlg_txt", "dlg_pc", "obj_name", "dir", "ui_h") else key)
             if norm_k not in merged:
                 order.append(norm_k)
             merged[norm_k] = (kind, key, ctx, zh)

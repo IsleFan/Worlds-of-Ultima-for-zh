@@ -2,7 +2,7 @@
 
 - **階段**：`P4`（Full Localization, Interactive Input UX, Books/Cutscenes & Launchers）
 - **狀態**：`PASS`（待人類覆核實機體驗後進入 `P5` 全線通關與發佈封裝）
-- **權威依據**：[AUTHORITY_STYLE_GUIDE.md](file:///d:/git/Worlds-of-Ultima-for-zh/docs/authority/AUTHORITY_STYLE_GUIDE.md) 與 [authority_glossary.json](file:///d:/git/Worlds-of-Ultima-for-zh/translations/glossary/authority_glossary.json)（188 條鎖定權威詞條）
+- **權威依據**：[AUTHORITY_STYLE_GUIDE.md](../../docs/authority/AUTHORITY_STYLE_GUIDE.md) 與 [authority_glossary.json](../../translations/glossary/authority_glossary.json)（188 條鎖定權威詞條）
 - **字型**：`jf-openhuninn-2.1.ttf`（`SIL OFL 1.1`，經純 Python TTF `cmap` 檢查全語料零缺字）
 
 ---
@@ -34,7 +34,7 @@
 ### 2.1 互動式輸入體驗升級（經人類核准）
 1. **滑鼠點擊紅字關鍵詞**：對話中的 `{kw:中文(English)}` 自動登記互動熱區，滑鼠移入顯示底線提示，左鍵點擊即自動送出對應英文關鍵詞（支援多詞手冊解答如 `(Time Capsule)`）。
 2. **底部快捷關鍵詞列**：在「你說：」輸入等待時，Window 2 底部自動顯示 `[F5姓名] [F6職業] [F7再見] [F8是] [F9否]`，滑鼠點擊或按 `F5–F9` 即可一鍵發問。
-3. **Windows 中文輸入法直打轉譯**：透過 SDL 1.x `SDL_FlushIMString` 接收 Windows 注音／倉頡等中文輸入法組字，於 `Enter` 時查表 [se/input_aliases.json](file:///d:/git/Worlds-of-Ultima-for-zh/translations/se/input_aliases.json) / [md/input_aliases.json](file:///d:/git/Worlds-of-Ultima-for-zh/translations/md/input_aliases.json) 自動轉譯為原版英文關鍵詞送交 `GAME.EXE`；亦 100% 保留直接輸入英文。
+3. **Windows 中文輸入法直打轉譯**：透過 SDL 1.x `SDL_FlushIMString` 接收 Windows 注音／倉頡等中文輸入法組字，於 `Enter` 時查表 [se/input_aliases.json](../../translations/se/input_aliases.json) / [md/input_aliases.json](../../translations/md/input_aliases.json) 自動轉譯為原版英文關鍵詞送交 `GAME.EXE`；亦 100% 保留直接輸入英文。
 
 ### 2.2 動態 UI、書籍與雙作啟動器掛鉤（Route A 原版零修改）
 1. **雜湊鍵值 `ui_h` 與通用 `CON_printf` 參數代換**：支援 medium-model `%s/%d/%u/%c/%x` 參數讀取與自動物件／NPC／方向名翻譯，並追蹤 `win3_last_ended_nl` 精準處理多段串接訊息。

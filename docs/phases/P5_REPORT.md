@@ -15,12 +15,12 @@
 - **實機視覺驗證**：已於 640×400 2× 實機擷圖確認兩作標籤像素對齊、字跡銳利且無任何遮擋或破圖（見本機私本證據 `evidence/p2/md/md_C1_talk_spector.png` 與 `evidence/p2/se/se_C1_talk_intanya.png`）。
 
 ### 1.2 一鍵啟動器與安全回退腳本
-- [scripts/play_wou_zhtw.ps1](file:///d:/git/Worlds-of-Ultima-for-zh/scripts/play_wou_zhtw.ps1)：統一雙作 PowerShell 啟動器，內建 4 支 GOG 原版執行檔 SHA-256 白名單驗證、隔離工作副本自動初始化（絕不修改原版 GOG 目錄）、時間戳存檔自動備份（`-BackupSaves`）、2×/4× 縮放切換（`-Scale`）、原版英文回退（`-Mode en`）、啟動器模式（`-Launcher`）與 HUD 標籤開關（`-HudLabels:$false`）。
-- [scripts/play_se_zhtw.bat](file:///d:/git/Worlds-of-Ultima-for-zh/scripts/play_se_zhtw.bat) / [scripts/play_md_zhtw.bat](file:///d:/git/Worlds-of-Ultima-for-zh/scripts/play_md_zhtw.bat)：Windows 雙擊即玩封裝腳本。
+- [scripts/play_wou_zhtw.ps1](../../scripts/play_wou_zhtw.ps1)：統一雙作 PowerShell 啟動器，內建 4 支 GOG 原版執行檔 SHA-256 白名單驗證、隔離工作副本自動初始化（絕不修改原版 GOG 目錄）、時間戳存檔自動備份（`-BackupSaves`）、2×/4× 縮放切換（`-Scale`）、原版英文回退（`-Mode en`）、啟動器模式（`-Launcher`）與 HUD 標籤開關（`-HudLabels:$false`）。
+- [scripts/play_se_zhtw.bat](../../scripts/play_se_zhtw.bat) / [scripts/play_md_zhtw.bat](../../scripts/play_md_zhtw.bat)：Windows 雙擊即玩封裝腳本。
 
 ### 1.3 乾淨發行打包工具與合規文件
-- [tools/package_release.py](file:///d:/git/Worlds-of-Ultima-for-zh/tools/package_release.py)：自動組裝 `dist/Worlds-of-Ultima-zhTW-v1.0.0-beta.1.zip`（20 個檔案，558,426 bytes，SHA-256 `6abbac2ae67a29f67da0188984be0a30ad436ad5a0c033e1217145e3dae9da2f`），內建自動化違規掃描（嚴禁包含原版 `.EXE`/`.LZC`/`.OVL`、`private/`、`local/` 或侵權物），並輸出完整 `SHA256SUMS.txt` 校驗檔與 GPLv2 對應原始碼補丁（`runtime/dosboxx/*`）。
-- 更新 [README.md](file:///d:/git/Worlds-of-Ultima-for-zh/README.md)（完整安裝、操作、輸入法與排錯手冊）、[NOTICE.md](file:///d:/git/Worlds-of-Ultima-for-zh/NOTICE.md)（完整商標、GPL-2.0、SIL OFL 1.1、CC BY-SA 4.0 授權聲明）與 [docs/RELEASE_CHECKLIST.md](file:///d:/git/Worlds-of-Ultima-for-zh/docs/RELEASE_CHECKLIST.md)。
+- [tools/package_release.py](../../tools/package_release.py)：自動組裝 `dist/Worlds-of-Ultima-zhTW-v1.0.0-beta.1.zip`（20 個檔案，558,426 bytes，SHA-256 `6abbac2ae67a29f67da0188984be0a30ad436ad5a0c033e1217145e3dae9da2f`），內建自動化違規掃描（嚴禁包含原版 `.EXE`/`.LZC`/`.OVL`、`private/`、`local/` 或侵權物），並輸出完整 `SHA256SUMS.txt` 校驗檔與 GPLv2 對應原始碼補丁（`runtime/dosboxx/*`）。
+- 更新 [README.md](../../README.md)（完整安裝、操作、輸入法與排錯手冊）、[NOTICE.md](../../NOTICE.md)（完整商標、GPL-2.0、SIL OFL 1.1、CC BY-SA 4.0 授權聲明）與 [docs/RELEASE_CHECKLIST.md](../../docs/RELEASE_CHECKLIST.md)。
 
 ---
 

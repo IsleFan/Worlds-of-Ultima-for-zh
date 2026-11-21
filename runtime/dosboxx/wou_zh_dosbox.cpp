@@ -13,6 +13,7 @@
 #include "dos_inc.h"
 #include "logging.h"
 #include "mem.h"
+#include "mouse.h"
 #include "regs.h"
 
 #include <ft2build.h>
@@ -31,6 +32,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -213,6 +216,16 @@ struct GameAdapterProfile {
     uint16_t ds_InGetString = 0;
     uint16_t ds_MouseOn = 0;
     uint16_t ds_Mouse = 0;
+    uint16_t ds_MouseMode = 0;
+    uint16_t ds_StatusDisplay = 0;
+    uint16_t ds_PendingCommand = 0;
+    uint16_t ds_MapX = 0;
+    uint16_t ds_MapY = 0;
+    uint16_t ds_MapZ = 0;
+    uint16_t ds_ObjStatus = 0;
+    uint16_t ds_NPCStatus = 0;
+    uint16_t ds_ObjPos = 0;
+    uint16_t ds_ObjShapeType = 0;
     uint16_t ds_ColorRed = 0;
     uint16_t ds_ColorText = 0;
     uint16_t ds_ColorPrompt = 0;
@@ -259,6 +272,16 @@ GameAdapterProfile MakeSeProfile() {
     p.ds_InGetString = 0x03AD;
     p.ds_MouseOn = 0x00D8;
     p.ds_Mouse = 0x3E9C;
+    p.ds_MouseMode = 0x03CB;
+    p.ds_StatusDisplay = 0x03CD;
+    p.ds_PendingCommand = 0x03CF;
+    p.ds_MapX = 0x27F4;
+    p.ds_MapY = 0x27F6;
+    p.ds_MapZ = 0x27F8;
+    p.ds_ObjStatus = 0x329C;
+    p.ds_NPCStatus = 0x6CF0;
+    p.ds_ObjPos = 0x78E4;
+    p.ds_ObjShapeType = 0x9CFA;
     p.ds_ColorRed = 0x24D8;
     p.ds_ColorText = 0x24E6;
     p.ds_ColorPrompt = 0x24F0;
@@ -306,6 +329,16 @@ GameAdapterProfile MakeMdProfile() {
     p.ds_InGetString = 0x1B8C;
     p.ds_MouseOn = 0x00DA;
     p.ds_Mouse = 0x3E66;
+    p.ds_MouseMode = 0x1BAA;
+    p.ds_StatusDisplay = 0x1BAC;
+    p.ds_PendingCommand = 0x1BAE;
+    p.ds_MapX = 0x167C;
+    p.ds_MapY = 0x167E;
+    p.ds_MapZ = 0x1680;
+    p.ds_ObjStatus = 0x3266;
+    p.ds_NPCStatus = 0x6CBA;
+    p.ds_ObjPos = 0x78AE;
+    p.ds_ObjShapeType = 0x9CC4;
     p.ds_ColorRed = 0x0810;
     p.ds_ColorText = 0x081E;
     p.ds_ColorPrompt = 0x081E;
@@ -373,6 +406,7 @@ struct RuntimeState {
     bool raw_capture = false;
     bool hud_labels_enabled = true;
     bool disable_ime_on_start = true;
+    bool u7_mouse_enabled = true;
     std::string font_path;
     std::string pack_se_path;
     std::string pack_md_path;
@@ -408,6 +442,52 @@ struct RuntimeState {
     int mouse_surf_y = -1;
     int last_out_w = 640;
     int last_out_h = 400;
+
+    /* Ultima VII-style mouse state machine (0-byte guest modification) */
+    enum class U7Zone { None = 0, Map = 1, EquipInvenSlot = 2, RightPanel = 3 };
+    enum class U7ActStage {
+        Idle = 0,
+        SendHotkey,
+        Click1Down,
+        Click1Up,
+        WaitBeforeClick2,
+        Click2Down,
+        Click2Up,
+        RestoreCursor
+    };
+    struct U7Action {
+        U7ActStage stage = U7ActStage::Idle;
+        uint16_t hotkey = 0; /* 0 = no hotkey (native click) */
+        int x0 = 0, y0 = 0;
+        bool has_pos2 = false;
+        int x1 = 0, y1 = 0;
+        int wait_frames = 0;
+        bool saw_in_gets = false;
+    };
+    struct U7MouseState {
+        bool rmb_moving = false;
+        bool rmb_cancel_swallow = false;
+        bool lmb_down = false;
+        bool lmb_dragging = false;
+        bool lmb_swallow_up = false;
+        int drag_start_vx = 0, drag_start_vy = 0;
+        int drag_cur_vx = 0, drag_cur_vy = 0;
+        U7Zone drag_start_zone = U7Zone::None;
+        bool pending_click_active = false;
+        int pending_click_vx = 0, pending_click_vy = 0;
+        U7Zone pending_click_zone = U7Zone::None;
+        int64_t pending_click_ms = 0;
+        int cur_vx = 160, cur_vy = 100;
+        U7Action act;
+
+        void Reset() {
+            rmb_moving = rmb_cancel_swallow = false;
+            lmb_down = lmb_dragging = lmb_swallow_up = false;
+            pending_click_active = false;
+            drag_start_zone = pending_click_zone = U7Zone::None;
+            act = U7Action{};
+        }
+    } u7;
 
     uint16_t active_psp = 0;
     uint16_t load_seg = 0;
@@ -530,6 +610,10 @@ struct RuntimeState {
         win2_sb_x0 = win2_sb_y0 = win2_sb_x1 = win2_sb_y1 = 0;
         win2_sb_max_scroll = 0;
         win2_hotspots.clear();
+        if (u7.rmb_moving) {
+            Mouse_ButtonReleased(0);
+        }
+        u7.Reset();
         pack.Clear();
         aliases.Clear();
     }
@@ -1887,6 +1971,12 @@ void DrawHudLabelsOverlay32(
     }
 }
 
+/* Forward declaration for U7 mouse ticker/overlay (defined in Section 8 below) */
+void WOU_ZH_TickAndDrawU7Mouse32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    unsigned int rs, unsigned int gs, unsigned int bs);
+
 void CompositeAllOverlays32(
     uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
     unsigned int rs, unsigned int gs, unsigned int bs,
@@ -2279,6 +2369,10 @@ void CompositeAllOverlays32(
                            sx, sy, scale_factor,
                            vga_src_8bpp, vga_w, vga_h, vga_pitch,
                            vga_pal_rgba, rs, gs, bs);
+
+    /* Ultima VII mouse mode: tick paced action queue & draw drag visual overlay */
+    WOU_ZH_TickAndDrawU7Mouse32(out_base, out_w, out_h, out_pitch,
+                                sx, sy, scale_factor, rs, gs, bs);
 }
 
 } /* namespace */
@@ -2299,6 +2393,11 @@ void WOU_ZH_Init(void) {
     g_rt.raw_capture = (GetEnvStr("WOU_ZH_RAW_CAPTURE") == "1");
     g_rt.hud_labels_enabled = (GetEnvStr("WOU_ZH_HUD_LABELS") != "0");
     g_rt.disable_ime_on_start = (GetEnvStr("WOU_ZH_DISABLE_IME") != "0");
+    {
+        std::string cs = GetEnvStr("WOU_ZH_CONTROL_SCHEME");
+        for (char &c : cs) c = char(std::tolower(static_cast<unsigned char>(c)));
+        g_rt.u7_mouse_enabled = !(cs == "classic" || cs == "0" || cs == "off");
+    }
 
     if (!g_rt.log_path.empty()) {
         g_rt.log_file.open(g_rt.log_path, std::ios::out | std::ios::trunc);
@@ -2814,7 +2913,9 @@ bool WOU_ZH_OnInstruction(void) {
 bool WOU_ZH_IsOverlayVisible(void) {
     if (!g_wou_zh_hooks_active) return false;
     if (g_rt.is_launcher) return !g_rt.launcher_captions.empty() || g_rt.hud_labels_enabled;
-    return g_rt.win[1].active || g_rt.win[2].active || g_rt.win[3].active || g_rt.hud_labels_enabled;
+    return g_rt.win[1].active || g_rt.win[2].active || g_rt.win[3].active ||
+           g_rt.hud_labels_enabled || g_rt.u7.lmb_dragging ||
+           g_rt.u7.pending_click_active || g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle;
 }
 
 void WOU_ZH_CompositeSurface32(
@@ -2905,9 +3006,355 @@ bool WOU_ZH_IsInTalkInput(void) {
 
 void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h) {
     if (!g_wou_zh_hooks_active || surf_w <= 0 || surf_h <= 0) return;
-    g_rt.mouse_surf_x = (win_x * g_rt.last_out_w) / surf_w;
-    g_rt.mouse_surf_y = (win_y * g_rt.last_out_h) / surf_h;
+    int cx = std::max(0, std::min(surf_w - 1, win_x));
+    int cy = std::max(0, std::min(surf_h - 1, win_y));
+    g_rt.mouse_surf_x = (cx * g_rt.last_out_w) / surf_w;
+    g_rt.mouse_surf_y = (cy * g_rt.last_out_h) / surf_h;
+    int vx = (cx * 320) / surf_w;
+    int vy = (cy * 200) / surf_h;
+    if (vx < 0) vx = 0; else if (vx > 319) vx = 319;
+    if (vy < 0) vy = 0; else if (vy > 199) vy = 199;
+    g_rt.u7.cur_vx = vx;
+    g_rt.u7.cur_vy = vy;
+    if (g_rt.u7.lmb_down) {
+        g_rt.u7.drag_cur_vx = vx;
+        g_rt.u7.drag_cur_vy = vy;
+        if (!g_rt.u7.lmb_dragging) {
+            int dx = std::abs(vx - g_rt.u7.drag_start_vx);
+            int dy = std::abs(vy - g_rt.u7.drag_start_vy);
+            if (dx >= 7 || dy >= 7) {
+                g_rt.u7.lmb_dragging = true;
+            }
+        }
+    }
 }
+
+namespace {
+
+int64_t U7NowMs() {
+    using namespace std::chrono;
+    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
+
+void U7MoveGuestCursor(int vx, int vy) {
+    if (vx < 0) vx = 0; else if (vx > 319) vx = 319;
+    if (vy < 0) vy = 0; else if (vy > 199) vy = 199;
+    Mouse_CursorMoved(0.0f, 0.0f, float(vx) / 319.0f, float(vy) / 199.0f, false);
+}
+
+bool U7IsInMapView(int vx, int vy) {
+    return (vx >= 8 && vx <= 167 && vy >= 16 && vy <= 159);
+}
+
+bool U7IsInRightPanel(int vx, int vy) {
+    return (vx >= 183 && vx <= 314 && vy >= 6 && vy <= 118);
+}
+
+bool U7IsInEquipOrInvenSlot(int vx, int vy) {
+    /* Verified identical hitboxes in SE & MD status.c: STAT_PickInvenSlot / STAT_PickEquipSlot.
+     * Intentionally excludes the container back icon (272..287, 16..31) & bottom buttons (y>=102)
+     * so clicking them remains 0ms immediate native! */
+    if (vx >= 248 && vx < 312 && vy >= 32 && vy < 96) return true;   /* 4x4 inventory grid */
+    if (vx >= 208 && vx < 224 && vy >= 16 && vy < 32) return true;   /* head slot */
+    if (vx >= 184 && vx < 200 && vy >= 24 && vy < 72) return true;   /* left equip column */
+    if (vx >= 232 && vx < 248 && vy >= 24 && vy < 72) return true;   /* right equip column */
+    if (vx >= 208 && vx < 224 && vy >= 64 && vy < 96) return true;   /* feet slot */
+    return false;
+}
+
+bool U7IsGameplayMouseActive() {
+    if (!g_rt.u7_mouse_enabled || !g_wou_zh_hooks_active || g_rt.is_launcher) return false;
+    if (g_rt.dgroup_seg == 0) return false;
+    if (g_rt.win[2].active) return false;
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0) return false;
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0) return false;
+    if (mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseOn)) == 0) return false;
+    return true;
+}
+
+bool U7IsFriendlyLivingNpcAtMapPixel(int vx, int vy) {
+    if (!U7IsInMapView(vx, vy) || g_rt.dgroup_seg == 0) return false;
+    int tile_x = vx >> 4; /* SCR2TIL(PointerX) */
+    int tile_y = vy >> 4; /* SCR2TIL(PointerY) */
+    int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+    int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+    int16_t map_z = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
+    int wx = (tile_x + int(map_x) - 5) & 0x3FF;
+    int wy = (tile_y + int(map_y) - 5) & 0x3FF;
+    int wz = int(map_z) & 0x0F;
+
+    /* Scan NPCs 2..255 (skip 0=unused, 1=Avatar so double-clicking Avatar won't talk to self).
+     * Alignment bits (combat.c): NPCStatus[i] & 0x10 = IsDead, NPCStatus[i] & 0x20 = Is_ATKPLR (EVIL/CHAOTIC). */
+    for (int i = 2; i < 256; ++i) {
+        uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + i * 2)));
+        if ((shape & 0x3FF) == 0) continue;
+        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + i)));
+        if ((ost & 0x18) != 0) continue; /* Not on map (LOCXYZ == 0) */
+        uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + i)));
+        if ((nst & 0x10) != 0) continue; /* Dead */
+        if ((nst & 0x20) != 0) continue; /* Hostile (EVIL 0x20 / CHAOTIC 0x60) -> never auto-attack, falls back to Use */
+
+        PhysPt pos_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + i * 3));
+        uint8_t b0 = mem_readb(pos_pt + 0);
+        uint8_t b1 = mem_readb(pos_pt + 1);
+        uint8_t b2 = mem_readb(pos_pt + 2);
+        int ox = (int(b0) | (int(b1) << 8)) & 0x3FF;
+        int oy = ((int(b1) | (int(b2) << 8)) >> 2) & 0x3FF;
+        int oz = (b2 >> 4) & 0x0F;
+        if (ox == wx && oy == wy && oz == wz) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void U7StartAction(uint16_t hotkey, int x0, int y0, bool has_pos2 = false, int x1 = 0, int y1 = 0) {
+    auto &a = g_rt.u7.act;
+    a = RuntimeState::U7Action{};
+    a.hotkey = hotkey;
+    a.x0 = x0;
+    a.y0 = y0;
+    a.has_pos2 = has_pos2;
+    a.x1 = x1;
+    a.y1 = y1;
+    a.wait_frames = 0;
+    a.stage = (hotkey != 0) ? RuntimeState::U7ActStage::SendHotkey
+                            : RuntimeState::U7ActStage::Click1Down;
+}
+
+void DrawDashedLine32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    int x0, int y0, int x1, int y1, int scale_factor,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    int dx = x1 - x0;
+    int dy = y1 - y0;
+    double dist = std::sqrt(double(dx) * dx + double(dy) * dy);
+    if (dist < 2.0) return;
+    int thick = std::max(2, scale_factor);
+    int dash = std::max(6, 4 * scale_factor);
+    int gap = std::max(4, 3 * scale_factor);
+    int period = dash + gap;
+    int steps = int(dist);
+    for (int s = 0; s <= steps; s += 2) {
+        if ((s % period) >= dash) continue;
+        double t = double(s) / dist;
+        int px = x0 + int(std::round(dx * t));
+        int py = y0 + int(std::round(dy * t));
+        FillRect32(out_base, out_w, out_h, out_pitch,
+                   px - thick / 2 - 1, py - thick / 2 - 1, thick + 2, thick + 2,
+                   24, 18, 10, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch,
+                   px - thick / 2, py - thick / 2, thick, thick,
+                   255, 224, 96, rs, gs, bs);
+    }
+}
+
+void DrawBoxOutline32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    int x0, int y0, int w, int h, int t,
+    uint8_t r, uint8_t g, uint8_t b,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    FillRect32(out_base, out_w, out_h, out_pitch, x0, y0, w, t, r, g, b, rs, gs, bs);
+    FillRect32(out_base, out_w, out_h, out_pitch, x0, y0 + h - t, w, t, r, g, b, rs, gs, bs);
+    FillRect32(out_base, out_w, out_h, out_pitch, x0, y0, t, h, r, g, b, rs, gs, bs);
+    FillRect32(out_base, out_w, out_h, out_pitch, x0 + w - t, y0, t, h, r, g, b, rs, gs, bs);
+}
+
+void WOU_ZH_TickAndDrawU7Mouse32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    if (!g_rt.u7_mouse_enabled || !g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) {
+        return;
+    }
+
+    bool in_conv = g_rt.win[2].active ||
+                   (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0);
+    bool in_gets = (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0);
+
+    /* Safety release if conversation / modal interrupts right-hold movement */
+    if (g_rt.u7.rmb_moving && (in_conv || in_gets)) {
+        Mouse_ButtonReleased(0);
+        g_rt.u7.rmb_moving = false;
+    }
+
+    /* 1. Fire pending single-click Look after 220ms double-click window */
+    if (g_rt.u7.pending_click_active) {
+        if (in_conv || in_gets || g_rt.u7.lmb_down || g_rt.u7.rmb_moving) {
+            g_rt.u7.pending_click_active = false;
+        } else if (U7NowMs() - g_rt.u7.pending_click_ms >= 220) {
+            int px = g_rt.u7.pending_click_vx;
+            int py = g_rt.u7.pending_click_vy;
+            g_rt.u7.pending_click_active = false;
+            int16_t mm = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)));
+            int16_t pc = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PendingCommand)));
+            if (mm == 0 && pc == 0 && g_rt.u7.act.stage == RuntimeState::U7ActStage::Idle) {
+                U7StartAction(0x266C /* 'l' Look */, px, py, false);
+            }
+        }
+    }
+
+    /* 2. Tick paced multi-step synthetic action executor */
+    auto &a = g_rt.u7.act;
+    if (a.stage != RuntimeState::U7ActStage::Idle) {
+        if (in_conv) {
+            Mouse_ButtonReleased(0);
+            a = RuntimeState::U7Action{};
+        } else if (a.wait_frames > 0) {
+            a.wait_frames--;
+        } else {
+            switch (a.stage) {
+                case RuntimeState::U7ActStage::SendHotkey:
+                    BIOS_AddKeyToBuffer(a.hotkey);
+                    a.stage = RuntimeState::U7ActStage::Click1Down;
+                    a.wait_frames = 2;
+                    break;
+                case RuntimeState::U7ActStage::Click1Down:
+                    U7MoveGuestCursor(a.x0, a.y0);
+                    Mouse_ButtonPressed(0);
+                    a.stage = RuntimeState::U7ActStage::Click1Up;
+                    a.wait_frames = 2;
+                    break;
+                case RuntimeState::U7ActStage::Click1Up:
+                    U7MoveGuestCursor(a.x0, a.y0);
+                    Mouse_ButtonReleased(0);
+                    if (a.has_pos2) {
+                        a.stage = RuntimeState::U7ActStage::WaitBeforeClick2;
+                        a.wait_frames = 3;
+                    } else {
+                        a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                        a.wait_frames = 1;
+                    }
+                    break;
+                case RuntimeState::U7ActStage::WaitBeforeClick2: {
+                    /* Support stackable items ("How many?" -> ds_InGetString != 0): pause until player confirms */
+                    if (in_gets) {
+                        a.saw_in_gets = true;
+                        break;
+                    }
+                    if (a.saw_in_gets) {
+                        a.saw_in_gets = false;
+                        a.wait_frames = 2;
+                        break;
+                    }
+                    int16_t pc = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PendingCommand)));
+                    int16_t mm = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)));
+                    if (pc == 0 && mm == 0) {
+                        /* First click failed (Nothing / Out of range) -> do NOT send stray 2nd click! */
+                        a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                        a.wait_frames = 0;
+                    } else {
+                        a.stage = RuntimeState::U7ActStage::Click2Down;
+                        a.wait_frames = 0;
+                    }
+                    break;
+                }
+                case RuntimeState::U7ActStage::Click2Down:
+                    U7MoveGuestCursor(a.x1, a.y1);
+                    Mouse_ButtonPressed(0);
+                    a.stage = RuntimeState::U7ActStage::Click2Up;
+                    a.wait_frames = 2;
+                    break;
+                case RuntimeState::U7ActStage::Click2Up:
+                    U7MoveGuestCursor(a.x1, a.y1);
+                    Mouse_ButtonReleased(0);
+                    a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                    a.wait_frames = 1;
+                    break;
+                case RuntimeState::U7ActStage::RestoreCursor:
+                    U7MoveGuestCursor(g_rt.u7.cur_vx, g_rt.u7.cur_vy);
+                    a = RuntimeState::U7Action{};
+                    break;
+                case RuntimeState::U7ActStage::Idle:
+                    break;
+            }
+        }
+    }
+
+    /* 3. Draw high-res drag visual overlay when dragging an object */
+    if (g_rt.u7.lmb_dragging && !in_conv && !in_gets) {
+        int s_vx = g_rt.u7.drag_start_vx;
+        int s_vy = g_rt.u7.drag_start_vy;
+        int c_vx = g_rt.u7.drag_cur_vx;
+        int c_vy = g_rt.u7.drag_cur_vy;
+
+        /* Highlight start tile/slot */
+        int box_vx = (g_rt.u7.drag_start_zone == RuntimeState::U7Zone::Map)
+                         ? ((s_vx >> 4) << 4)
+                         : std::max(0, s_vx - 8);
+        int box_vy = (g_rt.u7.drag_start_zone == RuntimeState::U7Zone::Map)
+                         ? ((s_vy >> 4) << 4)
+                         : std::max(0, s_vy - 8);
+        int bx0 = int(box_vx * sx);
+        int by0 = int(box_vy * sy);
+        int bw = int(16 * sx);
+        int bh = int(16 * sy);
+        int border = std::max(2, scale_factor);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch,
+                         bx0 - 1, by0 - 1, bw + 2, bh + 2, border + 1,
+                         24, 18, 10, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch,
+                         bx0, by0, bw, bh, border,
+                         255, 224, 96, rs, gs, bs);
+
+        /* Dashed gold connector line */
+        int sx0 = int(s_vx * sx);
+        int sy0 = int(s_vy * sy);
+        int sx1 = int(c_vx * sx);
+        int sy1 = int(c_vy * sy);
+        DrawDashedLine32(out_base, out_w, out_h, out_pitch, sx0, sy0, sx1, sy1, scale_factor, rs, gs, bs);
+
+        /* Context-sensitive zh-TW floating action badge */
+        const char *badge = "取消拖曳";
+        bool valid_drop = false;
+        if (g_rt.u7.drag_start_zone == RuntimeState::U7Zone::Map) {
+            if (U7IsInMapView(c_vx, c_vy)) {
+                badge = "移動至…";
+                valid_drop = true;
+            } else if (U7IsInRightPanel(c_vx, c_vy)) {
+                badge = "拾取";
+                valid_drop = true;
+            }
+        } else if (g_rt.u7.drag_start_zone == RuntimeState::U7Zone::EquipInvenSlot) {
+            if (U7IsInMapView(c_vx, c_vy)) {
+                badge = "丟棄至此";
+                valid_drop = true;
+            } else if (U7IsInRightPanel(c_vx, c_vy)) {
+                badge = "移動／放入…";
+                valid_drop = true;
+            }
+        }
+
+        int bfont = std::max(12, 6 * scale_factor);
+        int bpad = 3 * scale_factor;
+        int bw_px = std::max(44 * scale_factor, int(std::strlen(badge)) * (bfont / 2) + bpad * 2);
+        int bh_px = bfont + 4 * scale_factor;
+        int bpos_x = sx1 + 8 * scale_factor;
+        int bpos_y = sy1 - bh_px - 4 * scale_factor;
+        if (bpos_x + bw_px > int(out_w) - 4) bpos_x = sx1 - bw_px - 6 * scale_factor;
+        if (bpos_x < 4) bpos_x = 4;
+        if (bpos_y < 4) bpos_y = sy1 + 10 * scale_factor;
+        if (bpos_y + bh_px > int(out_h) - 4) bpos_y = int(out_h) - bh_px - 4;
+
+        uint8_t bg_r = valid_drop ? 34 : 58;
+        uint8_t bg_g = valid_drop ? 28 : 24;
+        uint8_t bg_b = valid_drop ? 18 : 22;
+        uint8_t bd_r = valid_drop ? 236 : 184;
+        uint8_t bd_g = valid_drop ? 196 : 112;
+        uint8_t bd_b = valid_drop ? 92 : 96;
+        FillRect32(out_base, out_w, out_h, out_pitch, bpos_x, bpos_y, bw_px, bh_px, bg_r, bg_g, bg_b, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bpos_x, bpos_y, bw_px, bh_px,
+                         std::max(1, scale_factor / 2), bd_r, bd_g, bd_b, rs, gs, bs);
+        DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch, bpos_x, bpos_y, bw_px, bh_px,
+                               bfont, badge,
+                               valid_drop ? 255 : 228,
+                               valid_drop ? 238 : 186,
+                               valid_drop ? 168 : 176,
+                               rs, gs, bs);
+    }
+}
+
+} /* namespace */
 
 bool WOU_ZH_OnMouseWheel(int delta_lines) {
     if (!g_wou_zh_hooks_active || g_rt.is_launcher || !g_rt.win[2].active) return false;
@@ -2920,63 +3367,218 @@ bool WOU_ZH_OnMouseWheel(int delta_lines) {
 }
 
 bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h) {
+    return WOU_ZH_OnMouseButton(1, true, win_x, win_y, surf_w, surf_h);
+}
+
+bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int surf_w, int surf_h) {
     if (!g_wou_zh_hooks_active || surf_w <= 0 || surf_h <= 0) return false;
-    int sx = (win_x * g_rt.last_out_w) / surf_w;
-    int sy = (win_y * g_rt.last_out_h) / surf_h;
+    int cx = std::max(0, std::min(surf_w - 1, win_x));
+    int cy = std::max(0, std::min(surf_h - 1, win_y));
+    int sx = (cx * g_rt.last_out_w) / surf_w;
+    int sy = (cy * g_rt.last_out_h) / surf_h;
+    int vx = (cx * 320) / surf_w;
+    int vy = (cy * 200) / surf_h;
+    if (vx < 0) vx = 0; else if (vx > 319) vx = 319;
+    if (vy < 0) vy = 0; else if (vy > 199) vy = 199;
     g_rt.mouse_surf_x = sx;
     g_rt.mouse_surf_y = sy;
+    g_rt.u7.cur_vx = vx;
+    g_rt.u7.cur_vy = vy;
 
-    /* Direct mouse click on SE Title Screen Main Menu overlay */
-    if (g_rt.is_launcher && g_rt.se_menu_visible) {
-        if (sx >= g_rt.se_menu_x0 && sx < g_rt.se_menu_x1) {
-            for (int i = 0; i < 4; ++i) {
-                if (sy >= g_rt.se_menu_ry0[i] && sy < g_rt.se_menu_ry1[i]) {
-                    g_rt.se_menu_target = i;
-                    g_rt.se_menu_step_cooldown = 0;
-                    return true;
-                }
+    /* ---- 1. Always release any U7 held state cleanly on button up ---- */
+    if (!is_down) {
+        if (sdl_btn == 3 /* SDL_BUTTON_RIGHT */) {
+            if (g_rt.u7.rmb_moving) {
+                g_rt.u7.rmb_moving = false;
+                Mouse_ButtonReleased(0);
+                return true;
             }
+            if (g_rt.u7.rmb_cancel_swallow) {
+                g_rt.u7.rmb_cancel_swallow = false;
+                return true;
+            }
+            return false;
+        }
+        if (sdl_btn == 1 /* SDL_BUTTON_LEFT */) {
+            if (g_rt.u7.lmb_swallow_up) {
+                g_rt.u7.lmb_swallow_up = false;
+                return true;
+            }
+            if (g_rt.u7.lmb_down) {
+                bool was_drag = g_rt.u7.lmb_dragging;
+                int x0 = g_rt.u7.drag_start_vx;
+                int y0 = g_rt.u7.drag_start_vy;
+                auto start_zone = g_rt.u7.drag_start_zone;
+                g_rt.u7.lmb_down = false;
+                g_rt.u7.lmb_dragging = false;
+
+                if (!U7IsGameplayMouseActive()) return true;
+
+                if (was_drag) {
+                    /* Drag completed: execute Move / Get / Drop */
+                    if (start_zone == RuntimeState::U7Zone::Map) {
+                        if (U7IsInMapView(vx, vy)) {
+                            U7StartAction(0x326D /* 'm' Move */, x0, y0, true, vx, vy);
+                        } else if (U7IsInRightPanel(vx, vy)) {
+                            U7StartAction(0x2267 /* 'g' Get */, x0, y0, false);
+                        }
+                    } else if (start_zone == RuntimeState::U7Zone::EquipInvenSlot) {
+                        if (U7IsInMapView(vx, vy)) {
+                            U7StartAction(0x2064 /* 'd' Drop */, x0, y0, true, vx, vy);
+                        } else if (U7IsInRightPanel(vx, vy)) {
+                            U7StartAction(0x326D /* 'm' Move */, x0, y0, true, vx, vy);
+                        }
+                    }
+                } else {
+                    /* Short left click without drag: arm 220ms Look timer (unless 2nd click arrives) */
+                    g_rt.u7.pending_click_active = true;
+                    g_rt.u7.pending_click_vx = x0;
+                    g_rt.u7.pending_click_vy = y0;
+                    g_rt.u7.pending_click_zone = start_zone;
+                    g_rt.u7.pending_click_ms = U7NowMs();
+                }
+                return true;
+            }
+            return false;
         }
         return false;
     }
 
-    if (g_rt.is_launcher || !g_rt.win[2].active) return false;
-
-    /* Check Window 2 scrollbar click first (works even before CON_gets prompt) */
-    if (g_rt.win2_sb_max_scroll > 0 &&
-        sx >= g_rt.win2_sb_x0 && sx < g_rt.win2_sb_x1 &&
-        sy >= g_rt.win2_sb_y0 && sy < g_rt.win2_sb_y1) {
-        int step = std::max(3, g_rt.win2_sb_avail_rows / 2);
-        if (sy < g_rt.win2_sb_thumb_y0) {
-            WOU_ZH_OnMouseWheel(+step);
-        } else if (sy >= g_rt.win2_sb_thumb_y1) {
-            WOU_ZH_OnMouseWheel(-step);
-        } else if (sy >= g_rt.win2_sb_y1 - 12) {
-            g_rt.win[2].scroll_offset = 0;
+    /* ---- 2. Button DOWN: existing clickable overlays always get top priority ---- */
+    if (sdl_btn == 1 /* SDL_BUTTON_LEFT */) {
+        /* Direct mouse click on SE Title Screen Main Menu overlay */
+        if (g_rt.is_launcher && g_rt.se_menu_visible) {
+            if (sx >= g_rt.se_menu_x0 && sx < g_rt.se_menu_x1) {
+                for (int i = 0; i < 4; ++i) {
+                    if (sy >= g_rt.se_menu_ry0[i] && sy < g_rt.se_menu_ry1[i]) {
+                        g_rt.se_menu_target = i;
+                        g_rt.se_menu_step_cooldown = 0;
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
-        return true;
-    }
 
-    /* Allow clicking ASKC [Y 是]/[N 否] or pause bar even when ds_InGetString == 0 */
-    bool in_talk_gets = WOU_ZH_IsInTalkInput();
-    for (const auto &hs : g_rt.win2_hotspots) {
-        if (sx >= hs.x0 && sx < hs.x1 && sy >= hs.y0 && sy < hs.y1) {
-            if (hs.single_key_no_enter) {
-                g_rt.win[2].scroll_offset = 0;
-                g_rt.win2_waiting_pause = false;
-                if (!hs.en_keyword.empty()) {
-                    unsigned char c = static_cast<unsigned char>(hs.en_keyword[0]);
-                    if (c >= 'a' && c <= 'z') c = static_cast<unsigned char>(c - 'a' + 'A');
-                    BIOS_AddKeyToBuffer(c == ' ' ? 0x3920 : uint16_t(c));
+        if (!g_rt.is_launcher && g_rt.win[2].active) {
+            /* Window 2 scrollbar click */
+            if (g_rt.win2_sb_max_scroll > 0 &&
+                sx >= g_rt.win2_sb_x0 && sx < g_rt.win2_sb_x1 &&
+                sy >= g_rt.win2_sb_y0 && sy < g_rt.win2_sb_y1) {
+                int step = std::max(3, g_rt.win2_sb_avail_rows / 2);
+                if (sy < g_rt.win2_sb_thumb_y0) {
+                    WOU_ZH_OnMouseWheel(+step);
+                } else if (sy >= g_rt.win2_sb_thumb_y1) {
+                    WOU_ZH_OnMouseWheel(-step);
+                } else if (sy >= g_rt.win2_sb_y1 - 12) {
+                    g_rt.win[2].scroll_offset = 0;
                 }
                 return true;
             }
-            if (!in_talk_gets) continue;
-            g_rt.win[2].scroll_offset = 0;
-            InjectKeywordToGuest(hs.en_keyword, hs.is_quick_bar ? "quick_bar" : "red_keyword");
-            return true;
+
+            /* Window 2 ASKC [Y 是]/[N 否], pause bar, red keywords & quick bar */
+            bool in_talk_gets = WOU_ZH_IsInTalkInput();
+            for (const auto &hs : g_rt.win2_hotspots) {
+                if (sx >= hs.x0 && sx < hs.x1 && sy >= hs.y0 && sy < hs.y1) {
+                    if (hs.single_key_no_enter) {
+                        g_rt.win[2].scroll_offset = 0;
+                        g_rt.win2_waiting_pause = false;
+                        if (!hs.en_keyword.empty()) {
+                            unsigned char c = static_cast<unsigned char>(hs.en_keyword[0]);
+                            if (c >= 'a' && c <= 'z') c = static_cast<unsigned char>(c - 'a' + 'A');
+                            BIOS_AddKeyToBuffer(c == ' ' ? 0x3920 : uint16_t(c));
+                        }
+                        return true;
+                    }
+                    if (!in_talk_gets) continue;
+                    g_rt.win[2].scroll_offset = 0;
+                    InjectKeywordToGuest(hs.en_keyword, hs.is_quick_bar ? "quick_bar" : "red_keyword");
+                    return true;
+                }
+            }
+            return false;
         }
     }
+
+    /* ---- 3. Ultima VII-style gameplay mouse mode ---- */
+    if (!U7IsGameplayMouseActive()) return false;
+
+    int16_t mouse_mode = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)));
+    int16_t pending_cmd = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PendingCommand)));
+    int16_t status_disp = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay)));
+
+    if (sdl_btn == 3 /* SDL_BUTTON_RIGHT */) {
+        g_rt.u7.pending_click_active = false;
+        /* If currently targeting a command (Attack/Move/Use/etc.), right-click cancels with Esc */
+        if (mouse_mode != 0 || pending_cmd != 0 || g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle) {
+            g_rt.u7.act = RuntimeState::U7Action{};
+            BIOS_AddKeyToBuffer(0x011B); /* Esc */
+            g_rt.u7.rmb_cancel_swallow = true;
+            return true;
+        }
+        /* In Map View when idle: right-click/hold walks natively via guest left button */
+        if (U7IsInMapView(vx, vy)) {
+            g_rt.u7.rmb_moving = true;
+            U7MoveGuestCursor(vx, vy);
+            Mouse_ButtonPressed(0);
+            return true;
+        }
+        return false;
+    }
+
+    if (sdl_btn == 1 /* SDL_BUTTON_LEFT */) {
+        /* When a command crosshair is active (e.g. manual Attack button), 0ms native click! */
+        if (mouse_mode != 0 || pending_cmd != 0) {
+            g_rt.u7.pending_click_active = false;
+            return false;
+        }
+
+        /* Determine if click is in a U7 interactive zone; UI buttons pass through immediately (0ms) */
+        RuntimeState::U7Zone zone = RuntimeState::U7Zone::None;
+        if (U7IsInMapView(vx, vy)) {
+            zone = RuntimeState::U7Zone::Map;
+        } else if (status_disp == 0x92 && U7IsInEquipOrInvenSlot(vx, vy)) {
+            zone = RuntimeState::U7Zone::EquipInvenSlot;
+        } else {
+            g_rt.u7.pending_click_active = false;
+            return false; /* UI button / party view / portrait / container back / HUD icon -> native! */
+        }
+
+        /* Check for double-click (<= 260ms, <= 6 virtual px, same zone) */
+        int64_t now_ms = U7NowMs();
+        if (g_rt.u7.pending_click_active &&
+            g_rt.u7.pending_click_zone == zone &&
+            (now_ms - g_rt.u7.pending_click_ms) <= 260 &&
+            std::abs(vx - g_rt.u7.pending_click_vx) <= 6 &&
+            std::abs(vy - g_rt.u7.pending_click_vy) <= 6) {
+            g_rt.u7.pending_click_active = false;
+            g_rt.u7.lmb_swallow_up = true;
+            if (zone == RuntimeState::U7Zone::Map) {
+                /* Smart double-click: friendly living NPC -> Talk ('t'); objects/doors/hostile -> Use ('u') */
+                if (U7IsFriendlyLivingNpcAtMapPixel(vx, vy)) {
+                    U7StartAction(0x1474 /* 't' Talk */, vx, vy, false);
+                } else {
+                    U7StartAction(0x1675 /* 'u' Use */, vx, vy, false);
+                }
+            } else {
+                /* Equipment/Inventory slot double-click: native click equips/unequips or opens container */
+                U7StartAction(0 /* native left click */, vx, vy, false);
+            }
+            return true;
+        }
+
+        /* Start potential single-click (Look) or drag (Move / Get / Drop) */
+        g_rt.u7.pending_click_active = false;
+        g_rt.u7.lmb_down = true;
+        g_rt.u7.lmb_dragging = false;
+        g_rt.u7.drag_start_vx = vx;
+        g_rt.u7.drag_start_vy = vy;
+        g_rt.u7.drag_cur_vx = vx;
+        g_rt.u7.drag_cur_vy = vy;
+        g_rt.u7.drag_start_zone = zone;
+        return true;
+    }
+
     return false;
 }
 

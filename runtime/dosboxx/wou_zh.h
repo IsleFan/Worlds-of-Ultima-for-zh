@@ -59,11 +59,14 @@ bool WOU_ZH_WantCompositedCapture(void);
 /* Desired capture scale factor (2 for 640x400, 4 for 1280x800) based on current scaler. */
 unsigned int WOU_ZH_GetCaptureScale(Bitu render_out_w, Bitu render_out_h);
 
-/* Interactive P4 Input UX hooks (called from sdlmain.cpp event loop). */
+/* Interactive P4/P5 Input & U7 Mouse UX hooks (called from sdlmain.cpp event loop). */
 bool WOU_ZH_IsInTalkInput(void);
 void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h);
 /* Returns true if the left click hit a clickable red keyword, scrollbar, or quick-keyword pill. */
 bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h);
+/* Unified mouse button handler (sdl_btn: 1=left, 2=middle, 3=right; is_down: press/release).
+ * Handles clickable overlays AND Ultima VII-style mouse mode. Returns true when consumed. */
+bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int surf_w, int surf_h);
 /* Returns true if mouse wheel scrolled the active dialogue history (delta_lines > 0 scrolls up). */
 bool WOU_ZH_OnMouseWheel(int delta_lines);
 /* Returns true if a shortcut key (F5-F9) or active Chinese IME edit key (Enter/BS/Esc) was consumed. */

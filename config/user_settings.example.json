@@ -4,5 +4,6 @@
   "window_height": 800,
   "fullscreen": false,
   "hud_labels": true,
-  "disable_ime_on_start": true
+  "disable_ime_on_start": true,
+  "control_scheme": "u7"
 }

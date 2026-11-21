@@ -14,6 +14,7 @@
       -Fullscreen            (Launch in fullscreen mode)
       -HudLabels:$false      (Disable optional HUD lever/icon/menu Chinese labels)
       -DisableIme:$false     (Keep Windows Chinese IME active on start; default disables IME for hotkeys)
+      -ControlScheme u7|classic (Default: u7 = Ultima VII mouse controls; classic = original 1990 mouse)
       -DirectGame            (Skip official title menu SAVAGE.EXE/MARTIAN.EXE, boot GAME.EXE)
       -BackupSaves           (Create timestamped SAVEGAME backup before launch)
 
@@ -44,6 +45,9 @@ param(
     [bool]$HudLabels = $true,
 
     [bool]$DisableIme = $true,
+
+    [ValidateSet("", "u7", "classic")]
+    [string]$ControlScheme = "",
 
     [switch]$DirectGame,
 
@@ -129,6 +133,16 @@ if (!$PSBoundParameters.ContainsKey("HudLabels") -and $UserCfg -and $UserCfg.PSO
 }
 if (!$PSBoundParameters.ContainsKey("DisableIme") -and $UserCfg -and $UserCfg.PSObject.Properties["disable_ime_on_start"]) {
     $DisableIme = [bool]$UserCfg.disable_ime_on_start
+}
+if ([string]::IsNullOrWhiteSpace($ControlScheme)) {
+    if ($UserCfg -and $UserCfg.PSObject.Properties["control_scheme"] -and ![string]::IsNullOrWhiteSpace([string]$UserCfg.control_scheme)) {
+        $ControlScheme = ([string]$UserCfg.control_scheme).ToLowerInvariant()
+    } else {
+        $ControlScheme = "u7"
+    }
+}
+if ($ControlScheme -ne "u7" -and $ControlScheme -ne "classic") {
+    $ControlScheme = "u7"
 }
 
 # 2. Resolve GOG game directory
@@ -297,15 +311,19 @@ $env:WOU_ZH_ENABLED     = if ($Mode -eq "zh") { "1" } else { "0" }
 $env:WOU_ZH_FONT        = $FontPath
 $env:WOU_ZH_PACK_SE     = $PackSe
 $env:WOU_ZH_PACK_MD     = $PackMd
-$env:WOU_ZH_HUD_LABELS  = if ($HudLabels) { "1" } else { "0" }
-$env:WOU_ZH_DISABLE_IME = if ($DisableIme) { "1" } else { "0" }
-$env:WOU_ZH_LOG         = $WouLogPath
-$env:WOU_ZH_RAW_CAPTURE = "0"
+$env:WOU_ZH_HUD_LABELS     = if ($HudLabels) { "1" } else { "0" }
+$env:WOU_ZH_DISABLE_IME    = if ($DisableIme) { "1" } else { "0" }
+$env:WOU_ZH_CONTROL_SCHEME = $ControlScheme
+$env:WOU_ZH_LOG            = $WouLogPath
+$env:WOU_ZH_RAW_CAPTURE    = "0"
 
-$ModeLabel = if ($Mode -eq "zh") { "zh-TW High-Res ($DispRes, scaler=$Scaler, FS=$FsStr, HudLabels=$HudLabels, DisableIME=$DisableIme)" } else { "Original English Mode ($DispRes)" }
+$ModeLabel = if ($Mode -eq "zh") { "zh-TW High-Res ($DispRes, scaler=$Scaler, FS=$FsStr, Controls=$ControlScheme, HudLabels=$HudLabels, DisableIME=$DisableIme)" } else { "Original English Mode ($DispRes)" }
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host " Launching $($Info.title) -- $ModeLabel" -ForegroundColor Cyan
 Write-Host " Executable: $ExeName (SHA-256 verified)" -ForegroundColor Cyan
+if ($ControlScheme -eq "u7") {
+    Write-Host " Controls (U7): RMB=Move/Cancel, LMB=Look, DblClick=Talk/Use/Equip, Drag=Move/Get/Drop" -ForegroundColor Gray
+}
 Write-Host " Tips: Click red keywords, wheel to scroll history, F5-F9 quick bar" -ForegroundColor Gray
 Write-Host "============================================================" -ForegroundColor Cyan
 

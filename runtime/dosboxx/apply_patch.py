@@ -217,6 +217,53 @@ def main() -> int:
     )
     patch_once(
         sdlmain,
+        "WOU_ZH_SDL1_U7_MOUSE",
+        "        case SDL_MOUSEMOTION:\n"
+        "            if (WOU_ZH_HasActiveHooks()) WOU_ZH_OnMouseMove(event.motion.x, event.motion.y, (int)sdl.draw.width, (int)sdl.draw.height); /* WOU_ZH_SDL1_MOUSE */\n"
+        "            HandleMouseMotion(&event.motion);\n"
+        "            break;\n"
+        "        case SDL_MOUSEBUTTONDOWN:\n"
+        "            if (event.button.button == SDL_BUTTON_WHEELUP && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseWheel(3)) break; /* WOU_ZH_SDL1_WHEEL */\n"
+        "            if (event.button.button == SDL_BUTTON_WHEELDOWN && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseWheel(-3)) break;\n"
+        "            if (event.button.button == SDL_BUTTON_LEFT && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseClick(event.button.x, event.button.y, (int)sdl.draw.width, (int)sdl.draw.height)) break;\n"
+        "            HandleMouseButton(&event.button,&event.motion);\n"
+        "            break;\n"
+        "        case SDL_MOUSEBUTTONUP:\n"
+        "            HandleMouseButton(&event.button,&event.motion);\n"
+        "            break;",
+        "        case SDL_MOUSEMOTION:\n"
+        "            if (WOU_ZH_HasActiveHooks()) { /* WOU_ZH_SDL1_U7_MOUSE */\n"
+        "                int cw = (sdl.clip.w > 0) ? (int)sdl.clip.w : (int)sdl.draw.width;\n"
+        "                int ch = (sdl.clip.h > 0) ? (int)sdl.clip.h : (int)sdl.draw.height;\n"
+        "                WOU_ZH_OnMouseMove((int)event.motion.x - (int)sdl.clip.x, (int)event.motion.y - (int)sdl.clip.y, cw, ch);\n"
+        "            }\n"
+        "            HandleMouseMotion(&event.motion);\n"
+        "            break;\n"
+        "        case SDL_MOUSEBUTTONDOWN:\n"
+        "            if (event.button.button == SDL_BUTTON_WHEELUP && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseWheel(3)) break; /* WOU_ZH_SDL1_WHEEL */\n"
+        "            if (event.button.button == SDL_BUTTON_WHEELDOWN && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseWheel(-3)) break;\n"
+        "            if ((event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT) && WOU_ZH_HasActiveHooks()) {\n"
+        "                int cw = (sdl.clip.w > 0) ? (int)sdl.clip.w : (int)sdl.draw.width;\n"
+        "                int ch = (sdl.clip.h > 0) ? (int)sdl.clip.h : (int)sdl.draw.height;\n"
+        "                int cx = (int)event.button.x - (int)sdl.clip.x;\n"
+        "                int cy = (int)event.button.y - (int)sdl.clip.y;\n"
+        "                if (cx >= 0 && cy >= 0 && cx < cw && cy < ch && WOU_ZH_OnMouseButton((int)event.button.button, true, cx, cy, cw, ch)) break;\n"
+        "            }\n"
+        "            HandleMouseButton(&event.button,&event.motion);\n"
+        "            break;\n"
+        "        case SDL_MOUSEBUTTONUP:\n"
+        "            if ((event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT) && WOU_ZH_HasActiveHooks()) {\n"
+        "                int cw = (sdl.clip.w > 0) ? (int)sdl.clip.w : (int)sdl.draw.width;\n"
+        "                int ch = (sdl.clip.h > 0) ? (int)sdl.clip.h : (int)sdl.draw.height;\n"
+        "                int cx = (int)event.button.x - (int)sdl.clip.x;\n"
+        "                int cy = (int)event.button.y - (int)sdl.clip.y;\n"
+        "                if (WOU_ZH_OnMouseButton((int)event.button.button, false, cx, cy, cw, ch)) break;\n"
+        "            }\n"
+        "            HandleMouseButton(&event.button,&event.motion);\n"
+        "            break;",
+    )
+    patch_once(
+        sdlmain,
         "WOU_ZH_SDL1_IME_AND_HOTKEY",
         "        case SDL_KEYDOWN:\n"
         "        case SDL_KEYUP:\n"

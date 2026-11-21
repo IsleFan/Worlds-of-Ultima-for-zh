@@ -1742,6 +1742,56 @@ void CompositeAllOverlays32(
                                  rx1, ry0, ry1, font_px,
                                  cap.lines[row], dummy_w, vga_pal_rgba, rs, gs, bs);
             }
+            /* Preserve native blinking input cursor & typed character name (e.g. SAVAGE.EXE
+             * name prompt & virtue quiz cursor) by relocating any live non-bg VGA ink inside
+             * the suppressed caption box right below our translated Chinese lines. */
+            if (cap.fill_bg && vga_src_8bpp && vga_w >= 320 && vga_h >= 200) {
+                uint8_t bg_r = 0, bg_g = 0, bg_b = 0;
+                GetPalRgb(vga_pal_rgba, cap.bg_pal, bg_r, bg_g, bg_b);
+                int first_ink_vy = -1;
+                int last_ink_vy = -1;
+                for (int vy = cap.y0; vy < std::min(200, cap.y1); ++vy) {
+                    bool row_has_ink = false;
+                    for (int vx = cap.x0; vx < std::min(320, cap.x1); ++vx) {
+                        uint8_t pr = 0, pg = 0, pb = 0;
+                        SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, pr, pg, pb);
+                        if (std::abs(int(pr) - int(bg_r)) > 6 ||
+                            std::abs(int(pg) - int(bg_g)) > 6 ||
+                            std::abs(int(pb) - int(bg_b)) > 6) {
+                            row_has_ink = true;
+                            break;
+                        }
+                    }
+                    if (row_has_ink) {
+                        if (first_ink_vy < 0) first_ink_vy = vy;
+                        last_ink_vy = vy;
+                    }
+                }
+                if (first_ink_vy >= 0) {
+                    int dst_base_y = ry0 + (int(cap.lines.size()) + 1) * line_h_px;
+                    int span_h = std::min(16, last_ink_vy - first_ink_vy + 1);
+                    for (int dy_v = 0; dy_v < span_h; ++dy_v) {
+                        int vy = first_ink_vy + dy_v;
+                        int oy0 = dst_base_y + int(dy_v * sy);
+                        int oy1 = dst_base_y + int((dy_v + 1) * sy);
+                        if (oy0 >= ry1) break;
+                        for (int vx = cap.x0; vx < std::min(320, cap.x1); ++vx) {
+                            uint8_t pr = 0, pg = 0, pb = 0;
+                            SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, pr, pg, pb);
+                            if (std::abs(int(pr) - int(bg_r)) <= 6 &&
+                                std::abs(int(pg) - int(bg_g)) <= 6 &&
+                                std::abs(int(pb) - int(bg_b)) <= 6) {
+                                continue;
+                            }
+                            int ox0 = int(vx * sx);
+                            int ox1 = int((vx + 1) * sx);
+                            FillRect32(out_base, out_w, out_h, out_pitch,
+                                       ox0, oy0, std::max(1, ox1 - ox0), std::max(1, oy1 - oy0),
+                                       pr, pg, pb, rs, gs, bs);
+                        }
+                    }
+                }
+            }
         }
         return;
     }

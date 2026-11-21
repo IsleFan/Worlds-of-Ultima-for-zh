@@ -1,0 +1,496 @@
+# WOU_ZH_PACK v1
+@game md
+@exe_sha256 c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3
+# P4 Batch 5 (MD): Freud, Blood, Garrett, Cooter, Duprey, Yellin, Calamity Jane & Disguised Martians
+
+# --- NPC 17: Freud (56 entries) ---
+dlg_txt	17:0cb92721f2c728fa	freud_pc004f	「請快一點，$P！恕我如此催促，但我們必須立刻將燃素礦交給卡內基先生！」\n
+dlg_txt	17:afd66cb2fc700a41	freud_pc00ca	「日安，$P。請問我有什麼能效勞之處？」\n
+dlg_txt	17:4cd08fa6f772b39e	freud_pc00ff	「我是西格蒙德·佛洛伊德。」\n
+dlg_txt	17:f81da8ab054adf1a	freud_pc0120	「是的，那正是敝姓大名。我比較習慣旁人稱呼我為佛洛伊德博士。」\n
+dlg_txt	17:b9b42b6b88264ad1	freud_pc0177	「請問我有什麼能效勞之處，
+dlg_txt	17:0e8f589d0358f381	freud_pc0193	小姐
+dlg_txt	17:0e41b6a8dda3704f	freud_pc01a1	先生
+dlg_txt	17:de7a1bd27b8e3861	freud_pc01ab	？」\n
+dlg_txt	17:fb04c7e16d6c9d6d	freud_pc01b9	「那是我畢生投身的志業。心理學正是那道在遠方不斷召喚著我的{kw:目標(goal)}。\n
+dlg_txt	17:5e47ff8fc297e9ee	freud_pc021b	\n「我已著手研究關於{kw:人格(personalities)}結構的理論。」\n
+dlg_txt	17:c1970568a46dac65	freud_pc026b	「是的，我的目標是推敲並探究心智機制是如何建構而成，以及其中有哪些力量彼此交錯、相互制衡。」\n
+dlg_txt	17:0125d23eac152222	freud_pc02f4	「我認為它由三個部分組成：{kw:本我(Id)}、{kw:自我(Ego)}，以及{kw:超我(Superego)}。」\n
+dlg_txt	17:097d638f3d0ce671	freud_pc0358	「那是負責釋放因外界刺激所引發之緊張壓力的機制。」\n
+dlg_txt	17:386aaac998f4b484	freud_pc03b8	「那是一個人用來面對現實與外在環境的媒介。」\n
+dlg_txt	17:847513c43060d78a	freud_pc0415	「這是人格之中用來界定個人道德準則的部分。」\n
+dlg_txt	17:b39590f1b02a1a0a	freud_pc0469	「這件事我建議您向{kw:特斯拉(Tesla)}先生請教。」\n
+dlg_txt	17:3761b15c1f9f0b8f	freud_pc04a7	「特斯拉先生對火星的了解遠比我深入得多。\n
+dlg_txt	17:95151deb93867ee3	freud_pc04dc	\n「您若想更進一步認識這片土地，務必與他商議。\n
+dlg_txt	17:97a4f295bd7619d9	freud_pc0525	\n「嗯……渴望離開太空艙內封閉而安全的空間。是的，非常耐人尋味……」\n他喃喃自語，目不轉睛地盯著自己的筆記。\n
+dlg_txt	17:e8d6bb13ebda2360	freud_pc05be	「我曾與那位醫師先生簡短交談過，對他內心壓抑的怒火頗感好奇。\n
+dlg_txt	17:effb7ab16fc95ad8	freud_pc0614	\n「他似乎正飽受自卑情結所苦……在決定該給予何種建議以紓解他的困境之前，我還需要更深入剖析他的問題。」\n
+dlg_txt	17:07dc2756d3b7f19e	freud_pc06ce	「蓋瑞特先生是個頗具趣味的個案……即使已屆成年，他顯然仍與童年時期保持著緊密的情感連結。\n
+dlg_txt	17:a8ce105a4978b4e4	freud_pc0740	\n「或許這正是為何他對我們隨行攜帶的裝備表現出如此強烈佔有慾的原因。」\n
+dlg_txt	17:4a01a286cb612e6e	freud_pc07bf	「史派克特博士先生看來是位優雅的紳士，只是時刻都帶著一絲神經質的緊張。若能多了解他年少時的父母與家庭環境，定會十分有意思。\n
+dlg_txt	17:230e05f7bc0b5798	freud_pc087b	\n「這或許能讓我們一窺他那種強迫性保護傾向背後的成因。」\n
+dlg_txt	17:bf0f7a6c535d0de7	freud_pc08ed	「以一位女性而言，布萊小姐的性格未免太過外向奔放。我推測她必定成長於父母管教過於嚴苛的環境之中。\n
+dlg_txt	17:46b55fbbe29c8702	freud_pc0982	\n「因此，她才養成了如此積極進取、毫不退讓的行事作風。」\n
+dlg_txt	17:c1135eaa466fb1d7	freud_pc09cd	他微微一笑，從口袋裡掏出一本筆記本。\n
+dlg_txt	17:b3966a8302aaa0b7	freud_pc09ff	\n「我目前正在研究{kw:夢境(dreams)}，因為它們正是反映做夢者{kw:心理(psychological)}結構與人格特質的絕佳線索。」\n
+dlg_txt	17:fe81955a74a5a673	freud_pc0aa6	「不，我無法同行。我還有太多{kw:筆記(notes)}亟待整理謄寫。」\n
+dlg_txt	17:bf42012772554bdc	freud_pc0ae9	「我正在撰寫一本{kw:著作(book)}，不願遺漏任何可能攸關重大的細節。」\n
+dlg_txt	17:1e0dd7012e2357bf	freud_pc0b53	「抱歉，$P，我對機械運作所知甚少。這方面您或許該請教特斯拉先生或史派克特先生。」\n
+dlg_txt	17:266b7c8d6c307049	freud_pc0be7	「是的，我打算將它命名為《夢的解析》。」\n
+dlg_txt	17:30097e8f26bf573d	freud_pc0c2c	「您夢見了一顆心？這意味著您是一位溫厚且樂於付出的仁者。\n\n
+dlg_txt	17:01e310b541fd410d	freud_pc0c7a	「您應該多從事運動。這既能滿足您內心渴望的陪伴，也能鍛鍊身體的協調性。」\n
+dlg_txt	17:a46714667b0b7fa1	freud_pc0d08	「您夢見了武器。不，我並不認為那是瀕臨崩潰的徵兆。\n\n
+dlg_txt	17:57abdb3eaa034992	freud_pc0d60	「這單純代表您內心渴望擁有更強健的體魄。」\n
+dlg_txt	17:b12a7d89a660ad5d	freud_pc0da6	「從紙莎草卷軸、羊皮紙到書籍，書本向來是智慧與知識的象徵。\n\n
+dlg_txt	17:aeddc9b6df3ec52b	freud_pc0e0f	「告訴我，這本書是打開的，還是闔上的？」\n{kw:打開(O)} 或 {kw:闔上(C)}\n
+dlg_txt	17:c0303d9ab5a15164	freud_pc0e43	\n他在便條本上疾筆寫下幾行字。\n\n
+dlg_txt	17:568f32a0f27316e0	freud_pc0e6b	「原來如此……」\n
+dlg_txt	17:2c0b961c6b6e8416	freud_pc0e81	「誰能料想得到呢，我們竟真的踏上了火星之旅？\n
+dlg_txt	17:c65a5404f6f75178	freud_pc0eb3	\n「這正是觀察眾人心理反應的大好時機。\n
+dlg_txt	17:79213b2f5e28c9a7	freud_pc0eec	\n「我們或許能藉此更加深入地認識彼此。」\n
+dlg_txt	17:1306ffffa6316a61	freud_pc0f1f	「真有意思。您為何會覺得有必要談起您的母親呢？\n
+dlg_txt	17:e127b22a32b15c2f	freud_pc0f62	\n「莫非您此刻感到缺乏安全感，正渴望著重返家園？」\n
+dlg_txt	17:8480015bdc98bbc5	freud_pc0fbe	「是的，我會在此靜候，直到大夥兒準備啟程返航。」\n
+dlg_txt	17:6ecb59f9f9e96eee	freud_pc1002	「再會了，$P。隨時歡迎來找我談談您的憂慮，或是您的{kw:夢境(dreams)}。」\n
+dlg_txt	17:35a9bed5e523d029	freud_pc105d	「抱歉，我未能領會您的意思。可否請您換個說法？」\n
+dlg_txt	17:2138e3688411722c	freud_pc10a4	「您指的是像希臘盆地那座城市裡的那種機器嗎？」\n{kw:是(Y)} 或 {kw:否(N)}\n
+dlg_txt	17:cf41e2809dba9108	freud_pc10fd	「唉呀！它們實在令人費解。我實在想不通，一台機器怎能將人的意識傳送至另一個異度現實之中。\n\n
+dlg_txt	17:46bed62a05936812	freud_pc1178	「事實上我推測，它們不過是一種探入個人潛意識的媒介，而潛意識正是心智之中掌管夢境的領域。\n\n
+dlg_txt	17:12b4760dd1ca4d7e	freud_pc1204	「倘若這些夢境格外令人不快，當事人便可能自稱遭到附身，尤其是在無法中斷這類幻夢的情況下。」\n
+dlg_txt	17:d3e3687811542d60	freud_pc1297	他記下一筆，接著說道：\n「是的，夢境能透露出關於當事人的諸多訊息。\n
+dlg_txt	17:1d3cf7a2e4281599	freud_pc12e3	\n「舉例而言，許多人都曾夢見自己被某個看不見的事物追趕。\n
+dlg_txt	17:23ab930fe8a5d103	freud_pc133e	\n「這通常意味著當事人正感到被某種壓力所迫，或是肩負著一項令自己感到不快的義務。」\n
+
+# --- NPC 18: Blood (76 entries) ---
+dlg_txt	18:a8f276c3135b8c5c	blood_pc0055	「你們還平安無事！太好了。好一陣子沒收到你們的消息，我著實有些擔心。\n
+dlg_txt	18:afcd6b53509a1292	blood_pc00b3	\n「你必須儘快將燃素礦送到卡內基先生手上。返航途中我可不想再多照料任何傷患了！」\n
+dlg_txt	18:1f77c34e64791d49	blood_pc013e	\n他微笑著揮手示意你往卡內基的方向前去。\n
+dlg_txt	18:d6420a3238d5e375	blood_pc0186	「日安，$P！」\n
+dlg_txt	18:3845629e9aa4b531	blood_pc0196	「諸位朋友，日安！」\n
+dlg_txt	18:af04edc98e1dd88f	blood_pc01bc	「既然來了，就讓我替你們檢查一下身體吧。凡事謹慎為上，你懂的。」\n
+dlg_txt	18:8f68ffe5d04b6cce	blood_pc0276	\n完成檢查後，布拉德宣稱：\n「在座各位看來都不需要我的診治。」\n
+dlg_txt	18:b61384e49c0a6bf3	blood_pc02e0	\n「光看你們的神情，我就知道有人受了傷。」\n
+dlg_txt	18:2f330d85065b5df9	blood_pc0323	「$P，這裡的空氣太過稀薄，有礙健康！萬一你有什麼閃失，我相信你的同伴們定能協助你回到這裡。」\n
+dlg_txt	18:c8740f435d4b38c5	blood_pc03ab	\n布拉德博士伸手為你把脈。聽過你的心跳與呼吸後，你看出他神色憂慮。\n
+dlg_txt	18:446d1fa5b57a84e4	blood_pc041f	\n「你們最好設法取得某種{kw:氧氣(oxygen)}補給，如此一來遇上突發狀況時才能保持最佳狀態。\n
+dlg_txt	18:f17f963a2ec16f40	blood_pc0489	\n「我會為你們準備幾罐我調製的富氧空氣罐。只要有人受傷或倒下，就拿一罐給他使用。\n
+dlg_txt	18:d2573c788867462e	blood_pc04f8	\n「每個氣罐只能使用一次。我會持續製造，你們可以不時回來領取補充。\n
+dlg_txt	18:149a76f3c590ea9d	blood_pc0570	\n「我就留守在此，隨時待命相助。」\n
+dlg_txt	18:3762314df1ecb95c	blood_pc05be	他皺了皺眉。\n「天哪，$P，你該不會打算獨自外出吧？最好還是找個人同行作伴！」\n
+dlg_txt	18:0692f681c730f6d8	blood_pc0638	「老天，$P！我們還以為再也見不到你了！我們派了耶林出去找你，原本都不確定他找不找得到。\n
+dlg_txt	18:9405e02a84494bca	blood_pc06a1	\n「可惜他當時不得不把燃素礦留在原地。不過我看你現在的身體狀況應該足以回去把它取回來了。」
+dlg_txt	18:0bce70add6c4a8e5	blood_pc071b	「我說啊，耶林博士及時發現你，你真是走運極了。\n
+dlg_txt	18:050424881d1e712f	blood_pc0768	\n「要不是我能這麼早開始替你救治，唉，你恐怕撐不過這一關。」\n
+dlg_txt	18:bb34664daf272b7b	blood_pc07d7	\n布拉德博士有條不紊地擺好醫療器械，並將雙手擦拭乾淨。\n「好吧，讓我看看是什麼情況？」\n他一面說著，一面替你檢查。\n
+dlg_txt	18:faacab358d354345	blood_pc08c7	他轉向 $Y。\n
+dlg_txt	18:79eb78cf90d00ba6	blood_pc08ef	「啊，這點傷不成問題，只是些皮外傷罷了。」\n
+dlg_txt	18:12968c5c342a8625	blood_pc0940	\n布拉德敷上所需的藥膏，並妥善包紮好傷口。\n
+dlg_txt	18:45496577322ff3a6	blood_pc0980	「這傷勢就比較嚴重了——手指上有某種灼傷。」\n
+dlg_txt	18:b1e99ba9dd4df632	blood_pc09c5	\n布拉德博士精準量取藥水倒入小藥瓶中，堅持要求立刻服下，接著又從密封罐裡挖出氣味刺鼻的藥膏塗抹患處。\n
+dlg_txt	18:f3b190276c2f89f0	blood_pc0a9b	\n布拉德博士眉頭深鎖，轉向 $Y 扛來的軀體
+dlg_txt	18:490f6cf9d2d4cee7	blood_pc0adb	，
+dlg_txt	18:ff31f0766351a24a	blood_pc0add	，
+dlg_txt	18:250d137779d544ae	blood_pc0ae1	神情凝重。\n「這情況相當危急！」\n
+dlg_txt	18:ee8545aef6df39a4	blood_pc0b21	布拉德迅速取出一小罐富氧空氣使用，並著手處理最危急的傷口。\n
+dlg_txt	18:a2888d78e18f0c47	blood_pc0b8f	\n處置完畢後，他伸手拿過一瓶阿摩尼亞。\n
+dlg_txt	18:e3e787967ad99308	blood_pc0bd6	\n「好了。若運氣夠好，$Y 應該會有所反應……」\n奇蹟似地，$Y 的臉上漸漸恢復了血色。\n
+dlg_txt	18:104f2effdd504e3a	blood_pc0c34	布拉德博士檢視遺體片刻，隨即悲傷地搖了搖頭。\n「恐怕我已回天乏術了。」\n
+dlg_txt	18:ecaf700d6f49f189	blood_pc0cb8	\n他拉過一塊布蓋住遺體的臉龐，說道：\n「我會為其妥善安葬。」\n
+dlg_txt	18:8cd5fac6b549b13c	blood_pc0d1d	\n過了一會兒，布拉德從診治中抬起頭，向你開口。\n
+dlg_txt	18:1a60228731291c0b	blood_pc0d73	「看來幸運女神眷顧了我們，」\n他說道。\n
+dlg_txt	18:18f99300622ce7dc	blood_pc0daf	「你
+dlg_txt	18:4ec339dc9864434b	blood_pc0db5	「你隊伍裡的所有人
+dlg_txt	18:7e68ddd144332e79	blood_pc0dc9	現在都已康復無礙了。」\n
+dlg_txt	18:aa3eff820902cbb5	blood_pc0ddd	布拉德博士看了一眼奇謝凱特，連忙喚來特斯拉博士協助。\n「特斯拉博士，救治這位病患需要你的協助。」\n
+dlg_txt	18:415de831506e4560	blood_pc0e5f	語氣顯得有些不耐：\n「稍等一下，布拉德博士。」\n
+dlg_txt	18:dd2cebb30471e686	blood_pc0e8b	\n過了片刻，特斯拉博士走近奇謝凱特並仔細檢查了一番。
+dlg_txt	18:3bbbc74b29d2b796	blood_pc0ed2	\n「這些損壞其實相當容易修復。」\n
+dlg_txt	18:7f0b48fe049ff585	blood_pc0f09	\n「我相信只要肯花點時間學習，任誰都能做到。」\n
+dlg_txt	18:371eb147baf76c18	blood_pc0f53	布拉德博士回應道：\n「萬分感謝，特斯拉博士。」\n接著又壓低聲音咕噥道：\n「真是個傲慢的傢夥，你不覺得嗎？」\n
+dlg_txt	18:3c4eea342240c07f	blood_pc0fbe	布拉德博士望著動彈不得的奇謝凱特嘆了口氣。\n「這恐怕得請特斯拉博士出手相助了。」\n隨即轉頭朝他喊道：\n「特斯拉博士！請來協助我處理這個病例！」\n
+dlg_txt	18:31b89e2c6bf9c40c	blood_pc1068	\n見奇謝凱特狀況不妙，特斯拉博士立刻收拾起幾樣工具快步趕了過來。\n
+dlg_txt	18:e369cfd96e208c7d	blood_pc10c6	「怎麼會搞成這樣！」\n他立刻動手搶修，雙手在工具與奇謝凱特受損的機體之間飛快穿梭。\n
+dlg_txt	18:6f83a897ed4053ff	blood_pc1147	\n過了一段時間，奇謝凱特終於修復完成。特斯拉博士擦了擦額頭的汗，轉向你說道：\n「如此精密的機械可不能這般粗魯對待。我相信你會把我的忠告銘記在心。」\n
+dlg_txt	18:41f2cecac97679c6	blood_pc120f	說罷，特斯拉博士便轉身離去。布拉德博士在他身後喊道：\n「謝謝你的幫忙，特斯拉博士。」\n
+dlg_txt	18:c88d460da9304323	blood_pc1284	「在下 C.L. 布拉德博士，願效犬馬之勞。」\n
+dlg_txt	18:869c7ce877bdd241	blood_pc12b6	「我的本業是一名{kw:醫師(physician)}。我負責{kw:治療(heal)}{kw:受傷(injured)}的病患，並專精於{kw:肺部(lungs)}疾病。」\n
+dlg_txt	18:bb1fd3ac0ab65f9d	blood_pc1334	「找我嗎？」\n
+dlg_txt	18:a3b40506fb623616	blood_pc135b	「沒錯，只要有人身體不適，都應立即前來找我。我會竭盡所能醫治他們。」\n
+dlg_txt	18:9fe70c3c8c720a2f	blood_pc13d0	「我一直大力提倡使用{kw:富氧(Oxygenized)}空氣，我深信這對治療呼吸系統疾病至關重要。」\n
+dlg_txt	18:e03daa5ff0ed3b70	blood_pc145a	「是的，攝取充足的氧氣是維繫生命不可或缺的條件。一旦缺氧，大腦便無法正常運作。\n
+dlg_txt	18:bcae93d36a489ea8	blood_pc14d5	\n「我擔憂在火星上，我們將會面臨氧氣{kw:匱乏(deprivation)}的威脅。」\n
+dlg_txt	18:9ea7c52111d76569	blood_pc152f	「哎呀，我親愛的朋友 $P，艙門早就打開了。」\n
+dlg_txt	18:62e082291b0ff132	blood_pc1564	「什麼，你瘋了嗎？要是打開太空艙的門，我們就會暴露在火星大氣之中。我們還無法確定這大氣是否足以維生。」\n
+dlg_txt	18:a8050524a857875b	blood_pc1606	「特斯拉先生真是個奇特的人，似乎有許多耐人尋味的習慣。不過，我還是很感激他選擇讓我加入這趟探險。」\n
+dlg_txt	18:650c2c002a3e15bd	blood_pc16a2	「他自稱也是某種醫生，但我敢肯定他的專業背景絕非臨床生理醫學。」\n
+dlg_txt	18:2e4a17079fea64c3	blood_pc1729	「確實是位直言不諱的女士。我相信她的勇氣與毅力對我們一行人而言定是一大助力。」\n
+dlg_txt	18:14d842a59d878ca1	blood_pc17b1	「啊，是的，特斯拉先生覺得有必要帶上一名護衛之類的人物。老實說，我對他並不怎麼了解。」\n
+dlg_txt	18:d7536640c0759e27	blood_pc1832	「如果你在缺氧環境中持續活動，會明顯感覺到體力與敏捷度大幅下降。\n
+dlg_txt	18:940be16b11e49960	blood_pc18ad	\n「此外，大腦供氧不足更必然會導致心智能力衰退。\n
+dlg_txt	18:6cfc87e1dfa8be56	blood_pc1930	\n「顯然，$P，你絕不該在這種狀態下長時間行動。」\n
+dlg_txt	18:bc6247178bb2f5c7	blood_pc1996	「也就是行醫的醫生。無可諱言，我在醫界失勢了，只因我的{kw:創新(innovations)}療法對那些墨守成規之輩而言太過『前衛』。\n
+dlg_txt	18:d5bf214acf49a820	blood_pc1a33	\n「無論如何，我依然持續行醫，並在紐約龐德街二十七號開設診所。」\n
+dlg_txt	18:544763bc65752fdf	blood_pc1ab2	「是的，我一直很想研究這種獨特的物質。\n
+dlg_txt	18:8cbd15d9b7fcf1a4	blood_pc1aef	\n「我推測若能妥善運用，它或許能彌補火星大氣中氧氣不足的問題。」\n
+dlg_txt	18:8ffa4ac521b09117	blood_pc1b55	「恐怕我不明白你在說什麼，$P。你確定自己指的不是{kw:氧氣(oxygen)}嗎？」\n
+dlg_txt	18:8a690f6680aa26a8	blood_pc1be5	「恐怕這麼做並不妥當，$P。我會留在這裡守著我的器械與藥品。若有人需要醫治，帶他們來這裡便是。」\n
+dlg_txt	18:f8ca3394f8c217df	blood_pc1c80	「我打定主意要留在這裡，陪在特斯拉先生和其他人身邊。」\n
+dlg_txt	18:dd59f0f29cadd9ca	blood_pc1cca	「你是在暗示我該離開營地嗎？我想這可不行，$P。」\n
+dlg_txt	18:855c4cf77728ebcc	blood_pc1d16	「一路平安，$P。」\n
+dlg_txt	18:1cc8168a7e0811b9	blood_pc1d2f	他思索了片刻，皺起眉頭。\n「恐怕這件事我幫不上忙。」\n
+
+# --- NPC 19: Garrett (36 entries) ---
+dlg_txt	19:9b373c88865a7440	garrett_pc004c	「卡內基先生見到那些燃素礦一定樂壞了！趁火星炸掉之前，咱們得趕緊回地球去！」\n
+dlg_txt	19:12a22da6d2739537	garrett_pc0164	「要是你覺得還能找到更好用的傢夥，那你儘管去試試。你遲早會回來的。」\n他咧嘴一笑。\n
+dlg_txt	19:a25bde2ead864762	garrett_pc01f2	「朋友，瞧你身上已經背了一大堆東西啦。\n
+dlg_txt	19:f3df4172f6e32b73	garrett_pc0232	\n「何不先放下些東西再過來拿呢？」\n
+dlg_txt	19:808c12324a2ef629	garrett_pc02c6	\n「有了這傢夥，這門包準輕輕鬆鬆就能撬開。」\n
+dlg_txt	19:b07bcc585650a29c	garrett_pc0345	\n「我敢打包票，等那扇門一撬開，你肯定用得上它。」\n
+dlg_txt	19:cffb3374bd5a31f8	garrett_pc0399	「我叫達拉斯·蓋瑞特。有什麼需要儘管吆喝一聲。」\n
+dlg_txt	19:cd934e2220d79052	garrett_pc03eb	「沒錯，$G，那就是俺的名字。」\n
+dlg_txt	19:822fed9c564dae55	garrett_pc0410	「嗯，既然咱們都到這兒了，我想我就負責留守看好咱們這處大本營吧。\n
+dlg_txt	19:0f0b5eb2832b43ba	garrett_pc046a	\n「要是真有需要，我的槍法可準得很呢。」\n
+dlg_txt	19:14d7407436559587	garrett_pc0492	\n他拔出一把六發左輪手槍，熟練地在指間轉了一圈，隨即自信地咧嘴一笑，「啪」地插回槍套。\n
+dlg_txt	19:a7c35088031f6090	garrett_pc051b	「要是哪天掛彩了，記得去找布拉德老醫生，他會把你治得妥妥當當的。」\n
+dlg_txt	19:8d6c1e9a89ad6eef	garrett_pc0580	「是的，$G，我身上確實帶了不少各式各樣的工具，而且樣樣都會使。我有根{kw:撬棍(prybar)}，還有其他一些小玩意兒。」\n
+dlg_txt	19:3e07f0c6da9a5174	garrett_pc0607	\n「說到裝備，你或許該去那邊的貨艙瞧瞧，看看咱們帶了哪些{kw:行頭(gear)}。\n
+dlg_txt	19:f8af99a28ab188ce	garrett_pc0689	\n「聽說裡頭把咱們用得上的東西全備齊了。」\n
+dlg_txt	19:43b5d922bd846f6b	garrett_pc06dd	「我想裡頭幫咱們備了些保暖衣物，還有他們覺得咱們在火星上會用得著的裝備。\n
+dlg_txt	19:e8b156158d22cf83	garrett_pc0751	\n「你值得過去翻翻看裡頭有什麼好東西。」\n
+dlg_txt	19:b92031c0ada3bbcb	garrett_pc079f	「如果你已經把貨艙裡用得上的東西全拿齊了，那咱們替你帶來的傢夥就都在你手上了。\n
+dlg_txt	19:2e7a42e0f4494a10	garrett_pc0811	\n「你最好特別留心找找那具{kw:六分儀(sextant)}，那玩意兒可管用得很。」\n
+dlg_txt	19:3119ecd998c5bbc2	garrett_pc0875	「沒錯，應該就放在那頭牆邊的木箱裡。用來辨認方位可靈光著呢。」\n
+dlg_txt	19:a26673c2fab08364	garrett_pc08f5	「我這根撬棍對付任何卡死的玩意兒都特別順手。要是你{kw:需要(need)}用它幹點什麼，開口就是。」\n
+dlg_txt	19:b31ae60e058e2b9e	garrett_pc0975	「那扇門怎麼了嗎，$G？」\n
+dlg_txt	19:9b169df1c73f19f2	garrett_pc09a0	「沒錯，$G，她真是個美人兒，對吧？咱們這兒有位了不得的女士呢。」\n
+dlg_txt	19:35890fe9bf162870	garrett_pc09ff	「這個嘛，$G，我這兒有根撬棍，應該能解決這麻煩。想拿去試試看嗎？」\n{kw:是(Y)} 或 {kw:否(N)}\n
+dlg_txt	19:b31072e80721e055	garrett_pc0a7b	「特斯拉先生是個好漢子，真正的好漢子。聽他差遣，我一點兒意見也沒有。」\n
+dlg_txt	19:79b3069ea78b491b	garrett_pc0ae2	「我對他不太了解。」\n他顯得有些坐立不安。\n
+dlg_txt	19:d79e8da63554f9fb	garrett_pc0b11	\n「我打算盯緊咱們這位佛洛伊德先生。他老愛問些古裡古怪的問題。」\n
+dlg_txt	19:b9db83e58cd156a1	garrett_pc0b77	「她真是個討人喜歡的小丫頭，不是嗎？不過問題倒是挺多的。」\n
+dlg_txt	19:2875c22efb39024a	garrett_pc0bdb	「布拉德老醫生看來是個挺靠譜的郎中。當然，醫術這行我也不懂，但要是我哪兒摔壞了，我信得過他能把我修好。」\n
+dlg_txt	19:99cb71db85f0583e	garrett_pc0c82	「史博士？他看來是個挺不錯的傢夥。不過對這趟探險，他好像一直緊張兮兮的。\n
+dlg_txt	19:600bf63d42ad0b63	garrett_pc0ce5	\n「我老跟他說咱們一定沒問題，準能按時把事兒辦妥。」\n他咧嘴一笑，眨了眨眼。\n
+dlg_txt	19:88cc669c39146d3b	garrett_pc0d50	「唉呀，多謝你的好意，$G，不過我想我留在這兒看家最能派上用場。這幫科學家老爺們總得有人照看著，你說對吧？」\n
+dlg_txt	19:d26be0027f37fa6e	garrett_pc0ded	\n他朝你眨眨眼，露齒而笑。\n
+dlg_txt	19:c439cc04d4f9e704	garrett_pc0e19	「我真心覺得我留在這兒最合適，就等你們一聲令下帶大夥兒回家。等你們準備好了，儘管通知一聲。」\n
+dlg_txt	19:564145cfc16ad5aa	garrett_pc0eb5	「那當然，隨時歡迎再來找我聊。」\n
+dlg_txt	19:050ed21fb9372742	garrett_pc0ee1	「你剛剛說什麼？」\n
+
+# --- NPC 20: Pukchep_ (7 entries) ---
+dlg_txt	20:d402d50d1e08c037	pukchep_pc002d	你認出了那是採集者普克切普的說話方式。\n
+dlg_txt	20:c9ef41924da22498	pukchep_pc006c	「再次向你致意。柔膚者，我必須感謝你的犧牲與奉獻。\n
+dlg_txt	20:4c3dee6e8b8d07f3	pukchep_pc00b8	\n「你履行了你的諾言，使我與我所有的莢友得以迎來新生。\n
+dlg_txt	20:bd4d349e0884ce0e	pukchep_pc0121	\n「如今拉薩克已被擊敗，我們必須懇請你再次拯救我們全體。\n\n
+dlg_txt	20:9bba355723d05dd0	pukchep_pc017a	「只要卡內基先生集齊了那三個珍貴的燃料罐，我們便能離開故土，前往蟲民的故鄉，學習你們的生活方式與四季更迭。\n\n
+dlg_txt	20:712a5d53235c4995	pukchep_pc021d	「我會思念火星，我的家園……我必將時常在夢中回望這片土地！」\n
+dlg_txt	20:785302cd557f6428	pukchep_pc0261	「$P，你必須火速將燃料送交給卡內基先生。大地震動得愈發劇烈，我們必須盡快啟程。」\n
+
+# --- NPC 21: Plashef_ (3 entries) ---
+dlg_txt	21:628bb4b7f6481c5c	plashef_pc003d	「我是普拉謝夫。無殼者，你或許還記得我的名字？罷了，眼下無關緊要。朋友，你必須將燃料罐交給卡內基先生。\n
+dlg_txt	21:0750ee8f496e9024	plashef_pc00c7	\n「震動愈來愈頻繁了。在我們的家園毀滅之前，所剩時間已不多。我們必須離開。」\n
+dlg_txt	21:a67ed6f789a92f2a	plashef_pc0136	「快點吧，我的朋友。卡內基先生正等著那些燃料。」\n
+
+# --- NPC 22: Xaktsesh_ (4 entries) ---
+dlg_txt	22:9b2baa30734f8fde	xaktsesh_pc003d	「你可能認不出來，但我是薩克特謝什。我們曾在夢境世界中交談過。」\n\n
+dlg_txt	22:f00265532ab773a9	xaktsesh_pc0096	儘管地面震動不止，她卻顯得異常平靜。\n\n
+dlg_txt	22:f67d6f44597e718a	xaktsesh_pc00c5	「$P，你現在正忙著把燃素礦交給卡內基先生，不過或許等會兒我可以為你吟誦幾首詩。」\n
+dlg_txt	22:5a90d4836c90981f	xaktsesh_pc013f	「$P，你還沒把燃料送給卡內基先生呢。在我們踏上旅程之前，你還不能聽我吟詩。」\n她輕輕微笑，卻帶著一絲責備的意味。\n
+
+# --- NPC 24: Cooter (94 entries) ---
+dlg_txt	24:d338fddfcb8e8c08	cooter_s24_pc006d	「多謝啦，夥伴！我還真以為那些該死的怪物要把我生吞活剝了呢。\n\n
+dlg_txt	24:84530c1746c43a00	cooter_s24_pc00bc	「話說回來，你到底是怎麼找到這兒來的？你發現我留的{kw:字條(note)}了嗎？」\n{kw:是(Y)} 或 {kw:否(N)}\n
+dlg_txt	24:9436c0fef8e9edc7	cooter_s24_pc011c	「哎喲喂！你找到了可真太好了！我還擔心自己一輩子都出不了這鬼牢房呢。\n\n
+dlg_txt	24:42085b07da80bcc3	cooter_s24_pc0179	「這樣吧，為了表達謝意，我送你一份{kw:謝禮(ree-ward)}。」\n
+dlg_txt	24:60d647cfc880ebbb	cooter_s24_pc01c7	「喔，那也沒差，反正你來了我就謝天謝地！夥伴，為了報答你的救命之恩，我給你一份超讚的{kw:謝禮(ree-ward)}吧。」\n
+dlg_txt	24:a3d5b59631853e81	cooter_s24_pc024d	「別替我操心啦，我很快就能重操舊業繼續做買賣了。\n\n
+dlg_txt	24:694ffb2b31777f28	cooter_s24_pc0296	「隨時想找老庫特敘敘舊，就到{kw:諾克提斯(Noctis)}找我的山洞吧。」\n
+dlg_txt	24:ddb7a84b228040c5	cooter_s24_pc02fb	「庫特·麥基，行不改名、坐不改姓！」\n
+dlg_txt	24:ae8f2484b8a3fef9	cooter_s24_pc0331	「沒錯，那就是俺的名字。」\n
+dlg_txt	24:efffb6657e8fe472	cooter_s24_pc0352	「這個嘛，夥伴，我走遍火星四處{kw:探勘(prospect)}，專門尋找{kw:氧氣(Oxygen)}礦石。」\n
+dlg_txt	24:f7bcbcf2214a1401	cooter_s24_pc039b	「沒錯，而且我還混得挺不錯的。至少，在那些從{kw:阿爾及爾盆地(Argyre)}來的該死{kw:劫匪(raiders)}把我抓走之前是這樣。」\n
+dlg_txt	24:cbfc1f9de922c277	cooter_s24_pc0425	「我家就在那片東西走向的迷宮峽谷北側。」\n
+dlg_txt	24:984c3d3ac461c1d2	cooter_s24_pc0482	「那些氧氣礦石可是咱們在這兒保命的玩意兒，懂吧？沒有它們，咱們會直接昏倒，一口氣喘不過來。\n\n
+dlg_txt	24:828301c56c7517a4	cooter_s24_pc04fe	「你只要捏一小撮含在牙齦前頭，就能撐好一陣子不會缺氧。\n\n
+dlg_txt	24:3ff6c95fd04d7021	cooter_s24_pc055f	「只要記得三不五時{kw:吐痰(spit)}一口，就沒事了。」\n
+dlg_txt	24:51f3aa81eca471b0	cooter_s24_pc05b6	「你吐的時候可千萬要對準路邊常能見到的痰盂。災星簡大姐要是瞧見你隨地亂吐，肯定會大發雷霆。\n\n
+dlg_txt	24:d087f999b37ae11b	cooter_s24_pc0660	「你可不會想惹毛她。她的槍法很少失手呢。」\n他咧嘴嘿嘿笑著。\n
+dlg_txt	24:0fc31dbf38e36867	cooter_s24_pc06d0	「我早就把標有我{kw:藏寶點(stashes)}的地圖位置告訴你了，除此之外我也沒別的好給啦。」\n
+dlg_txt	24:b7da71ea781e05ad	cooter_s24_pc0733	「這樣吧，我告訴你我把一張{kw:地圖(map)}藏在哪兒了，上頭標著我藏了幾批氧氣礦石的{kw:藏寶點(stashes)}。在火星上，那玩意兒可比黃金還值錢。」\n
+dlg_txt	24:1c9f437ed100087d	cooter_s24_pc07d3	「我早就把標有我{kw:藏寶點(stashes)}的地圖位置告訴你了，除此之外我也沒別的好給啦。」\n
+dlg_txt	24:51d053f58841e81c	cooter_s24_pc0836	「為了不讓那些無賴劫匪搶去洗劫我的存貨，我把它埋起來了。它就藏在科普拉特斯峽谷那塊{kw:探險家(Explorers)}留下的路標往西一步的地方。\n
+dlg_txt	24:dd08782fa5e74dea	cooter_s24_pc08d6	\n「對了，我也在那附近藏了把{kw:鏟子(shovel)}……見鬼，我到底藏哪兒來著？」\n
+dlg_txt	24:498086a922662265	cooter_s24_pc092b	「喔，對了，想起來了！就在路標往西大約四步處，壓在一塊大石頭底下。」\n
+dlg_txt	24:58ac4d19c6e3b7f5	cooter_s24_pc0995	「沒錯，$G，我在各處都藏了不少小批存貨。大部分份量都不大，地圖上都有標示。\n
+dlg_txt	24:4d7757f63f9d6185	cooter_s24_pc0a07	\n「不過我最惦記的，還是我曾親眼見過的那座{kw:大礦脈(motherlode)}。」\n
+dlg_txt	24:d25a02f3096e57fd	cooter_s24_pc0a63	「事情是這樣的，我之前去麥克勞林站探勘，在底下的地底深處，少說藏了一噸以上的大塊氧礦石。\n
+dlg_txt	24:1e5c5e620bf0d872	cooter_s24_pc0afb	\n「要不是那扇該死的{kw:門(door)}擋著，我早把那些礦石全搬空，這輩子吃穿不愁啦。」\n
+dlg_txt	24:afd81ae055e05308	cooter_s24_pc0b74	「嗯，既然電力恢復了，我猜那扇電動門現在肯定打開了吧。」\n
+dlg_txt	24:fb7b77ba41f852b5	cooter_s24_pc0bc8	「沒錯，整批礦石都鎖在那一扇靠『電——力』運作的破門後面。問題是根本沒有該死的{kw:電力(power)}能啟動它。\n
+dlg_txt	24:3fe761a30191ae2d	cooter_s24_pc0c54	\n「一想到那麼多氧礦石全卡在那扇門後面，我就心癢難耐啊。」\n
+dlg_txt	24:3925633fc6786838	cooter_s24_pc0cb1	「我又不是什麼電氣匠，但我猜麥克勞林那兒肯定有辦法把電打開。我敢打賭那個叫{kw:愛迪生(Edison)}的傢夥一定搞得定。」\n
+dlg_txt	24:c0238660fe35e483	cooter_s24_pc0d63	「他和一群有錢老爺決定住在{kw:奧林帕斯(Olympus)}山上。我覺得與其住那兒，還不如自己四處探勘、打造屬於自己的地盤呢。」\n
+dlg_txt	24:32c76cbac51d74e7	cooter_s24_pc0e0f	「他們對讓誰上去可挑剔得很，個個傲慢又難相處。」\n
+dlg_txt	24:02295daee5612972	cooter_s24_pc0e7e	「她在阿爾西亞山頂開了家貿易站。我常跟她和她的搭檔水牛比爾·柯迪交換氧礦石。」\n
+dlg_txt	24:748d6063e3d02c76	cooter_s24_pc0f0a	「挺不錯的漢子。他在貿易站負責掌管彈藥買賣。我還找他出去喝過一兩次酒呢。」\n
+dlg_txt	24:73fea478b749f245	cooter_s24_pc0f94	「他們是一群卑鄙下流、一無是處的混帳，把我五花大綁抓了起來。\n\n
+dlg_txt	24:0e9b63b493b44d98	cooter_s24_pc0ff3	「還說我得罪了他們的老大，一個叫{kw:拉斯普丁(Rasputin)}的俄國佬。」\n
+dlg_txt	24:f1c6ea2eab39c9d1	cooter_s24_pc1053	「他偷偷溜上了羅威爾先生的大砲飛船，還煽動了一批雇工反叛咱們。\n
+dlg_txt	24:5989138e749e126d	cooter_s24_pc10b3	\n「現在他八成想獨佔整個氧礦石市場。他寄了封恐嚇信，說我要是不帶著地圖過來，就要我的命。\n\n
+dlg_txt	24:359ab885311301f3	cooter_s24_pc1145	「看來我可給他好好上了一課，對吧？」\n
+dlg_txt	24:0af0b2987dd1c814	cooter_s24_pc117a	「那是東南方一座古老的火星城市。拉斯普丁那個可惡的{kw:無政府主義者(anarchist)}就在那兒安營紮寨。沒事別往那兒去，除非你想自找麻煩。\n
+dlg_txt	24:d56d080dcdf5ce2c	cooter_s24_pc120c	\n「阿爾—及爾，真是古怪的洋名字，」\n他自言自語地咕噥著。\n
+dlg_txt	24:b4d2b62b2d2ecde9	cooter_s24_pc124d	「意思就是反美國的王八蛋，」\n他解釋道。\n
+dlg_txt	24:0e46d00b141729a0	cooter_s24_pc128c	「我在山洞裡留了張字條，好引別人來這兒救我。看來你解開線索趕過來了。」\n
+dlg_txt	24:65474b19430cad57	cooter_s24_pc1302	「一共有三個傢夥。他們跑遍整個星球，到處插設路標，好讓大家不會迷路。\n
+dlg_txt	24:9b1af54d4db2b1c5	cooter_s24_pc137f	\n「他們分別是{kw:謝爾曼(Sherman)}、{kw:耶林(Yellin)}，還有{kw:杜普雷(Duprey)}少校。」\n
+dlg_txt	24:46ea7f13637cb673	cooter_s24_pc13cd	「沒錯，就是那位仁兄。找路的鼻子比老獵犬還靈呢。」\n
+dlg_txt	24:9ef7f069027e3b62	cooter_s24_pc1424	「他當初跟咱們搭同一艘太空艙來的。方向感好得簡直像腦袋裡裝了個羅盤。」\n
+dlg_txt	24:404c206d6821ca9d	cooter_s24_pc14b9	「是個安靜的傢夥。他是什麼『人累學家』……我猜大概是專門研究蟲子的吧。」\n
+dlg_txt	24:92faeb6fa407820f	cooter_s24_pc1520	「他可是個不好惹的硬漢。換作是我，可不敢招惹他。」\n
+dlg_txt	24:33e6a878bb7ee8cb	cooter_s24_pc1579	「承蒙邀請，真是太客氣了，不過我早就手癢想回去探勘了。要是你聽說有人造出了回地球的辦法，可別忘了老庫特啊。」\n
+dlg_txt	24:5f15f0e47df47eab	cooter_s24_pc1659	「真的嗎？別開玩笑了！哎呀，老天保佑！」\n
+dlg_txt	24:e8fc2cd39876a533	cooter_s24_pc168c	「等？我都快被關悶壞啦！少來這套！我要趕緊回去做我的氧礦石買賣！」\n
+dlg_txt	24:e0cd1901ce8a6c1e	cooter_s24_pc16fc	「好咧，夥伴。路上自己保重啊，聽見沒？」\n
+dlg_txt	24:b902bfe4e8e02f8e	cooter_s24_pc1782	他皺緊五官，絞盡腦汁想著答案。\n「這可難倒我了！恐怕這事我幫不上忙。」\n
+dlg_txt	24:1250daaee6a2b543	cooter_s30_pc005e	「我看你們大概已經拿到卡內基先生要拿來給太空巨砲當燃料的『燃……素……礦』了吧。我就不耽誤你了，夥伴！」\n
+dlg_txt	24:d55f4952ccd2eb19	cooter_s30_pc00ed	「喲，瞧瞧是誰來了！你好啊，夥伴！」\n
+dlg_txt	24:74f033dd0b8f8d07	cooter_s30_pc012d	\n「我說啊，我正好缺點{kw:嚼菸(chaw)}。要不要來做筆{kw:交易(trade)}？」\n
+dlg_txt	24:1ea7ee1e2d20d00b	cooter_s30_pc01ad	「沒錯，那就是俺的名字，別叫壞了啊。」\n
+dlg_txt	24:7a5ff74d37ebea3f	cooter_s30_pc01e1	「這個嘛，夥伴，我還是走遍火星四處{kw:探勘(prospect)}，尋找{kw:氧氣(Oxygen)}礦石，順便也做點{kw:買賣(tradin')}。」\n
+dlg_txt	24:f757a1d18232d01d	cooter_s30_pc024c	「沒錯，而且我還混得挺不錯的。」\n
+dlg_txt	24:726e799e23cfb1d9	cooter_s30_pc0294	「我唯一還是常缺的東西，就是火星{kw:菸草(tobacky)}。」\n
+dlg_txt	24:786954ddff11ede6	cooter_s30_pc02e4	「你願不願意用一塊綠人菸草跟我換一顆{kw:魔鬼果莢(devil)}？」\n{kw:是(Y)} 或 {kw:否(N)}\n
+dlg_txt	24:15ce51124938a37d	cooter_s30_pc0331	「隨你便吧，朋友。」\n
+dlg_txt	24:62af8672f191758e	cooter_s30_pc0352	「給你。多謝啦！」\n
+dlg_txt	24:873af896d39cd082	cooter_s30_pc03a0	「我都把它混在氧礦裡一起嚼，味道好多了。\n
+dlg_txt	24:0fd33d7dc0bd2bd9	cooter_s30_pc03da	\n「那是卡弗那老兄用地球種子種出來的。他可真是個綠手指啊。\n
+dlg_txt	24:419c17fd1ef3f0a6	cooter_s30_pc0437	\n「別忘了三不五時{kw:吐痰(spit)}一口……」\n
+dlg_txt	24:1e458e96419fff8f	cooter_s30_pc0478	他舉起一顆南瓜般大小的紅色大果實。\n
+dlg_txt	24:1c2368d23335856b	cooter_s30_pc04ac	\n「裡頭藏著一隻兇巴巴的小東西。每次有怪物找我碴，我就丟一顆出去給牠們玩個夠。」\n他咯咯笑著。\n
+dlg_txt	24:4e0f4dafe05f4c7b	cooter_s30_pc0546	\n「當然，你可得把它扔遠一點。要是輕輕放在地上，它就會乖乖躺到世界末日，安靜得很。」\n
+dlg_txt	24:622cb3d6b425d62b	cooter_s30_pc05e8	「挺不錯吧？看起來有點像亞利桑那呢。」\n
+dlg_txt	24:bd1c0ff7d081bbae	cooter_s30_pc0625	「這事兒你最好去找比爾或簡大姐，夥伴。」\n
+dlg_txt	24:71b01235ba4f3a00	cooter_s30_pc0661	\n「先拿幾顆撐著，夠你撐到那邊了。」\n
+dlg_txt	24:2b682a9ed243a70c	cooter_s30_pc075f	\n「你可不會想惹毛她。她的槍法很少失手，你懂我的意思吧。」\n他咧嘴嘿嘿笑著。\n
+dlg_txt	24:1b3bb41edf16c3b7	cooter_s30_pc08ef	「我早就把標有我{kw:藏寶點(stashes)}的地圖位置告訴你了，我手頭也就那麼一張該死的地圖。」\n
+dlg_txt	24:e1f3daa889803133	cooter_s30_pc0949	「為了不讓那些無賴劫匪搶去洗劫我的存貨，我把它埋起來了。它就藏在科普拉特斯峽谷那塊{kw:探險家(Explorers)}留下的路標往南一步的地方。對了，我也在那附近藏了把{kw:鏟子(shovel)}……見鬼，我到底藏哪兒來著？」\n
+dlg_txt	24:5d046e3697c1cc13	cooter_s30_pc0aa6	「沒錯，$G，我在各處都藏了不少小批存貨。大部分份量都不大，地圖上都有標示。\n
+dlg_txt	24:d3a46c34b797a57d	cooter_s30_pc0cd9	「沒錯，整批礦石都鎖在那一扇靠『電—力』運作的破門後面。問題是根本沒有該死的{kw:電力(power)}能啟動它。\n
+dlg_txt	24:a130ba57a7d7365f	cooter_s30_pc0d64	\n「一想到那麼多氧礦石全卡在那扇門後面拿不到，我就心癢難耐啊。」\n
+dlg_txt	24:86e8c64ef5d597fd	cooter_s30_pc0dd8	「嗯，我猜麥克勞林那兒肯定有辦法把電打開。我敢打賭那個叫{kw:愛迪生(Edison)}的傢夥一定搞得定。」\n
+dlg_txt	24:cb9914652b0b3f75	cooter_s30_pc0e6b	「愛迪生先生對那種叫做『電—力』的新潮玩意兒可拿手了。我看他大概是從電鰻身上搞出來的吧。\n
+dlg_txt	24:64ebd8ffed7d7601	cooter_s30_pc1009	「她在阿爾西亞山頂開了家貿易站。我常跟她和她的搭檔水牛比爾·柯迪交換氧礦石。」\n
+dlg_txt	24:7faa44cfaed977ac	cooter_s30_pc111f	「他們是一群卑鄙下流、一無是處的混帳，把我抓住還五花大綁起來。\n
+dlg_txt	24:fee4b9c393deca57	cooter_s30_pc1179	\n「還說我惹毛了他們的老大，一個叫{kw:拉斯普丁(Rasputin)}的俄國佬。」\n
+dlg_txt	24:9e3af5723ee7840d	cooter_s30_pc11e3	「他偷偷溜上了羅威爾先生的大砲飛船，還煽動了一批雇工反叛咱們。\n
+dlg_txt	24:7340d439ddb5ff67	cooter_s30_pc1241	\n「現在他八成想獨佔整個氧礦石市場。他寄了封恐嚇信，說我要是不帶著地圖去科普拉特斯，就要我的命。\n
+dlg_txt	24:29ea01ac16f85167	cooter_s30_pc1496	「一共有三個傢夥。他們跑遍整個星球，到處插設路標，好讓大家不會迷路。他們分別是{kw:謝爾曼(Sherman)}、{kw:耶林(Yellin)}，還有{kw:杜普雷(Duprey)}少校。」\n
+dlg_txt	24:e4252b0012588a0d	cooter_s30_pc1644	「是個安靜的傢夥。他是什麼『人累學家』……就是專門研究蟲子的，懂吧。」\n他挺起胸膛，一臉洋洋得意。\n
+dlg_txt	24:a7dca10db9b44c9d	cooter_s30_pc173f	「承蒙邀請，真是太客氣了，不過我早就手癢想回去探勘了。\n
+dlg_txt	24:91f56404129a1720	cooter_s30_pc1799	\n「要是你聽說有人找到了回地球的辦法，可別忘了老庫特啊。」\n
+dlg_txt	24:2a7a16bfc0170ec5	cooter_s30_pc1821	「是啊，我真等不及想回去呼吸家鄉的好空氣。到時候我就不用讓這些該死的氧礦壞了我嚼菸的好滋味啦。」\n
+dlg_txt	24:5683865b8ae6fd3b	cooter_s30_pc18cc	「等？我都快被關悶壞啦！少來這套！我要趕緊回去做我的氧礦石買賣！」\n
+dlg_txt	24:edb39fe2847b406c	cooter_s30_pc193c	「好咧，夥伴。路上自己保重啊，聽見沒？」\n
+
+# --- NPC 25: Duprey (33 entries) ---
+dlg_txt	25:df055eb8b9178815	duprey_pc004a	這名金髮男子如釋重負地長嘆一口氣。「謝謝你，$G。在你趕到之前，情況真是萬分{kw:兇險(grim)}。」\n
+dlg_txt	25:9be8e69e1c9bdf26	duprey_pc00c7	「真高興見到你，$G。希望你正要把燃素礦送給卡內基先生，好讓咱們在這些……呃……火星震摧毀太空巨砲之前離開！」\n
+dlg_txt	25:742632cf035fcdca	duprey_pc016b	「哎呀，日安，$G。」\n
+dlg_txt	25:aeaf2bc5cf4fe813	duprey_pc018e	他風度翩翩地輕吻了你的手。\n
+dlg_txt	25:0b54843d2afa2a67	duprey_pc01b0	他有力而堅定地握了握你的手。\n
+dlg_txt	25:0e4f21fff8639d75	duprey_pc01e0	「我是格雷格·杜普雷少校。」\n
+dlg_txt	25:da3647e8bd7e2426	duprey_pc0212	「是的，$G，請問有何效勞之處？」\n
+dlg_txt	25:abd205db186ac11c	duprey_pc0240	「以前我在美國{kw:騎兵隊(Cavalry)}服役。現在耶林去哪兒，我通常就隨行護衛。」\n
+dlg_txt	25:becf65328a40feca	duprey_pc02af	「比起開槍打仗，我更喜歡騎馬馳騁。」\n他微微一笑。\n
+dlg_txt	25:903d64e5fdec4c45	duprey_pc02f3	「別客氣，朋友。」\n
+dlg_txt	25:4ab742b838a2a879	duprey_pc0318	「那場塌方比遇上一隊{kw:科曼奇人(Comanche)}還嚇人！這我可是親身見識過的！」\n
+dlg_txt	25:25746c522619417e	duprey_pc037c	「嗯，我以前是名對抗印第安人的軍官。直到有一天，我遇上了一群{kw:蘇族(Sioux)}人。」\n
+dlg_txt	25:94a1ac0c75e1cd6c	duprey_pc03dc	「我的任務是押送他們遷往新的居留地。\n\n
+dlg_txt	25:dc6e70c2da7bdd38	duprey_pc040b	「他們真是你能想像得到最友善的一群原住民了。」\n\n
+dlg_txt	25:ff44f5c57da1b5f7	duprey_pc043a	他皺起眉頭。\n「美國陸軍的所作所為，在我看來並不公義。於是我遞交了辭呈，辦了退伍。\n\n
+dlg_txt	25:7bcb83d089c79a3b	duprey_pc04a7	「從那以後，我就一直跟著{kw:耶林(Yellin)}共事。」\n
+dlg_txt	25:851e42a2d1ec3fc9	duprey_pc04e9	「這個嘛——」\n
+dlg_txt	25:59e6f6505f214576	duprey_pc04f7	耶林插嘴說道：\n「每逢危急關頭，沒有人比他更值得我託付身後！」\n\n
+dlg_txt	25:61e84d31abce88b6	duprey_pc0557	杜普雷有些靦腆地笑了笑。\n「謝謝你，耶林。」\n
+dlg_txt	25:894fbeeee5e76dbf	duprey_pc0583	「他可是救過我不少次小命呢。」\n
+dlg_txt	25:e0abf1fac1f0b5f6	duprey_pc05c7	「我已經簽過名了，$G！」\n
+dlg_txt	25:305efb1db85f1a67	duprey_pc05fa	「你身上沒有能讓我簽字的東西。」\n
+dlg_txt	25:b811fd925cdd66ec	duprey_pc0625	「你是替老西格爾來要我簽名的吧？沒問題，樂意之至！」\n\n
+dlg_txt	25:d7e49a50d8f52a1c	duprey_pc0668	他接過憑證，在上面簽下了自己的名字。\n
+dlg_txt	25:dd5f6dce5b34b28c	duprey_pc06ab	「唉，要不是我已經在幫耶林做事，我一定二話不說答應。\n\n
+dlg_txt	25:47da498f7fe141c7	duprey_pc06f5	「但很抱歉，我的職責是陪在耶林身邊。」\n
+dlg_txt	25:1ec103d9b5562239	duprey_pc0729	「他
+dlg_txt	25:fbce9616bc40e635	duprey_pc0734	就在這裡。」\n\n
+dlg_txt	25:5ece8b47dc0f76d9	duprey_pc0747	謝爾曼安靜地點了點頭。\n\n
+dlg_txt	25:54f46e329846a5e1	duprey_pc0769	就在這附近哪兒吧。謝爾曼？」\n
+dlg_txt	25:3f55387af98ba41d	duprey_pc07b3	「我只是隨耶林先生一起出外探險罷了。關於我們沿途見聞的細節，你可以去問他或是謝爾曼先生。」\n
+dlg_txt	25:1539e9abe95cb891	duprey_pc0838	「和你聊天非常愉快，$G。」\n他隨興地向你敬了個禮。\n
+dlg_txt	25:3cd14523b83ff691	duprey_pc0885	「這點我幫不上忙，抱歉。」\n
+
+# --- NPC 26: Yellin (61 entries) ---
+dlg_txt	26:99759f67c8b67ba1	yellin_pc004d	「喂，那邊的朋友！我需要幫忙！我的同伴被困在{kw:塌方(cave-in)}裡了！」\n
+dlg_txt	26:ae3c640ea025890d	yellin_pc0091	「你找到他們了！感謝老天，你及時救了他們！」\n
+dlg_txt	26:eb176cac90e10aa3	yellin_pc00dc	「$P，你又一次拯救了受困的人。而這一次，你更要拯救我們所有人，免於隨火星一同毀滅。\n\n
+dlg_txt	26:fd9adbcd4855bd57	yellin_pc0153	「喔，但你還沒把燃素礦交給卡內基先生吧！快去吧！」\n
+dlg_txt	26:020c5589779833de	yellin_pc01a8	「再次感謝你的援助。朋友，有什麼我能效勞的嗎？」\n
+dlg_txt	26:834375499161fc9b	yellin_pc01ef	「拜託了，$G，我該怎麼做才能幫你救出我的朋友？」\n
+dlg_txt	26:e74d22b343322f3b	yellin_pc0238	「叫我耶林就行。大衛·耶林博士。」\n
+dlg_txt	26:7375097a630cef8d	yellin_pc0266	他愉快地聳了聳肩。\n
+dlg_txt	26:71a385ae785b2d37	yellin_pc0282	他微笑著
+dlg_txt	26:273dc145e008d9a9	yellin_pc02a6	「$P，有什麼我能幫上忙的嗎？」\n
+dlg_txt	26:9d39a3de74ae42ed	yellin_pc02c7	「別再耽擱了，$P。我們必須去救我的朋友！」\n
+dlg_txt	26:81525ae6386b7a0f	yellin_pc030a	「自從一八九三年抵達火星以來，我與同伴們一直在繪製火星地圖。我們目前正在尋找{kw:鐵礦(iron)}。」\n
+dlg_txt	26:4aa552df556171b1	yellin_pc037c	「謝爾曼、杜普雷和我當時正在這座舊礦坑裡進行{kw:勘測(surveying)}。」\n
+dlg_txt	26:7ebde3121b0a5ca0	yellin_pc03bd	\n「後來的事你也知道了，$G。」\n
+dlg_txt	26:fd387eec26410497	yellin_pc03e9	「我們正在尋找{kw:鐵礦(iron)}。」\n
+dlg_txt	26:16b40468c3318f0e	yellin_pc040e	「突然傳來一陣隆隆巨響，坑道頂部就整個塌了下來。\n
+dlg_txt	26:385dbaac9ae38014	yellin_pc0443	\n「謝爾曼和杜普雷還被困在{kw:礦坑(mine)}裡頭！我們必須用{kw:鑽機(drill)}把他們挖出來。」\n
+dlg_txt	26:949f8a2436b204ba	yellin_pc04ac	「那台鑽機救了我朋友的性命。」\n
+dlg_txt	26:52cf18be60d17a62	yellin_pc04d8	「我在礦坑入口外的小木屋裡找到了一整套零件，我敢確定那是台火星鑽機，但我手邊缺少組裝用的{kw:工具(tool)}。」\n
+dlg_txt	26:9057b2e91cff8e92	yellin_pc0578	「那把扳手確實派上了大用場。」\n
+dlg_txt	26:5b421ecc11643d53	yellin_pc05a5	「有把扳手就夠了。」\n
+dlg_txt	26:57a6356b68dcfb9d	yellin_pc05dc	「我正好帶了一把扳手！」\n\n
+dlg_txt	26:78d3ce867f94daf7	yellin_pc05ff	「太好了！那把扳手一定管用。但願我們還來得及！」\n\n
+dlg_txt	26:5a035852379995c0	yellin_pc0661	「我記得蓋瑞特先生在一八九五年探險隊的行李裡打包了一把。如果我們身上沒有，可以趕回去拿那一把。」\n
+dlg_txt	26:3f8e7ff0a439bf21	yellin_pc06e7	「但願我們還來得及！」\n
+dlg_txt	26:74dfcd43e5b587d1	yellin_pc0712	耶林博士指著附近的礦坑入口說道：「入口就在那邊。\n
+dlg_txt	26:92adefae058c2ed4	yellin_pc076d	\n「你務必帶上一些{kw:氧礦(oxium)}。」\n
+dlg_txt	26:3f2261c5578b4bb5	yellin_pc07a6	\n「尚未組裝的{kw:鑽機(drill)}零件就在礦坑入口西邊的小木屋裡。」\n
+dlg_txt	26:760e4fa7d1f6ec36	yellin_pc0811	「只要嚼一點氧礦，就能提供你在底層礦坑裡所需的所有氧氣。在火星上任何地方也都一樣。\n
+dlg_txt	26:477c0dd5650cdee2	yellin_pc0888	\n「少了它，很難長時間保持清醒。持續咀嚼，若是需要……嗯……吐掉嘴裡多餘的汁液，務必吐在隨處可見的痰盂裡。」\n
+dlg_txt	26:216c6c7d4f8a7ab6	yellin_pc095b	「很抱歉說得如此直白，女士，但這裡畢竟是拓荒邊疆，只不過是紅色的邊疆罷了。」\n
+dlg_txt	26:b91c382810f2fcad	yellin_pc09ca	「卡內基先生派我們出來找些鐵礦，好完成{kw:太空(space)}{kw:巨砲(cannon)}。」\n
+dlg_txt	26:8083bc5e01bff217	yellin_pc0a20	「這事去問卡內基先生吧，他就在奧林帕斯。」\n
+dlg_txt	26:1cf0bf89726abce0	yellin_pc0a5d	「我們偶爾會去那裡。西格爾是有點{kw:孤傲冷漠(stand-offish)}，但他是唯一還在努力想辦法帶我們回家的人。」\n
+dlg_txt	26:1d828b979991b8c5	yellin_pc0ae0	「我們確實注意到了每座主要火星城市附近，都有裝著巨大管道的建築。謝爾曼先生那裡有我們記下的筆記，他或許能告訴你更多。」\n
+dlg_txt	26:45031ceee8116149	yellin_pc0ba7	「我想他只是想保護其他人罷了。不過他看起來確實有點……該怎麼說呢，以自我利益為先，對吧？」\n
+dlg_txt	26:3d8392e452e62f47	yellin_pc0c31	「以一個富可買下我們所有人的富豪來說，他還不算太糟。只不過他從沒讓任何人忘記這一點。」\n
+dlg_txt	26:b0ff407be080d269	yellin_pc0c97	他古怪地看了你一眼。\n「不，我叫耶林。」\n
+dlg_txt	26:374d3311bd2d9c42	yellin_pc0cda	「他和{kw:杜普雷(Duprey)}都是我最信賴的夥伴。」\n
+dlg_txt	26:750d8070cb5796c4	yellin_pc0d36	「老杜普雷和我可是多年的老交情了。」\n他咧嘴一笑，朝你眨了眨眼。\n
+dlg_txt	26:b4fe8c140107e622	yellin_pc0dac	「抱歉，現在沒空管那些。謝爾曼和杜普雷正身處生死關頭！」\n
+dlg_txt	26:296f8e5572d00898	yellin_pc0e17	「不用了，朋友，但謝謝你的好意。」\n
+dlg_txt	26:38cc65cd4911576b	yellin_pc0e55	「不，不了，我想我繼續我的探勘工作會對大家更有幫助。如果你需要我，我就在附近不遠處。」\n
+dlg_txt	26:aeaf1ab98e913387	yellin_pc0ed1	「當然，$P，我就在這兒等你回來。你會快去快回吧？我實在很擔心塌方的事。」\n
+dlg_txt	26:76d9595ab01498ff	yellin_pc0f54	「好的，我這就告辭繼續我的旅程了。隨時歡迎過來聊聊天，好嗎？回頭見。」\n
+dlg_txt	26:919b49223d3f431b	yellin_pc0fc0	「不，在把我的朋友救出來之前，我就守在這裡。拜託快一點！我真的很擔心他們。」\n
+dlg_txt	26:3459a08d07b0173b	yellin_pc1031	「再會了，朋友。」\n
+dlg_txt	26:679cd6ac75cb066d	yellin_pc1053	「我們得加快腳步。我的朋友們撐不了多久了！」\n
+dlg_txt	26:0fbf84eaf2a3115f	yellin_pc108e	「這種關頭你竟然要走？可我的朋友們還困在{kw:礦坑(mine)}裡啊！」\n
+dlg_txt	26:253082fc527db035	yellin_pc10de	「哎呀，不，這事我可一無所知，$P。」\n
+dlg_txt	26:21cd64000dca4e30	yellin_pc111a	\n你想起一八九五年特斯拉探險隊的裝備裡確實帶了一把扳手……\n
+dlg_txt	26:d0c680cc92e02de2	yellin_pc116d	輕吻了你的手。\n
+dlg_txt	26:4b24fd83fe1f32a4	yellin_pc1185	有力地握了握你的手。\n
+dlg_txt	26:d065652ce9120ca4	yellin_pc11a8	\n「幸會，$G。
+dlg_txt	26:504d2e5adb521640	yellin_pc11cd	謝爾曼說道：「我想還有一份{kw:憑證(voucher)}需要簽署……」\n
+dlg_txt	26:9a9b168da94d9fad	yellin_pc121d	「我想我已經簽過名了。」\n
+dlg_txt	26:5bb4291d3e472a47	yellin_pc125b	「你身上沒有任何憑證讓我簽署。」\n
+dlg_txt	26:66dba2395088fa4b	yellin_pc1289	「喔，我簽，非常樂意。」\n
+dlg_txt	26:bcfc6479ebe20764	yellin_pc12a7	\n耶林博士將眼鏡往下挪到鼻尖附近，掏出一支小鋼筆，在憑證上簽了名。\n
+dlg_txt	26:eb6256f543411865	yellin_pc1317	\n他把憑證遞回給你。\n「區區一個簽名遠不足以報答你的恩情。\n
+dlg_txt	26:c2aff475453ac661	yellin_pc1369	\n「不過，我定會竭盡所能確保你與同伴們的安全。火星上可是暗藏著重重危機。」\n
+
+# --- NPC 27: Calamity Jane (102 entries) ---
+dlg_txt	27:653b77e86bf536e9	jane_pc0065	「你好啊，陌生人。歡迎來到災星簡的貿易站。\n
+dlg_txt	27:d458e32c543f39c9	jane_pc00a1	\n「只要是你用得上的東西，我這兒十有八九都有。\n
+dlg_txt	27:0a989727e8a97b13	jane_pc00cc	\n「你在山腳下晃蕩時，有沒有碰上那些四處亂竄的怪物？」\n{kw:是(Y)} 或 {kw:否(N)}\n
+dlg_txt	27:98ce7d3349e64ae3	jane_pc012c	「但願你打跑了幾隻。那些討人厭的東西老愛翻我的貨物，順手叼走東西。」\n
+dlg_txt	27:b582a96e7ae5b26c	jane_pc0197	「哼，算你走運。那些討厭鬼給我跟比爾添了一大堆麻煩。」\n
+dlg_txt	27:c2ae5b5c344e6d28	jane_pc01f5	「不過眼下咱們的{kw:供應商(supplier)}失蹤了，生意本來也就好不到哪兒去。」\n
+dlg_txt	27:2917ae595b1d48e4	jane_pc0257	「你好啊，$P！快點把那燃素礦送給卡內基先生吧，咱們大夥兒才能離開這顆鬼星球！」\n
+dlg_txt	27:da3bfbdcf9e6a3df	jane_pc02cc	\n她邁著豪邁搖晃的步子踉蹌走開。\n「打從上次在道奇市喝得爛醉如泥以來，我還沒走得這麼七倒八歪過呢。咿哈！」\n
+dlg_txt	27:6147ecd9d63be507	jane_pc0363	「你好啊，$P。歡迎回到我的哨站。」\n
+dlg_txt	27:776be4c030997a04	jane_pc0396	\n「今天咱們可沒有氧礦石。咱們的{kw:供應商(supplier)}還是音訊全無，我看他大概還陷在自己惹出來的麻煩裡頭吧。」\n
+dlg_txt	27:af4b334a62fbce76	jane_pc042d	\n「話說回來，你之前答應要去幫他的，但我們到現在都還沒見到他的人影呢。」\n
+dlg_txt	27:315f46199bb574c0	jane_pc047f	「行，我這兒可以跟你交換{kw:衣物(clothing)}，或是庫特常用的那種古怪{kw:漿果(berries)}。\n
+dlg_txt	27:70174f4c116d302d	jane_pc04cf	\n「如果你需要，我也可以用{kw:氧(oxy)}{kw:礦石(rocks)}跟你換{kw:漿果(berries)}。\n你想要哪一種？」\n\n
+dlg_txt	27:b2d4e3690feef1f3	jane_pc0566	「那種玩意兒我可不清楚。去問{kw:赫斯特(Hearst)}先生吧，或者那邊的比爾手頭上可能有。」\n
+dlg_txt	27:e29c4dd0997a250c	jane_pc05c9	「來吧，夥伴。我這兒有{kw:帽子(hats)}、{kw:靴子(boots)}、{kw:手套(gloves)}、{kw:長褲(pants)}、{kw:夾克(jackets)}，還有{kw:圍巾(neck)}。\n你想要哪一樣？」\n\n
+dlg_txt	27:f3489090a6f6a37e	jane_pc0645	「一頂帽子我收\n十五顆小氧氣礦石。\n請問你要幾頂？」\n
+dlg_txt	27:254f2584a1399fb6	jane_pc06a4	「每雙靴子要價\n二十顆小氧礦石。\n請問你要幾雙？」\n
+dlg_txt	27:3ebde24fef9389ac	jane_pc070e	「一雙手套我跟你換\n十顆小氧氣礦石。\n請問你要幾雙？」\n
+dlg_txt	27:3d0ab9180253248d	jane_pc0773	「一條長褲我收\n三十顆小氧礦石。\n請問你要幾條？」\n
+dlg_txt	27:bff8ca8b79c1e7db	jane_pc07db	「我這兒一件夾克\n要價四十顆小氧氣礦石。\n請問你要幾件？」\n
+dlg_txt	27:2fe2c78f1b30bd20	jane_pc0857	「一條圍巾我收\n十顆小氧礦石。\n請問你要幾條？」\n
+dlg_txt	27:9dadb8292f49c52e	jane_pc08ae	她上下打量了你一番。\n「免談，我在這兒可不做那種買賣，去別處找吧。」\n
+dlg_txt	27:aadcdcd83f5fadf4	jane_pc091e	她朝水牛比爾揮了揮手。\n「那些東西去找我搭檔比爾問吧。」\n
+dlg_txt	27:e5503af466d6588c	jane_pc097c	「我這兒的貨都沒看上眼？行啊，你遲早還會回來的。」\n
+dlg_txt	27:43b37a445211bc19	jane_pc09c8	「這些漿果怪得很。我這兒有{kw:紫色(purple)}的、{kw:棕色(brown)}的，還有{kw:綠色(green)}的。\n
+dlg_txt	27:d651b181950057a9	jane_pc0a1b	\n「我也不太清楚它們確切有啥用，反正我就是照賣不誤。\n你想要哪一種？」\n\n
+dlg_txt	27:5fb7da730797932a	jane_pc0a75	「這個嘛，二十顆這種漿果\n我要收五十顆小氧氣礦石。\n請問你要幾份？」\n
+dlg_txt	27:3efafedc0c6f2276	jane_pc0af5	「每份二十顆漿果\n要價五十顆小氧礦石。\n請問你要幾份？」\n
+dlg_txt	27:edc87b1a4f434391	jane_pc0b6f	「五十顆小氧氣礦石\n我跟你換二十顆這種漿果。\n請問你要幾份？」\n
+dlg_txt	27:89f3becd4778421b	jane_pc0bdb	「我這兒可以換{kw:小顆(little)}的藍色氧氣礦石，也有那種得先敲碎的{kw:大塊(huge)}晶洞。\n你想要哪一種？」\n\n
+dlg_txt	27:5b9d732d9112f1f7	jane_pc0c73	「每份二十顆小礦石\n我收十五顆紫色漿果。\n請問你要換幾份？」\n
+dlg_txt	27:25d50d72f077b13b	jane_pc0cf9	「每換給你一塊大礦石\n我收三十顆紫色漿果。\n請問你要換幾塊大礦石？」\n
+dlg_txt	27:88f074f188ac1c4c	jane_pc0d72	「還想要點別的嗎？」\n{kw:是(Y)} 或 {kw:否(N)}\n
+dlg_txt	27:4135e95dcdae0730	jane_pc0dd6	「你買不起 #0 頂帽子。
+dlg_txt	27:20120ac931e9fa72	jane_pc0e12	她收下你 #1 顆氧礦石，並交給你 #0 頂牛仔帽。\n
+dlg_txt	27:12f7fe53197c6db5	jane_pc0e71	「我手頭上眼下沒那麼多貨！」\n
+dlg_txt	27:ae3618e39b01e8ce	jane_pc0eb9	「你買不起 #0 雙靴子。
+dlg_txt	27:4e27d0232894832b	jane_pc0f29	「你買不起 #0 雙手套。
+dlg_txt	27:b27aaea879d37547	jane_pc0f70	她收下你 #1 顆氧礦石，並交給你 #0 雙手套。\n
+dlg_txt	27:4e3044d00d789d14	jane_pc0fdf	「你買不起 #0 條長褲。
+dlg_txt	27:62ccb12471b67550	jane_pc1025	她收下你 #1 顆氧礦石，並交給你 #0 條長褲。\n
+dlg_txt	27:1a43a8624ca0223d	jane_pc1093	「你買不起那麼多件夾克。
+dlg_txt	27:0b58cc91af3b48f9	jane_pc10d8	她收下你 #1 顆氧礦石，並交給你 #0 件夾克。\n
+dlg_txt	27:ba4d36c3718d2e24	jane_pc113f	「你買不起 #0 條圍巾。
+dlg_txt	27:5913704f94dc3e95	jane_pc1183	她收下你 #1 顆氧礦石，並交給你 #0 條圍巾。\n
+dlg_txt	27:c1c6d007bbe07418	jane_pc11f6	「你買不起 #0 顆漿果。
+dlg_txt	27:a7a9dc25166d1552	jane_pc1234	她收下你 #1 顆氧礦石，並交給你 #0 顆紫色漿果。\n
+dlg_txt	27:df4535ef9d841482	jane_pc12ea	她收下你 #1 顆氧礦石，並交給你 #0 顆棕色漿果。\n
+dlg_txt	27:1574d0390d9eb240	jane_pc139f	她收下你 #1 顆氧礦石，並交給你 #0 顆綠色漿果。\n
+dlg_txt	27:85b5fe5e2a3166c1	jane_pc1416	「你買不起 #0 顆小氧氣礦石。
+dlg_txt	27:92b84280e99b3c5f	jane_pc1460	她收下你 #1 顆紫色漿果，並交給你 #0 顆小氧礦石。\n「記住了，用這玩意兒的時候要是得往哪兒吐痰，一定要吐進痰盂裡。聽明白沒？\n
+dlg_txt	27:846c8e4681da37c8	jane_pc151f	\n「我可最討厭在荒漠裡踩到什麼怪東西，那會讓我火氣上來，扣扳機的手指也會跟著發癢。懂了嗎？」\n
+dlg_txt	27:1515be3488621c03	jane_pc15c4	\n「
+dlg_txt	27:4dbb9680c676c14b	jane_pc15e0	「你買不起 #0 塊礦石。
+dlg_txt	27:bc9600f073e1db62	jane_pc161d	她收下你 #1 顆念力漿果，並交給你 #0 塊氧礦晶洞。\n
+dlg_txt	27:bf48ba5b0b706cf4	jane_pc1679	她朝你笑了笑，說道：\n「很好。咱們大家都少不了這批氧礦石的補給。\n
+dlg_txt	27:2802b711c23d8ed7	jane_pc16cd	\n「我這就叫比爾先給你幾顆氧礦石，好讓你路上派上用場。」\n
+dlg_txt	27:2c79ecb3cd800039	jane_pc1726	\n她朝水牛比爾大聲吆喝。\n「柯迪，給這位朋友幾顆你的小氧礦石，好讓他們去救庫特的老命！」\n
+dlg_txt	27:e1281bc8b1484cbb	jane_pc17aa	\n比爾咕噥了一聲表示同意，隨即開始在他的貨物裡翻找起來。\n
+dlg_txt	27:728ce74f4153336e	jane_pc17ec	\n「對了，別忘了告訴他們怎麼去庫特的地盤！」\n
+dlg_txt	27:fedaf53d3ed0cbee	jane_pc1828	\n比爾又咕噥了一聲。\n
+dlg_txt	27:255f3074ab6813c3	jane_pc183d	\n「這樣應該就夠了。你直接去問比爾，他會給你所需的東西。\n
+dlg_txt	27:3775e38c47b135c3	jane_pc1892	\n「等你救出庫特之後，隨時可以回來跟咱們交易那些礦石。」\n
+dlg_txt	27:2a2df95c6a29f081	jane_pc1904	她狠狠瞪了你一眼，往地上啐了一口。\n「好吧，你不願意我也勉強不了你。\n「但在有人去救他之前，我可沒辦法賣你任何{kw:氧氣(oxygen)}礦石。」\n
+dlg_txt	27:fca974a3c751d402	jane_pc19ae	「嗨，$P，說不定你回心轉意，打算去救庫特了。\n
+dlg_txt	27:cfd907ef2fee1fa2	jane_pc19fd	\n「你覺得你願意走一趟，幫他擺平麻煩嗎？」\n{kw:是(Y)} 或 {kw:否(N)}\n
+dlg_txt	27:1e4a1e0d5cffa0ac	jane_pc1a58	她朝你笑了笑，說道：\n「很好。咱們大家都少不了這批氧礦石的補給。我這就叫比爾先給你幾顆，好讓你路上派上用場。」\n
+dlg_txt	27:27eee6a8218b0fba	jane_pc1ba5	\n「還有，別忘了告訴他們怎麼去庫特的地盤！」\n
+dlg_txt	27:1b3ad8b7138bd211	jane_pc1bf7	\n「這樣應該就夠了。你直接去問比爾，他會給你所需的東西。」\n
+dlg_txt	27:90b61c5e98ee1c29	jane_pc1c52	「隨你便吧。不過等他重新把氧礦石送過來，對咱們大家都有好處。」\n
+dlg_txt	27:30309cc3876cd819	jane_pc1cd5	「人家都叫我災星簡。」\n
+dlg_txt	27:5fdcd98ba25a6609	jane_pc1d0d	「啥？」\n
+dlg_txt	27:8f7d9dd4fde3694e	jane_pc1d1f	「我跟我搭檔比爾在這兒{kw:兜售(peddle)}貨物。至少在那些{kw:劫匪(raiders)}不來鬧事的時候是這樣。」\n
+dlg_txt	27:c6c1ef1abab53b1b	jane_pc1d8e	「他們是從東南邊的{kw:阿爾及爾盆地(Argyre)}來的。他們不只攪亂我們的買賣，還把咱們的{kw:供應商(supplier)}騷擾得夠嗆。」\n
+dlg_txt	27:757bf76c41b3db7f	jane_pc1e13	「整座城裡看來全窩藏著各式各樣的無賴與混混。\n
+dlg_txt	27:03bda87747b829f0	jane_pc1e61	\n「我們再也不跟他們做買賣了，那些人根本信不過。」\n
+dlg_txt	27:7dce4bbe8942ed5a	jane_pc1eb5	「沒錯，我跟比爾開的是這顆星球上最棒的店。比奧林帕斯山上那個古板的有錢{kw:老爺(fella)}強多了。\n
+dlg_txt	27:fc236b40021d2f27	jane_pc1f23	\n「你要是想{kw:購買(buy)}任何東西，開口就是。」\n
+dlg_txt	27:0a2f8628a314f9c5	jane_pc1f66	「他叫{kw:赫斯特(Hearst)}。」\n
+dlg_txt	27:4c90e7f65e001cf5	jane_pc1f91	「是啊，他老愛收集些火星破爛，壓根不賣像咱們{kw:氧礦石(oxy-rocks)}這麼實用的東西。」\n
+dlg_txt	27:e4fbcb9bbac8eebc	jane_pc1ffe	「嗯，他叫{kw:庫特(Cooter)}·麥基，是個探礦客，時不時會替我們送來{kw:氧氣(oxygen)}礦石。」\n
+dlg_txt	27:86ca47c78dcaaebd	jane_pc2080	「在老{kw:庫特(Cooter)}重新開始送貨之前，我們這兒已經斷貨了，抱歉。」\n
+dlg_txt	27:1cdb0e4c32dfae89	jane_pc20d2	「這可是咱們這兒交易的硬通貨。畢竟少了它，連氣都喘不過來。\n
+dlg_txt	27:f30208c3abe4e28d	jane_pc212c	\n「唯一的麻煩就是那些{kw:劫匪(raiders)}老是來騷擾我們，想搶我們的存貨。\n
+dlg_txt	27:3cb671d6a2f32387	jane_pc216e	\n「我們才不跟那些下三濫做生意，不過要是你想{kw:購買(buy)}一些，咱們倒可以談談。」\n
+dlg_txt	27:97071416774d73c7	jane_pc21dc	「看來你還在找他呢。愈早找到他愈好。」\n
+dlg_txt	27:a15fa73039cfd144	jane_pc222d	「沒錯，他確實是個狂野的傢夥。他在{kw:諾克提斯(Noctis)}有個地盤，我看他的礦石大概就是從那兒弄來的。\n
+dlg_txt	27:07cdee4caa4dd493	jane_pc22a1	「你曉得，要是能有像你這樣的人去查查他到底出了什麼事，咱們的生意肯定會好上許多。\n
+dlg_txt	27:3854a6805118d1df	jane_pc2309	\n「那樣一來，我就能重新開賣氧氣礦石了。」\n\n
+dlg_txt	27:e2f3d6e67abb0391	jane_pc2342	她停頓了片刻，隨即直視著你的雙眼。\n\n
+dlg_txt	27:1d706266bd3009e5	jane_pc2378	「你願意去查明庫特遇上了什麼麻煩並幫他擺平嗎？我會萬分感激的。」\n{kw:是(Y)} 或 {kw:否(N)}\n
+dlg_txt	27:7196a0d31d6b69b5	jane_pc23e7	「他就是幫我們送氧氣礦石和那些古怪{kw:漿果(berries)}的傢夥。\n
+dlg_txt	27:ab3b9c331fa9c0ec	jane_pc2433	\n「他在{kw:諾克提斯(Noctis)}迷宮那邊有處不錯的地盤。比爾曾去過一次。」\n
+dlg_txt	27:2309a84efc35889e	jane_pc2491	「嗯，一共有三種。當然，你要是有興趣，每種我都有在{kw:交易(trade)}。」\n
+dlg_txt	27:3e4f44d6dfc689c6	jane_pc24ec	「那你得去問水牛比爾了，只有他去過那兒。」\n
+dlg_txt	27:13b1713c9e51d456	jane_pc2543	「啥，丟下我的地盤跟貨物跟你走？你腦袋八成凍僵了吧。我跟比爾在這兒的生意正做得有聲有色呢。」\n
+dlg_txt	27:66c74eaba879436d	jane_pc25c9	「等啥？我哪兒也不去。」\n
+dlg_txt	27:a1d1f92181b48b0e	jane_pc25fc	「哼，朋友，你這話可真不夠意思。」\n她撫著槍套裡的手槍，怒視著你。\n
+dlg_txt	27:c62f84c91d9fe59c	jane_pc2666	\n「我好心想幫你，你卻只想趕我走。\n好吧，隨你高興，我走就是。\n
+dlg_txt	27:e3cce3c001687c7a	jane_pc26c7	\n「不過以後要是需要幫忙，你最好對我客氣點，聽見沒？」\n她大步走開，臨走前還狐疑地回頭瞪了你一眼。\n
+dlg_txt	27:e3b661d74b6ee6fb	jane_pc2745	「回頭見，夥伴。有什麼需要，隨時再來找災星簡吧。」\n
+dlg_txt	27:8724cb67589241aa	jane_pc2793	她抓了抓頭，一臉困惑地看著你。\n「這我可說不準，$P。說不定你該去問問比爾他知不知道。」\n

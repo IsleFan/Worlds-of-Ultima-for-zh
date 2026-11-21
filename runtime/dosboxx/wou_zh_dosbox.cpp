@@ -1204,9 +1204,10 @@ void HandleConPrintf() {
 
     /* ---- Window 1: Tight Per-Span Panel Labels (NEVER covers portraits/slots) ---- */
     if (clip.win_idx == 1) {
-        /* When a portrait name bar is drawn at the bottom of Window 1 (cell_y >= 13),
-         * clear any stale party-list / inventory labels above it (e.g. Look-on-NPC portrait). */
-        if (clip.oy + clip.cy >= 13) {
+        /* When a portrait name bar is drawn at the bottom of Window 1 (cell_y >= 13, left/center),
+         * clear any stale party-list / inventory labels above it — but do NOT clear when CMND
+         * (cell_x >= 30) is drawn in the inventory screen! */
+        if (clip.oy + clip.cy >= 13 && (clip.ox + clip.cx) < 30) {
             g_rt.win[1].panel_labels.clear();
         }
         std::string lookup_key = fmt;
@@ -1614,6 +1615,40 @@ void RestoreMouseCursorOverRect32(
                 std::abs(int(g) - int(bg_g)) <= 4 &&
                 std::abs(int(b) - int(bg_b)) <= 4) {
                 continue;
+            }
+            /* Filter out stray dark underlying VGA text pixels (e.g. CMND / English bitmap text):
+             * a near-black pixel belongs to the mouse cursor's 1px outline ONLY if an immediate
+             * 8-neighbor is a non-black, non-background cursor body pixel. */
+            if (r < 28 && g < 28 && b < 28) {
+                bool touches_cursor_body = false;
+                for (int ny = std::max(0, ly - 1); ny <= std::min(199, ly + 1) && !touches_cursor_body; ++ny) {
+                    int nvy = std::min<int>(int(vga_h) - 1, int(ny * vga_sy));
+                    const uint8_t *nvrow = vga_src + size_t(nvy) * vga_pitch;
+                    for (int nx = std::max(0, lx - 1); nx <= std::min(319, lx + 1); ++nx) {
+                        if (nx == lx && ny == ly) continue;
+                        int nvx = std::min<int>(int(vga_w) - 1, int(nx * vga_sx));
+                        uint8_t nr = 0, ng = 0, nb = 0;
+                        if (is_32bpp) {
+                            const uint8_t *np = nvrow + size_t(nvx) * 4;
+                            nb = np[0]; ng = np[1]; nr = np[2];
+                        } else if (!is_16bpp) {
+                            uint8_t nidx = nvrow[nvx];
+                            if (nidx == bg_pal) continue;
+                            GetPalRgb(vga_pal_rgba, nidx, nr, ng, nb);
+                        } else {
+                            continue;
+                        }
+                        bool is_bg = (std::abs(int(nr) - int(bg_r)) <= 6 &&
+                                      std::abs(int(ng) - int(bg_g)) <= 6 &&
+                                      std::abs(int(nb) - int(bg_b)) <= 6);
+                        bool is_dark = (nr < 28 && ng < 28 && nb < 28);
+                        if (!is_bg && !is_dark) {
+                            touches_cursor_body = true;
+                            break;
+                        }
+                    }
+                }
+                if (!touches_cursor_body) continue;
             }
             int dx0 = int(lx * sx);
             int dx1 = std::min<int>(int(out_w), int((lx + 1) * sx));

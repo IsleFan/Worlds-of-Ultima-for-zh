@@ -62,3 +62,5 @@ ui	1:Warona	se_gn_warona	瓦羅娜（Warona）
 ui	1:Wialra	se_gn_wialra	維亞拉（Wialra）
 ui	1:Yami	se_gn_yami	雅米（Yami）
 ui	1:Zara	se_gn_zara	札拉（Zara）
+ui	3:Ready-	se_cmd_ready	裝備-
+ui	3:Unready-	se_cmd_unready	卸下-

@@ -266,6 +266,23 @@ def main() -> int:
     )
     patch_once(
         sdlmain,
+        "WOU_ZH_SDL1_U7_BUSY_GUARD",
+        "            if (WOU_ZH_HasActiveHooks()) { /* WOU_ZH_SDL1_U7_MOUSE */\n"
+        "                int cw = (sdl.clip.w > 0) ? (int)sdl.clip.w : (int)sdl.draw.width;\n"
+        "                int ch = (sdl.clip.h > 0) ? (int)sdl.clip.h : (int)sdl.draw.height;\n"
+        "                WOU_ZH_OnMouseMove((int)event.motion.x - (int)sdl.clip.x, (int)event.motion.y - (int)sdl.clip.y, cw, ch);\n"
+        "            }\n"
+        "            HandleMouseMotion(&event.motion);",
+        "            if (WOU_ZH_HasActiveHooks()) { /* WOU_ZH_SDL1_U7_MOUSE */\n"
+        "                int cw = (sdl.clip.w > 0) ? (int)sdl.clip.w : (int)sdl.draw.width;\n"
+        "                int ch = (sdl.clip.h > 0) ? (int)sdl.clip.h : (int)sdl.draw.height;\n"
+        "                WOU_ZH_OnMouseMove((int)event.motion.x - (int)sdl.clip.x, (int)event.motion.y - (int)sdl.clip.y, cw, ch);\n"
+        "                if (WOU_ZH_IsU7ActionBusy()) break; /* WOU_ZH_SDL1_U7_BUSY_GUARD */\n"
+        "            }\n"
+        "            HandleMouseMotion(&event.motion);",
+    )
+    patch_once(
+        sdlmain,
         "WOU_ZH_SDL1_IME_AND_HOTKEY",
         "        case SDL_KEYDOWN:\n"
         "        case SDL_KEYUP:\n"

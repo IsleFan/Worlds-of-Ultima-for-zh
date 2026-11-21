@@ -67,6 +67,9 @@ bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h);
 /* Unified mouse button handler (sdl_btn: 1=left, 2=middle, 3=right; is_down: press/release).
  * Handles clickable overlays AND Ultima VII-style mouse mode. Returns true when consumed. */
 bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int surf_w, int surf_h);
+/* True while U7 mouse mode is executing a synthetic multi-step drag/click so host mouse jitter
+ * does not overwrite the synthetic guest cursor coordinates mid-action. */
+bool WOU_ZH_IsU7ActionBusy(void);
 /* Returns true if mouse wheel scrolled the active dialogue history (delta_lines > 0 scrolls up). */
 bool WOU_ZH_OnMouseWheel(int delta_lines);
 /* Returns true if a shortcut key (F5-F9) or active Chinese IME edit key (Enter/BS/Esc) was consumed. */

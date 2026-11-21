@@ -43,6 +43,8 @@
 #include <vector>
 
 bool g_wou_zh_hooks_active = false;
+extern int user_cursor_x, user_cursor_y;
+extern int user_cursor_sw, user_cursor_sh;
 
 namespace {
 
@@ -448,9 +450,11 @@ struct RuntimeState {
     enum class U7ActStage {
         Idle = 0,
         SendHotkey,
+        Click1Move,
         Click1Down,
         Click1Up,
         WaitBeforeClick2,
+        Click2Move,
         Click2Down,
         Click2Up,
         RestoreCursor
@@ -3041,6 +3045,12 @@ int64_t U7NowMs() {
 void U7MoveGuestCursor(int vx, int vy) {
     if (vx < 0) vx = 0; else if (vx > 319) vx = 319;
     if (vy < 0) vy = 0; else if (vy > 199) vy = 199;
+    /* DOSBox-X mouse.cpp overwrites mouse.x/y from user_cursor_x/y when !emu
+     * (default non-locked mode), so we MUST update user_cursor_x/y first! */
+    if (user_cursor_sw > 1 && user_cursor_sh > 1) {
+        ::user_cursor_x = int(std::round(double(vx) * double(::user_cursor_sw - 1) / 319.0));
+        ::user_cursor_y = int(std::round(double(vy) * double(::user_cursor_sh - 1) / 199.0));
+    }
     Mouse_CursorMoved(0.0f, 0.0f, float(vx) / 319.0f, float(vy) / 199.0f, false);
 }
 
@@ -3127,7 +3137,7 @@ void U7StartAction(uint16_t hotkey, int x0, int y0, bool has_pos2 = false, int x
     a.wait_frames = 0;
     a.timeout_frames = 20;
     a.stage = (hotkey != 0) ? RuntimeState::U7ActStage::SendHotkey
-                            : RuntimeState::U7ActStage::Click1Down;
+                            : RuntimeState::U7ActStage::Click1Move;
     char buf[128];
     snprintf(buf, sizeof(buf), "U7_ACT key=%04X p1=(%d,%d) p2=%d(%d,%d)",
              hotkey, x0, y0, has_pos2 ? 1 : 0, x1, y1);
@@ -3218,11 +3228,11 @@ void WOU_ZH_TickAndDrawU7Mouse32(
             switch (a.stage) {
                 case RuntimeState::U7ActStage::SendHotkey:
                     BIOS_AddKeyToBuffer(a.hotkey);
-                    a.stage = RuntimeState::U7ActStage::Click1Down;
+                    a.stage = RuntimeState::U7ActStage::Click1Move;
                     a.wait_frames = 1;
                     a.timeout_frames = 20;
                     break;
-                case RuntimeState::U7ActStage::Click1Down:
+                case RuntimeState::U7ActStage::Click1Move:
                     if (a.hotkey != 0) {
                         int16_t mm = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)));
                         if (mm == 0) {
@@ -3234,9 +3244,14 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                         }
                     }
                     U7MoveGuestCursor(a.x0, a.y0);
+                    a.stage = RuntimeState::U7ActStage::Click1Down;
+                    a.wait_frames = 1;
+                    break;
+                case RuntimeState::U7ActStage::Click1Down:
+                    U7MoveGuestCursor(a.x0, a.y0);
                     Mouse_ButtonPressed(0);
                     a.stage = RuntimeState::U7ActStage::Click1Up;
-                    a.wait_frames = 2;
+                    a.wait_frames = 1;
                     break;
                 case RuntimeState::U7ActStage::Click1Up:
                     U7MoveGuestCursor(a.x0, a.y0);
@@ -3267,16 +3282,21 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                         a.stage = RuntimeState::U7ActStage::RestoreCursor;
                         a.wait_frames = 0;
                     } else {
-                        a.stage = RuntimeState::U7ActStage::Click2Down;
+                        a.stage = RuntimeState::U7ActStage::Click2Move;
                         a.wait_frames = 0;
                     }
                     break;
                 }
+                case RuntimeState::U7ActStage::Click2Move:
+                    U7MoveGuestCursor(a.x1, a.y1);
+                    a.stage = RuntimeState::U7ActStage::Click2Down;
+                    a.wait_frames = 1;
+                    break;
                 case RuntimeState::U7ActStage::Click2Down:
                     U7MoveGuestCursor(a.x1, a.y1);
                     Mouse_ButtonPressed(0);
                     a.stage = RuntimeState::U7ActStage::Click2Up;
-                    a.wait_frames = 2;
+                    a.wait_frames = 1;
                     break;
                 case RuntimeState::U7ActStage::Click2Up:
                     U7MoveGuestCursor(a.x1, a.y1);
@@ -3389,6 +3409,11 @@ bool WOU_ZH_OnMouseWheel(int delta_lines) {
     return true;
 }
 
+bool WOU_ZH_IsU7ActionBusy(void) {
+    return g_wou_zh_hooks_active && !g_rt.is_launcher &&
+           g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle;
+}
+
 bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h) {
     return WOU_ZH_OnMouseButton(1, true, win_x, win_y, surf_w, surf_h);
 }
@@ -3440,10 +3465,13 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
                 if (was_drag) {
                     /* Drag completed: execute Move / Get / Drop */
                     if (start_zone == RuntimeState::U7Zone::Map) {
+                        /* Snap map start point to tile center so CmdMove DirOriginX/Y matches cleanly */
+                        int cx0 = ((x0 >> 4) << 4) + 8;
+                        int cy0 = ((y0 >> 4) << 4) + 8;
                         if (U7IsInMapView(vx, vy)) {
-                            U7StartAction(0x326D /* 'm' Move */, x0, y0, true, vx, vy);
+                            U7StartAction(0x326D /* 'm' Move */, cx0, cy0, true, vx, vy);
                         } else if (U7IsInRightPanel(vx, vy)) {
-                            U7StartAction(0x2267 /* 'g' Get */, x0, y0, false);
+                            U7StartAction(0x2267 /* 'g' Get */, cx0, cy0, false);
                         }
                     } else if (start_zone == RuntimeState::U7Zone::EquipInvenSlot) {
                         if (U7IsInMapView(vx, vy)) {

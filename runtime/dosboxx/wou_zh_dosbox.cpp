@@ -581,7 +581,7 @@ int LayoutPxSize() {
 }
 
 int WindowInnerWidth2x(int widx) {
-    if (widx == 2) return 18 * 16 - 4; /* 284px inside 288px window */
+    if (widx == 2) return 18 * 16 - 16; /* 272px inside 288px window (reserves right margin for scrollbar) */
     if (widx == 3) return 16 * 16 - 4; /* 252px inside 256px window */
     if (widx == 1) return 16 * 16;
     return 640;
@@ -1708,7 +1708,85 @@ void CompositeAllOverlays32(
     int baseline_ofs = int(line_h_px * 0.80);
 
     if (g_rt.is_launcher) {
-        if (g_rt.launcher_captions.empty()) return;
+        if (g_rt.launcher_captions.empty()) {
+            /* Optional SE Title Screen Main Menu Traditional Chinese Overlay */
+            if (g_rt.hud_labels_enabled && g_rt.prof.game_id == "se" &&
+                vga_src_8bpp && vga_w >= 320 && vga_h >= 200) {
+                static const int kRowY0[4] = {116, 133, 150, 167};
+                static const int kRowY1[4] = {131, 148, 165, 183};
+                int yel_cnt[4] = {0, 0, 0, 0};
+                int brn_cnt[4] = {0, 0, 0, 0};
+                for (int i = 0; i < 4; ++i) {
+                    for (int vy = kRowY0[i]; vy < kRowY1[i]; vy += 2) {
+                        for (int vx = 86; vx < 256; vx += 2) {
+                            uint8_t pr = 0, pg = 0, pb = 0;
+                            SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, pr, pg, pb);
+                            if (pr > 215 && pg > 205 && pb < 145) yel_cnt[i]++;
+                            else if (pr > 135 && pg > 55 && pg < 130 && pb < 50) brn_cnt[i]++;
+                        }
+                    }
+                }
+                int sel_idx = -1;
+                int yel_rows = 0;
+                int brn_rows = 0;
+                for (int i = 0; i < 4; ++i) {
+                    if (yel_cnt[i] >= 30) { yel_rows++; sel_idx = i; }
+                    else if (brn_cnt[i] >= 35) { brn_rows++; }
+                }
+                if (yel_rows == 1 && brn_rows >= 2 && sel_idx >= 0) {
+                    int px0 = int(80 * sx);
+                    int py0 = int(113 * sy);
+                    int px1 = int(266 * sx);
+                    int py1 = int(186 * sy);
+                    int pw = px1 - px0;
+                    int ph = py1 - py0;
+                    /* Translucent dark-jungle backdrop so English bitmap letters are cleanly masked */
+                    for (int y = std::max(0, py0); y < std::min<int>(int(out_h), py1); ++y) {
+                        uint8_t *row = out_base + size_t(y) * out_pitch;
+                        for (int x = std::max(0, px0); x < std::min<int>(int(out_w), px1); ++x) {
+                            BlendPixel32(row + size_t(x) * 4, 16, 22, 14, 225, rs, gs, bs);
+                        }
+                    }
+                    /* Warm bronze border */
+                    FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, pw, scale_factor, 186, 138, 62, rs, gs, bs);
+                    FillRect32(out_base, out_w, out_h, out_pitch, px0, py1 - scale_factor, pw, scale_factor, 186, 138, 62, rs, gs, bs);
+                    FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, scale_factor, ph, 186, 138, 62, rs, gs, bs);
+                    FillRect32(out_base, out_w, out_h, out_pitch, px1 - scale_factor, py0, scale_factor, ph, 186, 138, 62, rs, gs, bs);
+
+                    static const char *kSeMenuLabels[4] = {
+                        "前情提要……",
+                        "建立新角色",
+                        "關於《蠻荒帝國》",
+                        "繼續冒險",
+                    };
+                    static const char *kSeMenuSelLabels[4] = {
+                        "▶ 前情提要……",
+                        "▶ 建立新角色",
+                        "▶ 關於《蠻荒帝國》",
+                        "▶ 繼續冒險",
+                    };
+                    int mfont_px = std::max(14, 8 * scale_factor); /* 16px@2x, 32px@4x */
+                    for (int i = 0; i < 4; ++i) {
+                        int ry0_m = int(kRowY0[i] * sy);
+                        int rh_m = int((kRowY1[i] - kRowY0[i] + 1) * sy);
+                        bool is_sel = (i == sel_idx);
+                        if (is_sel) {
+                            FillRect32(out_base, out_w, out_h, out_pitch,
+                                       px0 + 2 * scale_factor, ry0_m, pw - 4 * scale_factor, rh_m,
+                                       64, 52, 22, rs, gs, bs);
+                        }
+                        const char *lbl = is_sel ? kSeMenuSelLabels[i] : kSeMenuLabels[i];
+                        uint8_t tr = is_sel ? 255 : 228;
+                        uint8_t tg = is_sel ? 242 : 182;
+                        uint8_t tb = is_sel ? 112 : 102;
+                        DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch,
+                                               px0 + 2 * scale_factor, ry0_m, pw - 4 * scale_factor, rh_m,
+                                               mfont_px, lbl, tr, tg, tb, rs, gs, bs);
+                    }
+                }
+            }
+            return;
+        }
         WindowOverlay dummy_w;
         for (const auto &cap : g_rt.launcher_captions) {
             int rx0 = int(cap.x0 * sx);
@@ -1837,8 +1915,8 @@ void CompositeAllOverlays32(
             w.scroll_offset = 0;
         }
         bool show_sb = (widx == 2 && max_scroll > 0);
-        int sb_w = show_sb ? (4 * scale_factor) : 0;
-        int text_clip_x1 = rx0 + rw - scale_factor - (show_sb ? (sb_w + scale_factor) : 0);
+        int sb_w = show_sb ? (3 * scale_factor) : 0;
+        int text_clip_x1 = rx0 + rw - scale_factor - (show_sb ? (sb_w + 2 * scale_factor) : 0);
 
         int pad_x = scale_factor;
         int start_ln = std::max(0, n_lines - avail_rows - w.scroll_offset);
@@ -2464,7 +2542,7 @@ bool WOU_ZH_OnInstruction(void) {
 
 bool WOU_ZH_IsOverlayVisible(void) {
     if (!g_wou_zh_hooks_active) return false;
-    if (g_rt.is_launcher) return !g_rt.launcher_captions.empty();
+    if (g_rt.is_launcher) return !g_rt.launcher_captions.empty() || g_rt.hud_labels_enabled;
     return g_rt.win[1].active || g_rt.win[2].active || g_rt.win[3].active || g_rt.hud_labels_enabled;
 }
 

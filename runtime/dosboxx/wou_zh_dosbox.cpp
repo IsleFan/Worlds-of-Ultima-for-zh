@@ -1361,14 +1361,17 @@ std::string DetectActiveAskChoices() {
     if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) == 0) return {};
     if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0) return {};
     uint16_t tpc = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Talk_PC));
-    if (tpc == 0 || tpc >= 4096) return {};
-    PhysPt base = PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkBuf);
+    if (tpc == 0 || tpc >= 16384) return {};
+    uint16_t tb_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkBuf));
+    uint16_t tb_seg = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkBuf + 2));
+    if (tb_seg == 0) return {};
+    PhysPt base = PhysMake(tb_seg, tb_off);
     int scan_back = std::min<int>(int(tpc), 14);
-    for (int back = 1; back <= scan_back; ++back) {
+    for (int back = 0; back <= scan_back; ++back) {
         uint8_t b = mem_readb(base + PhysPt(tpc - back));
         if (b == 0xF8) {
             std::string choices;
-            for (int k = 1; k < back && k <= 10; ++k) {
+            for (int k = 1; k <= 10; ++k) {
                 uint8_t ch = mem_readb(base + PhysPt(tpc - back + k));
                 if (ch >= 0x21 && ch < 0x7F) choices.push_back(char(ch));
                 else break;
@@ -1378,7 +1381,7 @@ std::string DetectActiveAskChoices() {
             }
             return {};
         }
-        if (b >= 0x80) break; /* Hit another opcode before finding 0xF8 */
+        if (back > 0 && b >= 0x80) break; /* Hit another opcode before finding 0xF8 */
     }
     return {};
 }
@@ -2849,6 +2852,7 @@ bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h) {
                 g_rt.win2_waiting_pause = false;
                 if (!hs.en_keyword.empty()) {
                     unsigned char c = static_cast<unsigned char>(hs.en_keyword[0]);
+                    if (c >= 'a' && c <= 'z') c = static_cast<unsigned char>(c - 'a' + 'A');
                     BIOS_AddKeyToBuffer(c == ' ' ? 0x3920 : uint16_t(c));
                 }
                 return true;

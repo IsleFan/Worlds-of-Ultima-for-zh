@@ -385,6 +385,8 @@ struct RuntimeState {
     int win2_sb_avail_rows = 12;
     bool se_menu_visible = false;
     int se_menu_sel = 0;
+    int se_menu_target = -1;
+    int se_menu_step_cooldown = 0;
     int se_menu_x0 = 0, se_menu_x1 = 0;
     int se_menu_ry0[4] = {0, 0, 0, 0};
     int se_menu_ry1[4] = {0, 0, 0, 0};
@@ -488,6 +490,8 @@ struct RuntimeState {
         launcher_captions.clear();
         se_menu_visible = false;
         se_menu_sel = 0;
+        se_menu_target = -1;
+        se_menu_step_cooldown = 0;
         last_vroomm_talkdr_seg = 0;
         last_vroomm_talkdr_gen = 0;
         vroomm_reload_events = 0;
@@ -1773,6 +1777,19 @@ void CompositeAllOverlays32(
                     g_rt.se_menu_sel = sel_idx;
                     g_rt.se_menu_x0 = px0;
                     g_rt.se_menu_x1 = px1;
+                    /* Paced state-machine stepping for mouse-clicked menu target (survives SAVAGE.EXE FlushKeyboard) */
+                    if (g_rt.se_menu_target >= 0) {
+                        if (g_rt.se_menu_step_cooldown > 0) {
+                            g_rt.se_menu_step_cooldown--;
+                        } else if (sel_idx == g_rt.se_menu_target) {
+                            BIOS_AddKeyToBuffer(0x1C0D); /* Enter */
+                            g_rt.se_menu_target = -1;
+                            g_rt.se_menu_step_cooldown = 0;
+                        } else {
+                            BIOS_AddKeyToBuffer((g_rt.se_menu_target > sel_idx) ? 0x5000 /* Down */ : 0x4800 /* Up */);
+                            g_rt.se_menu_step_cooldown = 2;
+                        }
+                    }
                     for (int i = 0; i < 4; ++i) {
                         int ry0_m = int(kRowY0[i] * sy);
                         int rh_m = int((kRowY1[i] - kRowY0[i] + 1) * sy);
@@ -2675,11 +2692,8 @@ bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h) {
         if (sx >= g_rt.se_menu_x0 && sx < g_rt.se_menu_x1) {
             for (int i = 0; i < 4; ++i) {
                 if (sy >= g_rt.se_menu_ry0[i] && sy < g_rt.se_menu_ry1[i]) {
-                    int diff = i - g_rt.se_menu_sel;
-                    uint16_t step_key = (diff > 0) ? 0x5000 /* Down */ : 0x4800 /* Up */;
-                    int steps = std::abs(diff);
-                    for (int k = 0; k < steps; ++k) BIOS_AddKeyToBuffer(step_key);
-                    BIOS_AddKeyToBuffer(0x1C0D); /* Enter */
+                    g_rt.se_menu_target = i;
+                    g_rt.se_menu_step_cooldown = 0;
                     return true;
                 }
             }

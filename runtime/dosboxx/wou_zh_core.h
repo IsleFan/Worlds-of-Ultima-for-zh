@@ -203,7 +203,7 @@ struct WindowOverlay {
     std::vector<PanelLabelSpan> panel_labels;
 
     void Clear();
-    void AppendLines(const std::vector<StyledLine> &new_lines, bool append_inline_if_short);
+    void AppendLines(const std::vector<StyledLine> &new_lines, bool append_inline_if_short, int max_inline_width_px = 0);
     void ScrollUpOne();
     void UpsertPanelLabel(const PanelLabelSpan &span);
 };

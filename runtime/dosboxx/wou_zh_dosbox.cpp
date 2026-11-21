@@ -1001,11 +1001,23 @@ void HandleConPrintf() {
     /* ---- Window 3: Bottom-right Message Log & Look Combiner ---- */
     if (clip.win_idx == 3) {
         auto commit_log = [&](const std::string &text, SpanStyle st, bool inline_append, bool ends_nl) -> bool {
+            std::string clean = text;
+            bool force_nl = false;
+            while (!clean.empty() && (clean[0] == '\n' || clean[0] == '\r')) {
+                force_nl = true;
+                clean.erase(clean.begin());
+            }
+            if (clean.empty()) {
+                g_rt.win3_last_ended_nl = ends_nl;
+                g_rt.suppress_printf = true;
+                return true;
+            }
             TokenContext empty_ctx;
-            auto runs = ExpandTemplateToRuns(text, empty_ctx, st);
-            CommitResult cr = ValidateAndLayout(runs, WindowInnerWidth2x(3), measurer);
+            auto runs = ExpandTemplateToRuns(clean, empty_ctx, st);
+            int max_w3 = WindowInnerWidth2x(3);
+            CommitResult cr = ValidateAndLayout(runs, max_w3, measurer);
             if (!cr.committed) return false;
-            g_rt.win[3].AppendLines(cr.lines, inline_append);
+            g_rt.win[3].AppendLines(cr.lines, inline_append && !force_nl, max_w3);
             g_rt.win3_last_ended_nl = ends_nl;
             g_rt.suppress_printf = true;
             return true;

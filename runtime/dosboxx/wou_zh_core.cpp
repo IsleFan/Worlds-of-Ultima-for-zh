@@ -896,13 +896,14 @@ void WindowOverlay::Clear() {
     panel_labels.clear();
 }
 
-void WindowOverlay::AppendLines(const std::vector<StyledLine> &new_lines, bool append_inline_if_short) {
+void WindowOverlay::AppendLines(const std::vector<StyledLine> &new_lines, bool append_inline_if_short, int max_inline_width_px) {
     if (new_lines.empty()) return;
     active = true;
     scroll_offset = 0; /* Snap back to live bottom when new lines arrive */
     size_t start_idx = 0;
-    if (append_inline_if_short && !lines.empty() && !new_lines[0].chars.empty()) {
-        /* Append first line inline to current last line if caller explicitly requested inline continuation */
+    if (append_inline_if_short && !lines.empty() && !new_lines[0].chars.empty() &&
+        (max_inline_width_px <= 0 || lines.back().width_px + new_lines[0].width_px <= max_inline_width_px)) {
+        /* Append first line inline to current last line ONLY if it fits within max_inline_width_px */
         auto &last = lines.back();
         last.chars.insert(last.chars.end(), new_lines[0].chars.begin(), new_lines[0].chars.end());
         last.width_px += new_lines[0].width_px;

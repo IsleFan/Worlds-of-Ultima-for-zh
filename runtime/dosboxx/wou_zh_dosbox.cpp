@@ -1265,6 +1265,48 @@ void HandleConPrintf() {
         }
 
         /* Dynamic UI templates */
+        if (fmt == "To ") {
+            if (commit_log("往", SpanStyle::Normal, false, false)) {
+                g_rt.stat_ui_hits++;
+            }
+            return;
+        }
+        if (fmt == "Location: ") {
+            if (commit_log("位置：", SpanStyle::Normal, false, false)) {
+                g_rt.stat_ui_hits++;
+            }
+            return;
+        }
+        if (fmt == "nowhere.\n") {
+            if (commit_log("無處。", SpanStyle::Normal, true, true)) {
+                g_rt.stat_ui_hits++;
+            }
+            return;
+        }
+        if (fmt == "nobody.\n") {
+            if (commit_log("無人。", SpanStyle::Normal, true, true)) {
+                g_rt.stat_ui_hits++;
+            }
+            return;
+        }
+        if (fmt == "%s.\n" && !arg0_s.empty()) {
+            std::string tr = arg0_s;
+            if (g_rt.pack.LookupDirection(arg0_s, tr) ||
+                g_rt.pack.LookupObject(-1, arg0_s, tr) ||
+                g_rt.pack.LookupUi(1, arg0_s, tr) ||
+                g_rt.pack.LookupUi(3, arg0_s, tr)) {
+                if (commit_log(tr + "。", SpanStyle::Normal, !g_rt.win3_last_ended_nl, true)) {
+                    g_rt.stat_ui_hits++;
+                }
+                return;
+            }
+        }
+        if (fmt == "%d " || fmt == "%u ") {
+            uint16_t raw_cnt = mem_readw(sp_pt + 8);
+            int cnt = (fmt == "%d ") ? int(int16_t(raw_cnt)) : int(raw_cnt);
+            commit_log(std::to_string(cnt) + " ", SpanStyle::Normal, !g_rt.win3_last_ended_nl, false);
+            return;
+        }
         if (fmt == "%s can't be used.\n" && !arg0_s.empty()) {
             std::string obj_zh = arg0_s;
             g_rt.pack.LookupObject(-1, arg0_s, obj_zh);
@@ -3084,6 +3126,11 @@ bool U7IsInMapView(int vx, int vy) {
     return (vx >= 8 && vx <= 167 && vy >= 16 && vy <= 159);
 }
 
+bool U7IsOnAvatarTile(int vx, int vy) {
+    /* Active party leader is always centered on map tile (5, 5) = virtual x:[80..95], y:[80..95] */
+    return U7IsInMapView(vx, vy) && ((vx >> 4) == 5) && ((vy >> 4) == 5);
+}
+
 bool U7IsInRightPanel(int vx, int vy) {
     return (vx >= 183 && vx <= 314 && vy >= 6 && vy <= 118);
 }
@@ -3593,11 +3640,12 @@ void WOU_ZH_TickAndDrawU7Mouse32(
         const char *badge = "取消拖曳";
         bool valid_drop = false;
         if (g_rt.u7.drag_start_zone == RuntimeState::U7Zone::Map) {
-            if (U7IsInMapView(c_vx, c_vy)) {
-                badge = "移動至…";
-                valid_drop = true;
-            } else if (U7IsInRightPanel(c_vx, c_vy)) {
+            if (U7IsInRightPanel(c_vx, c_vy) ||
+                (U7IsOnAvatarTile(c_vx, c_vy) && !U7IsOnAvatarTile(s_vx, s_vy))) {
                 badge = "拾取";
+                valid_drop = true;
+            } else if (U7IsInMapView(c_vx, c_vy)) {
+                badge = "移動至…";
                 valid_drop = true;
             }
         } else if (g_rt.u7.drag_start_zone == RuntimeState::U7Zone::EquipInvenSlot) {
@@ -3710,10 +3758,11 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
                         /* Snap map start point to tile center so CmdMove DirOriginX/Y matches cleanly */
                         int cx0 = ((x0 >> 4) << 4) + 8;
                         int cy0 = ((y0 >> 4) << 4) + 8;
-                        if (U7IsInMapView(vx, vy)) {
-                            U7StartMapActionWithWalk(0x326D /* 'm' Move */, cx0, cy0, 1, true, vx, vy);
-                        } else if (U7IsInRightPanel(vx, vy)) {
+                        if (U7IsInRightPanel(vx, vy) ||
+                            (U7IsOnAvatarTile(vx, vy) && !U7IsOnAvatarTile(x0, y0))) {
                             U7StartMapActionWithWalk(0x2267 /* 'g' Get */, cx0, cy0, 1, false);
+                        } else if (U7IsInMapView(vx, vy)) {
+                            U7StartMapActionWithWalk(0x326D /* 'm' Move */, cx0, cy0, 1, true, vx, vy);
                         }
                     } else if (start_zone == RuntimeState::U7Zone::EquipInvenSlot) {
                         if (U7IsInMapView(vx, vy)) {

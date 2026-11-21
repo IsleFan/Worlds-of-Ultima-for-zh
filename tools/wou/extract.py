@@ -304,6 +304,17 @@ _EXCLUDED_INTERNAL_UI_STRINGS = {
 }
 
 
+# Non-displayed internal/C-runtime strings in SAVAGE.EXE / MARTIAN.EXE launchers
+_EXCLUDED_LAUNCHER_STRINGS = {
+    "DCDC", "DISK 1", "DISK 2", "DISK 3", "MThd", "MTrk", "COMPAQ", "PATH",
+    "Domain", "Denormal", "Divide by 0", "Overflow", "Underflow",
+    "Partial loss of precision", "Stack fault", "sqrt", "DOMAIN", "SING",
+    "OVERFLOW", "UNDERFLOW", "TLOSS", "PLOSS", "%s: %s error\n",
+    "SAVAGE EMPIRE (c) 1990 Origin Systems, All Rights Reserved.",
+    "MARTIAN DREAMS (c) 1991 Origin Systems, All Rights Reserved.",
+}
+
+
 def _extract_exe_strings(
     game: str,
     exe_path: Path,
@@ -314,7 +325,9 @@ def _extract_exe_strings(
 ) -> str:
     exe_sha = sha256_bytes(exe_path.read_bytes())
     for es in extract_exe_ui_strings(exe_path):
-        if kind == "game_ui" and es.text in _EXCLUDED_INTERNAL_UI_STRINGS:
+        if (kind == "game_ui" and es.text in _EXCLUDED_INTERNAL_UI_STRINGS) or (
+            kind == "launcher_text" and es.text in _EXCLUDED_LAUNCHER_STRINGS
+        ):
             entries.append(
                 _make_entry(
                     entry_id=f"{game}:{kind}:{scope_tag}:off{es.file_offset:06x}",
@@ -327,13 +340,13 @@ def _extract_exe_strings(
                     context=f"exe:{exe_path.name}:{scope_tag}",
                     exe_sha256=exe_sha,
                     status="EXCLUDED",
-                    notes="Internal engine/debug/asset/DOS-init string (not normal gameplay prose)",
+                    notes="Internal engine/debug/C-runtime/copyright string (not gameplay prose)",
                 )
             )
             continue
         h16 = sha256_text(es.text)[:16]
         p2_zh = ""
-        for win_id in (3, 2, 1):
+        for win_id in (4, 3, 2, 1):
             cand = p2_seed.get(("ui", f"{win_id}:{es.text}"), "") or p2_seed.get(("ui_h", f"{win_id}:{h16}"), "")
             if cand:
                 p2_zh = cand
@@ -353,7 +366,7 @@ def _extract_exe_strings(
                 source_locator={"file": exe_path.name, "file_offset": es.file_offset},
                 source_text=es.text,
                 raw_bytes=es.raw_bytes,
-                runtime_key=f"ui_h\t3:{h16}" if kind == "game_ui" else "",
+                runtime_key=f"ui_h\t{'4' if kind == 'launcher_text' else '3'}:{h16}",
                 context=f"exe:{exe_path.name}:{scope_tag}",
                 exe_sha256=exe_sha,
                 zh_tw=p2_zh,
@@ -477,6 +490,28 @@ def extract_md() -> dict:
     mdtext_path = game_dir / "MDTEXT.LZC"
     for m in read_lzc_archive(mdtext_path):
         txt = m.data.decode("cp437", errors="replace").rstrip("\x00")
+        # Check whether every non-empty UseRead line chunk is covered by ui_h 2:
+        buf = m.data + b"\x00"
+        pos = 0
+        cur = bytearray()
+        chunks = []
+        while pos < len(buf):
+            ch = buf[pos]
+            if ch == 0:
+                if cur:
+                    s = cur.decode("cp437", errors="replace")
+                    if s.strip() and s.strip() != "*":
+                        chunks.append(s)
+                break
+            cur.append(ch)
+            if ch == 10 or len(cur) == 0x50:
+                s = cur.decode("cp437", errors="replace")
+                if s.strip() and s.strip() != "*":
+                    chunks.append(s)
+                cur = bytearray()
+            pos += 1
+        book_zh_parts = [p2_seed.get(("ui_h", f"2:{sha256_text(c)[:16]}"), "") for c in chunks]
+        book_done = bool(chunks) and all(book_zh_parts)
         entries.append(
             _make_entry(
                 entry_id=f"md:book:mdtext:m{m.index:02d}",
@@ -488,7 +523,9 @@ def extract_md() -> dict:
                 runtime_key=f"book\tmdtext:{m.index}",
                 context=f"mdtext:member:{m.index}",
                 exe_sha256=game_exe_sha,
-                status="UNTRANSLATED",
+                zh_tw="".join(book_zh_parts) if book_done else "",
+                status="VERIFIED_IN_GAME" if book_done else "UNTRANSLATED",
+                reviewer="p4-book" if book_done else "",
             )
         )
 
@@ -496,6 +533,9 @@ def extract_md() -> dict:
     scenetxt_path = game_dir / "SCENETXT.LZC"
     for m in read_lzc_archive(scenetxt_path):
         txt = m.data.decode("cp437", errors="replace").rstrip("\x00")
+        slines = [s for s in txt.split("\r\n") if s.strip()]
+        scene_zh_parts = [p2_seed.get(("ui_h", f"4:{sha256_text(s)[:16]}"), "") for s in slines]
+        scene_done = bool(slines) and all(scene_zh_parts)
         entries.append(
             _make_entry(
                 entry_id=f"md:cutscene:scenetxt:m{m.index:02d}",
@@ -507,7 +547,9 @@ def extract_md() -> dict:
                 runtime_key=f"cutscene\tscenetxt:{m.index}",
                 context=f"scenetxt:member:{m.index}",
                 exe_sha256=game_exe_sha,
-                status="UNTRANSLATED",
+                zh_tw="\n".join(scene_zh_parts) if scene_done else "",
+                status="VERIFIED_IN_GAME" if scene_done else "UNTRANSLATED",
+                reviewer="p4-cutscene" if scene_done else "",
             )
         )
 

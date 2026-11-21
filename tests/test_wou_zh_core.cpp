@@ -29,10 +29,16 @@ static void TestSha256AndVersionGuard() {
            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 
     auto se = IdentifySupportedGameExe("19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122");
-    assert(se.matched && se.game_id == "se");
+    assert(se.matched && se.game_id == "se" && !se.is_launcher);
 
     auto md = IdentifySupportedGameExe("c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3");
-    assert(md.matched && md.game_id == "md");
+    assert(md.matched && md.game_id == "md" && !md.is_launcher);
+
+    auto se_l = IdentifySupportedGameExe("764e75a02eb904b5a954706e6fb02c61f29d7f248e8f6dfcc6cbce3be3d5a90e");
+    assert(se_l.matched && se_l.game_id == "se" && se_l.is_launcher);
+
+    auto md_l = IdentifySupportedGameExe("15e781a05d2db61cfc72e6ae5c8d84e16767efd6c0300b2bded69d444828c38c");
+    assert(md_l.matched && md_l.game_id == "md" && md_l.is_launcher);
 
     auto bad = IdentifySupportedGameExe("0000000000000000000000000000000000000000000000000000000000000000");
     assert(!bad.matched);

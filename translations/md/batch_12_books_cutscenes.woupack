@@ -1,0 +1,518 @@
+# WOU_ZH_PACK v1
+@game md
+@exe_sha256 c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3
+# P4 Batch 12 (MD): All 31 MDTEXT.LZC Books/Manuals (ui_h 2:) & All 6 SCENETXT.LZC Cutscenes (ui_h 4:)
+
+# --- MDTEXT.LZC Books & Manuals (331 unique chunks) ---
+ui_h	2:6965288ddf2ff387	md_book_b0_l0	《鬥牛入門》\n
+ui_h	2:a9850b38df36068a	md_book_b0_l2	維多利亞·朵爾 著\n
+ui_h	2:23c3dcc130f04504	md_book_b0_l5	鬥牛包含三大核心原則。\n
+ui_h	2:2cca167c7dbc672b	md_book_b0_l7	我喜歡將它們稱為「勇氣」、「愛」，
+ui_h	2:93fb73e722405447	md_book_b0_l8	以及「真理」。\n
+ui_h	2:f2f76aa4f2c2ef9a	md_book_b0_l10	所謂「勇氣」，便是駕馭內心的恐懼：深信公牛絕不會傷害你。\n
+ui_h	2:83b6eee3cc9e95c3	md_book_b0_l12	所謂「愛」，是對公牛與觀眾同具憐憫之心：
+ui_h	2:9a2fdd3c5a475179	md_book_b0_l13	你必須尊重公牛，所求並非將其毀滅，而是為了帶給
+ui_h	2:dfd0319da746755f	md_book_b0_l14	觀眾精采的娛樂。\n
+ui_h	2:5948ed909808e328	md_book_b0_l16	所謂「真理」，則在於一個關鍵事實：公牛極易分心，
+ui_h	2:f58efcc2a21be4d3	md_book_b0_l17	只要看見揮舞的紅布便會緊追不捨。事實上，
+ui_h	2:293e133a70058a5d	md_book_b0_l18	即使沒有紅布可追，公牛也會衝向眼前任何揮舞的紅色物體。\n
+ui_h	2:2ed199349272a242	md_book_b1_l0	發電系統操作手冊\n
+ui_h	2:be2a5dcbc40d0839	md_book_b1_l2	全新的自動發電系統採用機械火星人進行
+ui_h	2:6d6ae449830d5d9a	md_book_b1_l3	操作，使我們無須頻繁離開陽光照射之地。\n
+ui_h	2:9e632f46748eae6e	md_book_b1_l5	第一具機械火星人名為「柯克」，其任務是
+ui_h	2:5103ddca18937637	md_book_b1_l6	開採煤炭並運回輸送帶。\n
+ui_h	2:370d3f1eab0c3789	md_book_b1_l8	輸送帶會將煤炭送往熔爐室，由第二具
+ui_h	2:102405d48e620977	md_book_b1_l9	名為「斯托克」的機械火星人投入熔爐燃燒。\n
+ui_h	2:f3a4c9c5fe93b0af	md_book_b1_l11	熔爐所需的氧氣取自氧礦採集
+ui_h	2:a8479d7313293f25	md_book_b1_l12	設施，相關說明另載於他處。\n
+ui_h	2:2b74f2c5d5e59eeb	md_book_b1_l14	系統一旦運轉，便只需日常維護；然而，
+ui_h	2:b137d8fdc1e530c6	md_book_b1_l15	由於平時投入熔爐的煤塊過於龐大，
+ui_h	2:f7c828bec8e03e8b	md_book_b1_l16	一般火星人無法搬動，因此若系統
+ui_h	2:6c137bca964a7bbf	md_book_b1_l17	意外停機，必須以人工方式投入數塊較小的煤炭，
+ui_h	2:9638df93000bf935	md_book_b1_l18	方能重新啟動系統。\n
+ui_h	2:f6edc8b9639aee2c	md_book_b2_l0	輸電系統維護手冊\n
+ui_h	2:7209be628a151384	md_book_b2_l2	火星文明的各式機械裝置，皆由中央發電站
+ui_h	2:e35f103968454166	md_book_b2_l3	透過特製高塔無線播送電力來驅動。\n
+ui_h	2:dce32643b1270586	md_book_b2_l5	偶爾，高塔上或架設於各塔之間的播送系統電纜
+ui_h	2:f8a0de9a78125d95	md_book_b2_l6	會因磨損而老化。\n
+ui_h	2:65eedd4e94933475	md_book_b2_l8	這並不會造成太大問題，因為系統本身具備一定的備援設計。
+ui_h	2:0c7bc3a5a06bcd44	md_book_b2_l9	然而，系統一旦停機，便必須緩慢
+ui_h	2:29eca798d83b30c1	md_book_b2_l10	重啟，以免突波瞬間造成整條電纜過載。\n
+ui_h	2:799bb99cf596cbee	md_book_b2_l12	更換單段電纜時無須關閉系統，
+ui_h	2:77f2d5af4bd27517	md_book_b2_l13	但務必做好作業人員與其所用鉗子的絕緣防護，
+ui_h	2:543d17ee819a2ece	md_book_b2_l14	以免觸電身亡。\n
+ui_h	2:fb13c3e9102bf605	md_book_b3_l0	要是有人看到這張紙條，八成是拉斯普丁那個無賴對我下手了。\n
+ui_h	2:178a813cb42f321c	md_book_b3_l2	那傢夥擺出一副高高在上的臭架子，要我交出我的氧礦地圖，
+ui_h	2:6cabcd948f86f8db	md_book_b3_l3	但我早就藏起來了，現在老子就要去給他點顏色瞧瞧！\n
+ui_h	2:cf39a10fd3d564fe	md_book_b4_l0	麥基先生：\n
+ui_h	2:57fec5c4cd31dc59	md_book_b4_l2	倘若你不立刻遵照我的命令，說出你
+ui_h	2:2508c790d809ac14	md_book_b4_l3	取得
+ui_h	2:8083dff4285a3af1	md_book_b4_l4	氧礦的地點，後果將不堪設想。\n
+ui_h	2:b2e41c5c4b2a05e5	md_book_b4_l6	帶著你的地圖，到科普剌塔峽谷中央的洞穴見我！\n
+ui_h	2:3ade6f75b2cc202d	md_book_b4_l8	R.\n
+ui_h	2:2d4f89cc1e3fdfcd	md_book_b5_l0	火星生物誌\n
+ui_h	2:1938ec9a1b3c7a44	md_book_b5_l2	顯然，火星種族屬於某種近似植物的生命形態。除了蠕蟲之外，
+ui_h	2:7787c0dd81a72e54	md_book_b5_l3	這裡似乎從未存在過哺乳類
+ui_h	2:5f0bd6c94888f54d	md_book_b5_l4	或其他動物形態。\n
+ui_h	2:2d9202039066e57d	md_book_b5_l6	植物偶爾會吞噬其他植物，而蠕蟲則幾乎都是
+ui_h	2:4c5fa8be8ef43049	md_book_b5_l7	掠食者。\n
+ui_h	2:6eb6b9f57893a6f3	md_book_b5_l9	火星人的繁衍方式\n
+ui_h	2:5c7a3ea1bb7bcd2c	md_book_b5_l11	顯然出於儀式或生物學上的原因，火星人認為
+ui_h	2:ba40a030674f88b1	md_book_b5_l12	個體所生長的土壤，
+ui_h	2:2d9f34c68c74056a	md_book_b5_l13	在決定其能力方面，至少與遺傳血統
+ui_h	2:c0a317f60910eed0	md_book_b5_l14	同等重要。\n
+ui_h	2:58c4f4fff48a75b9	md_book_b5_l16	探險隊中比我更擅長從文物推敲社會結構的
+ui_h	2:6e918f6e83d809c0	md_book_b5_l17	諸位先生，
+ui_h	2:7a47fac373bd9676	md_book_b5_l18	事實上都深信遺傳血統只決定體能上的
+ui_h	2:ab8976c7235e32eb	md_book_b5_l19	資質，至於心智與精神層面的
+ui_h	2:b7ff932c23b5ddfb	md_book_b5_l20	發展，則幾乎完全源自土壤。\n
+ui_h	2:18c6bc714c318c3f	md_book_b5_l22	我已重建出火星人用來培育自身族人的技術。
+ui_h	2:554c3c935a7c21c4	md_book_b5_l23	他們採取世代交替的繁衍方式，交替歷經固著無知覺的
+ui_h	2:079dc625c79c5fb4	md_book_b5_l24	世代，以及可移動、有知覺的世代。\n
+ui_h	2:67ec1d40bf07303c	md_book_b5_l26	我衷心期盼，無論這支種族遭遇了何種災難，某處仍有種子得以
+ui_h	2:6ecac943a2c57f72	md_book_b5_l27	倖存。\n
+ui_h	2:196feba05ca743c3	md_book_b5_l29	我相信，剛播下的種子會先澆水，接著施以
+ui_h	2:ced4501f810671d1	md_book_b5_l30	氮化合物、磷溶液，以及
+ui_h	2:6546947514af8207	md_book_b5_l31	含鉀混合物來施肥。\n
+ui_h	2:dcb7be769861ae56	md_book_b5_l33	毫不意外，培育年幼火星人的區域受到嚴密保護，
+ui_h	2:06d345a376d1ab5c	md_book_b5_l34	僅限專家進入；不過似乎也流傳著
+ui_h	2:9cba60b14280b34e	md_book_b5_l35	一種信念，認為社群領袖應每隔數日便前來探視
+ui_h	2:52b8e65f0bc6cce6	md_book_b5_l36	發育中的莢果。\n
+ui_h	2:4b5c367992869e57	md_book_b6_l0	《我從未寫過的書》\n
+ui_h	2:3394d42cdfab7f6d	md_book_b6_l2	馬克·吐溫 著\n
+ui_h	2:ae7a3e22211e1531	md_book_b6_l4	這是一本永遠不會出版的書，因為我壓根兒沒寫過它。\n
+ui_h	2:0332ad5533a998a1	md_book_b7_l0	這些計算結果已令我深信不疑——我也確信任何具備智慧的讀者
+ui_h	2:963666a5c12a4f17	md_book_b7_l1	都會信服——在海王星之外的某處，還存在著第九顆行星。\n
+ui_h	2:2ef2adf25c3b4f8c	md_book_b7_l3	因此我別無選擇，唯有親自造訪該處，並帶回
+ui_h	2:e4fad2d54322b1e2	md_book_b7_l4	足以說服世人的證據。\n
+ui_h	2:b909cd3dc20c3292	md_book_b8_l0	《禮儀、紀律與得體舉止》\n
+ui_h	2:f82b97d234992e8b	md_book_b8_l1	米爾德麗德·格蘭茨 著\n
+ui_h	2:23328eee35073466	md_book_b8_l3	「……漿燙得宜的伊頓領，理應挺括而不易折皺或彎曲……\n
+ui_h	2:93bc98a67137f753	md_book_b8_l5	……領巾應繫得緊實，連一根小指也伸不進去……\n
+ui_h	2:b4a0df93f7333b55	md_book_b8_l7	……坐姿端正，雙手交疊……\n
+ui_h	2:101d697b7db1e3f2	md_book_b8_l9	……唯獨身處無人之境時，方可打噴嚏……。」\n
+ui_h	2:71c8a4cce8f0f0cd	md_book_b9_l0	《莎士比亞十四行詩》\n
+ui_h	2:01ee62f8c80a8310	md_book_b9_l2	「吾愛雙眸絕非似烈陽……\n
+ui_h	2:f553983955384748	md_book_b9_l4	……然對天發誓，我認吾愛珍稀無雙，\n
+ui_h	2:93752c53ba16362c	md_book_b9_l6	絕不遜於任何受浮誇比喻所粉飾的佳人。」\n
+ui_h	2:f77a1900545272cb	md_book_b10_l0	《聖誕頌歌》\n
+ui_h	2:7275e6f9cc2463ab	md_book_b10_l1	查爾斯·狄更斯 著\n
+ui_h	2:c23224a8f32e9f87	md_book_b10_l3	這本書講述
+ui_h	2:fd7779ccee53a9d9	md_book_b10_l4	一名守財奴遭到
+ui_h	2:1e6f6502600c76a6	md_book_b10_l5	幽靈糾纏的故事。\n
+ui_h	2:bc4a7ff8dcb89635	md_book_b10_l7	在接連目睹貧困、死亡與自我省悟的
+ui_h	2:b41546c552e454e6	md_book_b10_l8	震撼景象後，他痛改前非。\n
+ui_h	2:1c5e0a2b1d1bbde2	md_book_b10_l10	最後，他與外甥鮑伯一同歡度聖誕節。\n
+ui_h	2:574cac26ae3d8d05	md_book_b11_l0	《劍之
+ui_h	2:792d884c3264d821	md_book_b11_l1	書》\n
+ui_h	2:2b2fb1b9d5b264dd	md_book_b11_l3	理查·伯頓 著\n
+ui_h	2:00f51bbd319de232	md_book_b11_l5	「……我只有一個心願，盼望讀者與評論家能予以成全：那便是對於
+ui_h	2:abb34f38c9d9bfdc	md_book_b11_l6	埃及學中若干『前衛見解』，給予不偏不倚的公正審視……\n
+ui_h	2:fc7fa9d454c86ed5	md_book_b11_l8	……我深信，這門尚處於萌芽階段的學科，
+ui_h	2:595592337d4ece0f	md_book_b11_l9	將會大幅改寫我們幾乎所有關於
+ui_h	2:ff99b02fdc40a30f	md_book_b11_l10	考古歷史的既定認知……。」\n
+ui_h	2:c3381e5dc23832f0	md_book_b12_l0	《埃涅阿斯紀》\n
+ui_h	2:041076026829cab4	md_book_b12_l2	維吉爾 著\n
+ui_h	2:0cb61b4aa4bc3236	md_book_b12_l4	這本書是
+ui_h	2:6fbd3c3343abe77f	md_book_b12_l5	以拉丁文寫成的：\n
+ui_h	2:34f34c461dd960f9	md_book_b12_l7	「……Tantae molis erat Romanam condere gentem.」（建立羅馬民族，竟是如此艱鉅的偉業。）\n
+ui_h	2:f363c3abc16e5333	md_book_b13_l0	Voyage au centre 
+ui_h	2:851005e5ed1bf14e	md_book_b13_l1	de la terre\n
+ui_h	2:8b7bba898aaacaa6	md_book_b13_l3	（《地心
+ui_h	2:9bfe8643545608ac	md_book_b13_l4	歷險記》）\n
+ui_h	2:144230df9cb173c5	md_book_b13_l6	儒勒·凡爾納 著\n
+ui_h	2:2715cd347b0a31fa	md_book_b13_l9	以法文寫成的。\n
+ui_h	2:aa2fe22f634e6189	md_book_b13_l11	這顯然是某種推想科幻小說。\n
+ui_h	2:52f54a95bf2abd00	md_book_b14_l0	《地獄篇》\n
+ui_h	2:e8720ab29e6194b5	md_book_b14_l2	作者：
+ui_h	2:d02e6ccda0b945e0	md_book_b14_l3	但丁·阿利吉耶里\n
+ui_h	2:0c41e49f95fab464	md_book_b14_l5	這本書以義大利文寫成，並附有英文譯本。\n
+ui_h	2:da72f5133d67deab	md_book_b14_l7	故事中，一位詩人展開了一場寓言般的旅程，穿過
+ui_h	2:2594358d411e06e7	md_book_b14_l8	地獄，由宛如繆斯般美好的貝雅特麗齊女士引領前行。\n
+ui_h	2:68f2be273fa44905	md_book_b15_l0	《三劍客》\n
+ui_h	2:ef561a7ca7566077	md_book_b15_l2	大仲馬 著\n
+ui_h	2:5c9f33d8c4fd3f7a	md_book_b15_l4	年輕氣盛的達太安滿懷熱血，渴望加入王后的火槍隊。\n
+ui_h	2:21b63b0729ab5ccd	md_book_b15_l6	波爾托斯、阿多斯與阿拉密斯與他結為摯友，眾人齊心協力
+ui_h	2:0078490e865bac1f	md_book_b15_l7	守護了王后的名譽。\n
+ui_h	2:f300eb23f88b14ea	md_book_b16_l0	《凱薩琳
+ui_h	2:c79d385321b9f128	md_book_b16_l1	大帝：
+ui_h	2:24b8de3f33f11596	md_book_b16_l2	軼聞傳記》\n
+ui_h	2:1095dc01b27222e9	md_book_b16_l4	羅傑·奧庫朗 著\n
+ui_h	2:c0de9016d32febf2	md_book_b16_l6	這本被翻閱多次的書充斥著醜聞與政治權謀。\n
+ui_h	2:23cb980fc0679377	md_book_b16_l8	天真貌美的蘇菲亞長大後，成了
+ui_h	2:55d57fe459fe9a42	md_book_b16_l9	惡名昭彰卻才華洋溢的俄羅斯女沙皇。\n
+ui_h	2:0c15906e3148ea3a	md_book_b17_l0	《亞瑟王之死》\n
+ui_h	2:23fe62cce386236b	md_book_b17_l3	湯瑪斯·馬洛禮爵士\n
+ui_h	2:f8f2a0a7a43b3d61	md_book_b17_l5	這本書廣受歡迎，因為它匯集了大多數關於
+ui_h	2:d44dd566d3b26746	md_book_b17_l6	圓桌武士的諸多傳說。\n
+ui_h	2:7d77dfa62865afaa	md_book_b17_l8	冗長的馬上比武清單與其他枯燥段落，幸好都已
+ui_h	2:eeade3630b05dc3a	md_book_b17_l9	慈悲地刪去了。\n
+ui_h	2:24b6953477861045	md_book_b18_l0	《對數
+ui_h	2:8742a59305ebb3dd	md_book_b18_l1	表》\n
+ui_h	2:912a3fb9c55ec0fc	md_book_b18_l3	查爾斯·巴貝奇 著\n
+ui_h	2:f96995b01b819aa3	md_book_b18_l5	這本藏書竟有作者親筆簽名！題詞寫道：\n
+ui_h	2:7aff3a92e5c7745e	md_book_b18_l6	「致我的摯
+ui_h	2:a481b98827195e70	md_book_b18_l7	友，
+ui_h	2:ca10c5cbdb5d771e	md_book_b18_l8	喬治·皮考克：\n
+ui_h	2:829988dd0d5eff52	md_book_b18_l10	直到我們找到更好的方法為止。\n
+ui_h	2:68f593a2ef5b3222	md_book_b18_l12	查爾斯·巴貝奇，1822年。」\n
+ui_h	2:6b2e4872a8e0e220	md_book_b19_l0	《君王論》\n
+ui_h	2:51c41c9b4a2bcb43	md_book_b19_l2	馬基維利 著\n
+ui_h	2:c09390619eb0cfb0	md_book_b19_l4	這本小書
+ui_h	2:4650e21c1c3acb2c	md_book_b19_l5	似乎是在教導人們
+ui_h	2:96f8dfed0372d817	md_book_b19_l6	如何行事
+ui_h	2:06fa6e36c63c16e5	md_book_b19_l7	冷酷無情。\n
+ui_h	2:b7e42ff663eab48b	md_book_b20_l0	（這卷軸是一冊火星情詩集，作者為
+ui_h	2:637c202daf049120	md_book_b20_l1	查凱特什五世。）\n
+ui_h	2:f6f3909e0fc4cac7	md_book_b20_l3	「小小
+ui_h	2:1516f1a82bc10641	md_book_b20_l4	蝶蛾，\n
+ui_h	2:a03a427edc75f1e8	md_book_b20_l6	輕落我
+ui_h	2:43441af95e08abe7	md_book_b20_l7	肩頭，\n
+ui_h	2:7ea3ad7b24a41395	md_book_b20_l9	輕訴我愛意，\n
+ui_h	2:cf7ecc1d8044b4a9	md_book_b20_l11	隨你雙翼
+ui_h	2:cccebbcfd0a00663	md_book_b20_l12	輕顫；\n
+ui_h	2:5b7e7a5b1c3fa3a4	md_book_b20_l14	將我誓言
+ui_h	2:67621cc9bb3cbca5	md_book_b20_l15	灑落她身畔，\n
+ui_h	2:a34fee9178a2522c	md_book_b20_l17	連同深情一吻。」\n
+ui_h	2:8464bba946895cd1	md_book_b21_l1	希臘盆地的凱特沙夫。）\n
+ui_h	2:0f9d22d8bf587afb	md_book_b21_l3	「藍白色的
+ui_h	2:549a046b17a4a6d5	md_book_b21_l4	行星向你
+ui_h	2:7c9e29270102e0cf	md_book_b21_l5	展露微笑。\n
+ui_h	2:e19f6ed96f292002	md_book_b21_l7	太陽溫暖著你，
+ui_h	2:1aed4585a555bfef	md_book_b21_l8	閃耀光芒。\n
+ui_h	2:11a540629f03b8d3	md_book_b21_l10	高懸天際的
+ui_h	2:300f3ab785d0ae33	md_book_b21_l11	雙月，\n
+ui_h	2:bf208e29eb9a6099	md_book_b21_l13	亦降下
+ui_h	2:0528e2a764c14006	md_book_b21_l14	它們的
+ui_h	2:7c57a1a662f5a1ce	md_book_b21_l15	祝福，\n
+ui_h	2:1a368c5751282ed5	md_book_b21_l17	而我舉杯，
+ui_h	2:de2f1c5a0fc59db0	md_book_b21_l18	敬你的火星
+ui_h	2:548c9d592679f7da	md_book_b21_l19	之夢。」\n
+ui_h	2:5616d68f356fec75	md_book_b22_l0	（這卷軸記載了一座名為「月語者」的林叢之培育傳統與
+ui_h	2:9c73fa1baffea728	md_book_b22_l1	儀式；
+ui_h	2:b7c4a7219d51e85b	md_book_b22_l2	該林叢顯然在某場災難後併入了這座林叢。）\n
+ui_h	2:f525d1f3eac535c8	md_book_b22_l4	月語者的傳統，是在剖開莢果之前務必先將它
+ui_h	2:89f65a830ff3aabc	md_book_b22_l5	自母株剪下，並從果蒂至果尖以單一刀勢
+ui_h	2:8eeca7b3a4b76924	md_book_b22_l6	劃開莢果。\n
+ui_h	2:1fb941fc5ec451e1	md_book_b22_l8	由於我們的舊傳統是將莢果留在母株上，並以
+ui_h	2:9a7bb3b3e5f192d9	md_book_b22_l9	斬蟲劍將其剖開（這對月語者而言自然是莫大禁忌，
+ui_h	2:43c9b976b80a0811	md_book_b22_l10	也是他們選擇併入我們時唯一引發嚴重分歧之處），
+ui_h	2:3fe480fdcc6c3eea	md_book_b22_l11	因此雙方折衷的新傳統，是改用一般
+ui_h	2:bb4d6b89711b6d56	md_book_b22_l12	儀式割莢刀，但仍將莢果留在母株上。\n
+ui_h	2:697576be9c2fe51f	md_book_b23_l0	（這卷軸是一篇探討火星珠寶習俗「人類學」歷史的
+ui_h	2:fe1cb6af2d940dfe	md_book_b23_l1	論述。）\n
+ui_h	2:b824d628fc0740af	md_book_b23_l3	自火星文明伊始，珠寶便一直是特別與雌性相關［譯作「陰柔」
+ui_h	2:82102959e34b4d62	md_book_b23_l4	並不恰當］的裝飾品。\n
+ui_h	2:ea3fff41d2442d2d	md_book_b23_l6	早期作品在外形上極為寫實地酷似可移動雌性
+ui_h	2:310d8a8d575618fe	md_book_b23_l7	火星人的花朵，據信是頒予那些種子獲選用以繁衍林叢者的
+ui_h	2:b728dc1b4654fa52	md_book_b23_l8	榮譽徽章。\n
+ui_h	2:1e00df52bebc4ea2	md_book_b23_l10	後期的珠寶
+ui_h	2:d9c2cdf1c0cf6daa	md_book_b23_l11	則保留了較具
+ui_h	2:acfb8f67870453dd	md_book_b23_l12	象徵意義的
+ui_h	2:d10157d498ba8485	md_book_b23_l13	花卉意象，
+ui_h	2:476ac976c86c342f	md_book_b23_l14	並衍生出
+ui_h	2:b740b7a762104fc5	md_book_b23_l15	各式各樣的
+ui_h	2:34def884baf59e67	md_book_b23_l16	其他涵義，
+ui_h	2:5271fbff2e729fb5	md_book_b23_l17	在許多方面
+ui_h	2:7e7c950419ec4e22	md_book_b23_l18	都與地球上的
+ui_h	2:64b44cddca0d37a8	md_book_b23_l19	珠寶習俗頗為相似。\n
+ui_h	2:f4e8099c9ff2dc84	md_book_b24_l0	（這卷軸似乎出自早期針對各種漿果心靈效應的
+ui_h	2:8b76efe6c208b83f	md_book_b24_l1	研究紀錄。）\n
+ui_h	2:22ec206f10f2d8ee	md_book_b24_l3	其中有一種紫色的漿果品種，始終展現出能賦予
+ui_h	2:8bafc2869717b6e9	md_book_b24_l4	強大念力的特性——也就是能夠遠距離拾取、
+ui_h	2:09f0da04c5dfb407	md_book_b24_l5	丟棄、移動及使用物品的能力。\n
+ui_h	2:eb9da189a1f12206	md_book_b24_l7	文中還提及幾種你較難以辨識的品種，能賦予
+ui_h	2:7b36335dd3bc8d41	md_book_b24_l8	靈視能力（無須光線、亦不受不透明物體阻隔，
+ui_h	2:3501c9fc8fc7765a	md_book_b24_l9	便能感知或「看見」周遭全景的能力）。\n
+ui_h	2:a1eeab5e6c609c81	md_book_b24_l11	此外也提到某些品種具有劇毒，
+ui_h	2:abc3ea3c59a6115a	md_book_b24_l12	曾導致許多火星人必須
+ui_h	2:60495b69883eb7cb	md_book_b24_l13	住院治療，甚至出現少數死亡案例。\n
+ui_h	2:836241e0898d57ab	md_book_b25_l0	《最初的林叢》［顯然是一則火星神話］\n
+ui_h	2:03149d5f99ea988f	md_book_b25_l2	最初的火星人，是太陽與藍綠色行星［地球？］相愛所結出的
+ui_h	2:b368a8d3313a6613	md_book_b25_l3	果實。\n
+ui_h	2:c5b688ac216a3348	md_book_b25_l5	在太陽某次長久遠行期間，行星因思念愛人而綻放花朵，
+ui_h	2:08ce761c2e6a89cf	md_book_b25_l6	將種子灑落在火星大地上。\n
+ui_h	2:7e6a7c4907ea453d	md_book_b25_l8	這些種子生根成長，結出孕育初代培育者、初代採集者、
+ui_h	2:820d9b9fcc9e8aa8	md_book_b25_l9	初代植樹師，以及理所當然的
+ui_h	2:034e8e1b9f6bdb76	md_book_b25_l10	初代農藝師之莢果。\n
+ui_h	2:9027fbe7d4b5d13d	md_book_b25_l12	關於這些職責的知識與神聖起源，是由神聖雙親
+ui_h	2:8df073eccfc38c7d	md_book_b25_l13	連同遠古時節溫暖著火星的燦爛陽光，
+ui_h	2:a75d88ecc3abf2f7	md_book_b25_l14	一同賜予最初的林叢。\n
+ui_h	2:a88878ef092338a9	md_book_b25_l16	雙月嫉妒這對更偉大神祇的後裔，於是創造出蠕蟲來啃食
+ui_h	2:14b2270a52642de6	md_book_b25_l17	他們的種子與莢果。\n
+ui_h	2:bd417c1e17937781	md_book_b25_l19	最初的林叢因而明白必須開創新的職責；初代農藝師與
+ui_h	2:fa62f80bda884abd	md_book_b25_l20	初代植樹師英勇的後代
+ui_h	2:693efc373f67077e	md_book_b25_l21	成為了初代滅蟲者，而在走遍火星、鑽研蠕蟲習性的途中，
+ui_h	2:827a0358dff8cb12	md_book_b25_l22	又開創了
+ui_h	2:ad6a3b4634d93a03	md_book_b25_l23	探索者一職。\n
+ui_h	2:a6a328c55a181e6f	md_book_b25_l25	初代培育者在最初林叢的聖土周圍築起高牆，擋住小型蠕蟲，
+ui_h	2:d9bbabeb0498e5c4	md_book_b25_l26	與此同時，
+ui_h	2:3b2e69f6cc9eaa22	md_book_b25_l27	初代探索者則斬殺了體型更龐大的蠕蟲。\n
+ui_h	2:924ce6d6d1fa63f5	md_book_b26_l0	《藍色行星的遠去》［顯然是一則火星神話］\n
+ui_h	2:5a57914746ea6b0a	md_book_b26_l2	在火星尚且年幼、太陽與藍綠色行星剛剛賦予最初林叢生命之際，
+ui_h	2:2d3f3c8abf02f5c7	md_book_b26_l3	雙月見創造蠕蟲未能
+ui_h	2:49ec37412a16762f	md_book_b26_l4	毀滅神祇的後裔，
+ui_h	2:6b8e49af68a64303	md_book_b26_l5	便另謀
+ui_h	2:f7a27397f81266fd	md_book_b26_l6	毒計。\n
+ui_h	2:d9026803004fd01e	md_book_b26_l8	由於太陽必須巡行天際、照料其他子嗣，
+ui_h	2:0992bcaaa1685257	md_book_b26_l9	邪惡的雙月便趁他不在時，
+ui_h	2:400baa0a1bf0159b	md_book_b26_l10	對行星發動襲擊。\n
+ui_h	2:469c4fd51fdf9952	md_book_b26_l12	其中一顆月亮以一則精妙繁複的故事——講述在星辰之間編織
+ui_h	2:d4f2db1b6bd28bc2	md_book_b26_l13	巨網的奇異生靈——分散她的注意力；
+ui_h	2:023454037a225b9d	md_book_b26_l14	另一顆月亮則蒐集巨石，自天際朝火星
+ui_h	2:0eea98ca5a4838fa	md_book_b26_l15	猛然擲下。\n
+ui_h	2:476679c77d340b1c	md_book_b26_l17	偉大的行星目睹巨石重擊她摯愛的火星，頓時勃然大怒，
+ui_h	2:3ead15cb51571b76	md_book_b26_l18	傾盡全力朝較小的月亮
+ui_h	2:7c9fabf7a8c46f58	md_book_b26_l19	吹出一口狂風。\n
+ui_h	2:89b808ce6e791923	md_book_b26_l21	較小的月亮被吹得繞著火星疾速飛旋，再也無法
+ui_h	2:a09918ecddd5b639	md_book_b26_l22	慢下來。\n
+ui_h	2:dd1d1af09a2761c3	md_book_b26_l24	然而這股氣息的反作用力，也將行星自身推離火星遠方，從此再也無法
+ui_h	2:0c8f094bd20c1d62	md_book_b26_l25	歸來。\n
+ui_h	2:3b0b90c9b78795a4	md_book_b26_l27	太陽歸來後，為了摯愛的子嗣遇襲以及與她天各一方之仇，
+ui_h	2:99a3f9fc08295b62	md_book_b26_l28	憤而向較大的月亮
+ui_h	2:5a9d6c9128831d42	md_book_b26_l29	展開復仇。\n
+ui_h	2:32610f9f94f639e6	md_book_b26_l31	較大的月亮在太陽面前倉皇逃竄，越奔越快；太陽強而有力的雙臂
+ui_h	2:59265edf42338e62	md_book_b26_l32	步步重擊，
+ui_h	2:d8e259c04ff8601f	md_book_b26_l33	每邁出一步便從它身上劈落大塊碎岩。\n
+ui_h	2:7709c9d4f257c204	md_book_b26_l35	最終這顆月亮逃脫了太陽的怒火，卻是以比它兄弟被吹飛時
+ui_h	2:2797c9e862d1a50a	md_book_b26_l36	更加飛快的速度狂奔不止，
+ui_h	2:ec02313612f1b911	md_book_b26_l37	且在太陽連番重擊之下，身形已削落得比它兄弟
+ui_h	2:c79d22d3f6e42b69	md_book_b26_l38	還要渺小。\n
+ui_h	2:f841680eb836f096	md_book_b27_l0	（這卷軸記載了火星工業革命的歷史。）\n
+ui_h	2:b8943d5b271edb1d	md_book_b27_l2	火星人從未忘懷將自身星球視為諸神愛之花園的意象，
+ui_h	2:d1902f22c28cdd9b	md_book_b27_l3	即便後來他們開始基於理性而屏棄古老神話，亦是如此。\n
+ui_h	2:a15f8f62253cfb10	md_book_b27_l5	（顯然，火星林叢透過土壤傳承的強烈祖先記憶，
+ui_h	2:f7adef1454583bc7	md_book_b27_l6	催生出某種耐人尋味的張力，那是傳統較為薄弱且間接的
+ui_h	2:9257db1a1249e272	md_book_b27_l7	人類所無法體會的。）\n
+ui_h	2:052a0df33010a01a	md_book_b27_l9	當工業技術開始萌芽，在火星地表興建
+ui_h	2:19c48ef69b0b6e04	md_book_b27_l10	機械與熔爐的作法觸犯了這種美學情懷，
+ui_h	2:99d08588ff73619b	md_book_b27_l11	喚起了一則關於邪惡力量向星球投擲巨石的古老神話
+ui_h	2:1568f9a29e6a5f57	md_book_b27_l12	（本卷僅略微提及）。\n
+ui_h	2:7bb5f0f74305a108	md_book_b27_l14	於是族人決定將所有機械轉移至地底，並
+ui_h	2:a50f67861949ce1f	md_book_b27_l15	研製機械火星人，好在那片酷烈無光的地底世界中
+ui_h	2:d65104b66edd8f4e	md_book_b27_l16	負責維護運轉。\n
+ui_h	2:77b378474d99581d	md_book_b27_l18	凡非得設於地表的裝置，皆盡可能造得
+ui_h	2:86a6233eb03d2484	md_book_b27_l19	優雅而不突兀，並由地底所產生、
+ui_h	2:661b7227cc2a8f08	md_book_b27_l20	再以無線方式播送的電力來驅動。\n
+ui_h	2:896b6ac209b02571	md_book_b28_l0	這冊卷軸記載了約五百座火星林叢的系譜。\n
+ui_h	2:eae0e6824aadfdc7	md_book_b28_l2	凡是林叢因規模過大而決定分枝獨立的案例，
+ui_h	2:b7a9ba8f187a30f5	md_book_b28_l3	其確切原委皆逐一詳實記錄。\n
+ui_h	2:ab242754839390f9	md_book_b28_l5	卷中也收錄了少數因天災（以及唯一一次政治動盪）
+ui_h	2:11e9072548119e6a	md_book_b28_l6	導致某座林叢無以為繼而併入他處的實例，但記載這類
+ui_h	2:dee0d0b41160b29a	md_book_b28_l7	災難的具體細節，顯然被視為禁忌。\n
+ui_h	2:11e85f3a4b5b3f0f	md_book_b29_l0	（這卷軸似乎收錄了夢境機研發初期的
+ui_h	2:a57d5b96a3590484	md_book_b29_l1	研究筆記。
+ui_h	2:fc4b01d864491f40	md_book_b29_l2	不知何故，當中並未包含後期的任何進展。）\n
+ui_h	2:865ad90eefd601c0	md_book_b29_l4	夢境機的研究源自對「身心問題」的探索；
+ui_h	2:c122d9d9e97d9c88	md_book_b29_l5	對火星人而言，這是一道生物學課題，而非哲學命題。\n
+ui_h	2:f90af0ffc57d4d42	md_book_b29_l7	火星人純粹體能上的能力來自遺傳血統；
+ui_h	2:2e321678d885f5fc	md_book_b29_l8	因此體魄出眾的火星人與林叢所產下的種子，向來備受
+ui_h	2:e9fb1f2d7f3284bd	md_book_b29_l9	農藝師與培育者珍視。\n
+ui_h	2:5c5109e4ae3e91f1	md_book_b29_l11	至於記憶、火星文化知識、各林叢歷史等無形資產，
+ui_h	2:4440bac489685701	md_book_b29_l12	則源自孕育莢果的土地，以及用作覆土養分的
+ui_h	2:aa847f89dd32f700	md_book_b29_l13	落葉、蛻落組織與逝者遺骸。\n
+ui_h	2:723b91f1b1247758	md_book_b29_l15	研究者所提出的疑問，在於個體性格與
+ui_h	2:f7b943d8770e1d39	md_book_b29_l16	獨特特質如何形成，以及為何生長於同一片土壤中的
+ui_h	2:5c0a74c3c157253a	md_book_b29_l17	同林族人，某些個體對特定記憶的印象會比他人
+ui_h	2:f5be1ef97ac8b7c3	md_book_b29_l18	更加鮮明。\n
+ui_h	2:f903426a7984485c	md_book_b29_l20	在這項早期研究中，學者發現了一種心靈流體——
+ui_h	2:d045686aea416614	md_book_b29_l21	類似燃素、光以太或電流——它能承載
+ui_h	2:2c004d0ea70623ce	md_book_b29_l22	心智能力與思緒。\n
+ui_h	2:7b5813922098c4d2	md_book_b29_l24	某些植物與植動物會吸引此種流體或與之互動，
+ui_h	2:b9ee30381bf5d845	md_book_b29_l25	尤其是其他學者正在研究、能賦予心靈異能的
+ui_h	2:1003feb9a869786f	md_book_b29_l26	那些漿果。\n
+ui_h	2:e1ac18c3cb7b59bc	md_book_b29_l28	研究的目標是開發出一台機器，能夠將這股「靈質以太」中的
+ui_h	2:8224d59f51d39a70	md_book_b29_l29	紋理結構完整地自活體火星人體內提取，
+ui_h	2:1f2c6b2ef7bb30bc	md_book_b29_l30	或在活體火星人之間進行轉移。\n
+ui_h	2:7ff52e9c1aa70cdb	md_book_b30_l0	《運河蠕蟲問題》\n
+ui_h	2:31b0d98fc63990ba	md_book_b30_l2	（這是一篇探討某種棘手蠕蟲的論文；這種蠕蟲
+ui_h	2:56768c163f01f4b1	md_book_b30_l3	迅速適應了新建成的火星運河系統。文中並未提出
+ui_h	2:88fdb8d2b7bf230b	md_book_b30_l4	解決方案。\n
+ui_h	2:73e119e12e4fa527	md_book_b30_l6	運河與蓄水池形成了遠超火星自然規模的大型水體，
+ui_h	2:aeefdd2722910726	md_book_b30_l7	為這種原本僅能勉強維生的蠕蟲，
+ui_h	2:13e4275d1f1c20c3	md_book_b30_l8	提供了完美的棲息地。\n
+ui_h	2:59c392ae95994296	md_book_b30_l10	這種生物雖具移動能力，卻也有固著階段。作者
+ui_h	2:5b9d57ca0425da76	md_book_b30_l11	推測，運河蠕蟲或許也擁有原本唯獨有知覺的火星人才具備的
+ui_h	2:3d0ccb0c122b21cb	md_book_b30_l12	二階段繁衍模式，但並未得出
+ui_h	2:868552b8ca2eeba0	md_book_b30_l13	確切結論。）\n
+
+# --- SCENETXT.LZC Intro, Credits, Creation & Endgame Cutscenes (179 unique lines) ---
+ui_h	4:9f75d4929fea1378	md_scene_s0_l1	請進。
+ui_h	4:91dc9413282cd74b	md_scene_s0_l2	史派克特博士！你好。\n有什麼事嗎？
+ui_h	4:f339980edbe45f17	md_scene_s0_l3	不是你找我來的嗎？\n我收到一封電報，催促我立刻趕來……
+ui_h	4:f7fafa6f09d976bf	md_scene_s0_l4	我從沒給你發過任何電報。\n也許你那位朋友能解釋這件事。
+ui_h	4:2ff3cdce041c72a1	md_scene_s0_l5	朋友？我是一個人來的……
+ui_h	4:3309dbf08cc2d53e	md_scene_s0_l6	向你致意，聖者。還有史派克特博士。
+ui_h	4:b130cf0bd1e2f167	md_scene_s0_l7	我帶來了某些你們必定會極感興趣的東西……
+ui_h	4:15d49b6bdf128fa8	md_scene_s0_l8	嗯？幾張文件、一張地圖，還有一本書……\n……是關於月之球的！
+ui_h	4:81c684639cdd13e9	md_scene_s0_l9	你們必須抓緊時間……你的世界與我的世界裡\n最傑出的心靈，都正仰賴你們相救。
+ui_h	4:428c1fa497e22b9b	md_scene_s0_l10	那麼，好吧。\n我們來看看手頭有些什麼線索……
+ui_h	4:d2bea278de2ca962	md_scene_s0_l11	博士，照片裡是你和我，還有西格蒙德·佛洛伊德。\n這張照片少說也有一百年歷史了！
+ui_h	4:37d7b9ea619a5597	md_scene_s0_l12	左邊那位則是發明家尼古拉·特斯拉。
+ui_h	4:e6da2ff84d21eec3	md_scene_s0_l13	這一切究竟代表什麼意思？
+ui_h	4:f1fb51feb6377f18	md_scene_s0_l14	我也說不準，博士，但我建議我們照著地圖去一探究竟。
+ui_h	4:952b732dc319bab6	md_scene_s1_l1	看來地圖沒錯……特斯拉當年的確在這裡有座實驗室。
+ui_h	4:fbb854d17ba49cad	md_scene_s1_l2	我們該從何開始？
+ui_h	4:01c0e3966d75367d	md_scene_s1_l3	書上說，你必須面朝方位角 37 度的方向。
+ui_h	4:71676ff0a799b7df	md_scene_s1_l4	我給你的羅盤帶在身上嗎？
+ui_h	4:28a0084d804c0c21	md_scene_s1_l5	就在這兒，博士。
+ui_h	4:c1c48013bc6e5147	md_scene_s1_l6	現在，把月之球朝前方八英尺處拋出。
+ui_h	4:e59f364e62407e88	md_scene_s1_l7	不知道這會通往何處……
+ui_h	4:4393196db3e7feba	md_scene_s1_l8	如果這些指示無誤，它將通往 1895 年的同一個地點。
+ui_h	4:508b92b2d26705ab	md_scene_s1_l9	我們出發吧，博士？
+ui_h	4:a8894e8f02d55970	md_scene_s2_l1	特斯拉先生，您還沒準備好嗎？
+ui_h	4:d9d27fa312f19b24	md_scene_s2_l2	快了，佛洛伊德博士，快了。電磁加速器必須先妥善校準。
+ui_h	4:a322134496bcf285	md_scene_s2_l3	我的天啊！
+ui_h	4:c11d0ed0fadba88b	md_scene_s2_l4	史派克特！月之球奏效了！\n我們到了！
+ui_h	4:e35fa3e590e3010c	md_scene_s2_l5	特斯拉先生，我是約翰·史派克特博士，我這位朋友是聖者。
+ui_h	4:abf5c3bc831490d6	md_scene_s2_l6	我們歷經了相當遙遠的……「距離」……只為將這封信帶給您。
+ui_h	4:17fa8a015c79da66	md_scene_s2_l7	信上說，兩位先生來自未來，是為了協助我們的任務而來。
+ui_h	4:1125b2c9b5339413	md_scene_s2_l8	他們說不定是無政府主義者，企圖破壞我們的探險行動……
+ui_h	4:6b78375981102b45	md_scene_s2_l9	……用舞台魔術故弄玄虛，好掩飾他們潛入的把戲。
+ui_h	4:ac733ee278634cf9	md_scene_s2_l10	他們究竟是不是偷溜進來的，\n查證起來再簡單不過……\n蓋瑞特先生！
+ui_h	4:cd1c11bbb35f258d	md_scene_s2_l11	這兩位是打哪兒冒出來的？\n怎麼溜進這兒的？
+ui_h	4:6d22cbbf726112d1	md_scene_s2_l12	既然他們並未經過你身邊走進來，\n那就必然是從未來抵達的。
+ui_h	4:80b59baac141d9ca	md_scene_s2_l13	什麼？你竟相信這種來自未來的無稽之談，\n只因為他們成功躲過了你的牛仔守衛？
+ui_h	4:70d688e3de573639	md_scene_s2_l14	其實，布拉德，最令人信服的理由是這張紙條。
+ui_h	4:6eb3c3dc63f5a68b	md_scene_s2_l15	喔？那麼，這張極具說服力的紙條究竟是誰寫的？
+ui_h	4:b6aaf9a9bf97c2a1	md_scene_s2_l16	是我寫的，博士。或者該說，是我「將來」會寫的。\n我向您保證，這簽名千真萬確。
+ui_h	4:a95962c0f9838ab2	md_scene_s2_l17	特斯拉先生，或許您可以為我們說明一下這趟任務。
+ui_h	4:18bbd29c7aa6decc	md_scene_s2_l18	兩年前，帕西瓦爾·羅威爾籌組了一支科學探險隊前往探索火星……
+ui_h	4:5d670d360106440b	md_scene_s2_l19	……但他的隊伍已經超過一年未曾向地球發送訊號了。
+ui_h	4:30dbaeb8ca9ed546	md_scene_s2_l20	我們此行的目的，正是要查明那支探險隊究竟遭遇了什麼事。
+ui_h	4:66d4de9babe88661	md_scene_s2_l21	而這位是我們隊伍的最後一名成員。
+ui_h	4:e5460eac255df39c	md_scene_s2_l22	奈莉·布萊小姐，\n為您介紹史派克特博士與聖者，\n二位將與我們一同踏上這場冒險。
+ui_h	4:fb1bff3ec9d3d488	md_scene_s2_l23	很高興認識二位。
+ui_h	4:192e9180832bc842	md_scene_s2_l24	幸會，布萊小姐。
+ui_h	4:297bbd8f4d1027be	md_scene_s2_l25	現在，請各位進入太空艙就座，我們啟程的時刻到了。
+ui_h	4:122348ecc657f21a	md_scene_s2_l26	聖者閣下、史派克特博士，二位若還有任何疑問，等我們抵達火星後，我很樂意一一解答。
+ui_h	4:c5129494e69b8f15	md_scene_s3_l0	當你找回的燃素礦裝填進太空艙時，傑克·西格爾前來向你道賀。
+ui_h	4:be7de8d2f14f895b	md_scene_s3_l1	不久後，返回地球的一切準備皆已就緒。
+ui_h	4:c2bb1249865f687b	md_scene_s3_l2	又一場地震撼動了整顆星球，你的太空艙自奧林帕斯山內的巨砲轟然升空。
+ui_h	4:89e910042e7978f1	md_scene_s3_l3	數日後，太空艙濺落於大西洋海面。
+ui_h	4:7400fce6eb19ce18	md_scene_s3_l4	一艘路過的船隻救起了你與火星探險隊的其餘生還者。
+ui_h	4:eefa2998afbdd6fe	md_scene_s3_l5	隨著火星探險隊平安歸來的消息傳開，你與博士被世人譽為英雄。
+ui_h	4:ee6a57b3ab66b257	md_scene_s3_l6	臨行之前，你與特斯拉、佛洛伊德及火星上的諸位夥伴一同合影留念。
+ui_h	4:c3077c98797e0ce7	md_scene_s3_l7	剎那間你恍然大悟——近一個世紀之後，送到你家中的正是這張照片！
+ui_h	4:70d2648f759bb52e	md_scene_s3_l8	然而，早於你在二十世紀末受到召喚之前……
+ui_h	4:3d3ff4710982353b	md_scene_s3_l9	……紅色星球上狂暴的沙塵暴，便早已抹去火星文明的一切痕跡。
+ui_h	4:c149bc14e45c0d92	md_scene_s4_l0	遊戲總監
+ui_h	4:04bdaaebd7aa36a8	md_scene_s4_l1	  Jeff George
+ui_h	4:f167f5c2be7da876	md_scene_s4_l3	創意總監
+ui_h	4:e070175233571793	md_scene_s4_l4	  Richard Garriott
+ui_h	4:98ee4021c6f1b0e4	md_scene_s4_l6	製作人
+ui_h	4:718f0da0ddea29f5	md_scene_s4_l7	  Warren Spector
+ui_h	4:aac9ba3b3fedf2b6	md_scene_s4_l9	執行製作人
+ui_h	4:ea464f461265d879	md_scene_s4_l10	  Dallas Snell
+ui_h	4:e6aba2bd5a6b0b7e	md_scene_s4_l12	程式設計
+ui_h	4:f3137f17ec25580d	md_scene_s4_l13	  Mike McShaffry
+ui_h	4:03c0a3b2a3dfe08f	md_scene_s4_l14	  Paul Meyer
+ui_h	4:e577d986fadc6d28	md_scene_s4_l15	  Bob Quinlan
+ui_h	4:a03bd0ed13ffadab	md_scene_s4_l17	《創世紀》遊戲系統
+ui_h	4:f327843964e92aae	md_scene_s4_l18	  Cheryl Chen
+ui_h	4:fcdec45606d6c0cf	md_scene_s4_l19	  John Miles
+ui_h	4:dfdb73925eb4d438	md_scene_s4_l20	  Herman Miller
+ui_h	4:2a07147d695c2311	md_scene_s4_l21	  Gary Scott Smith
+ui_h	4:228a704087074570	md_scene_s4_l23	世界觀建構
+ui_h	4:c3253c0f4afc4a1d	md_scene_s4_l24	  Philip Brogden
+ui_h	4:a14bac75fafd623a	md_scene_s4_l26	劇本與對話
+ui_h	4:5da9d804aca21e35	md_scene_s4_l27	  Beth Miller
+ui_h	4:1f2e915ba33bcbdb	md_scene_s4_l28	  Raymond Benson
+ui_h	4:89f1894bdaf1c0cc	md_scene_s4_l29	  Steve Cantrell
+ui_h	4:d1f56c0f51d0e5da	md_scene_s4_l30	  'Manda Dee
+ui_h	4:dc20edd79648a98e	md_scene_s4_l33	電腦美術
+ui_h	4:56e1a1bcd1adc3b9	md_scene_s4_l34	  Jeff Dee
+ui_h	4:7a966d99406f2fc7	md_scene_s4_l35	  Keith Berdak
+ui_h	4:e6945c9bcc3a8d32	md_scene_s4_l36	  Daniel Bourbonnais
+ui_h	4:00567ca6cd5261e2	md_scene_s4_l38	  Karl Dolgener
+ui_h	4:472a21b7e746a618	md_scene_s4_l40	音樂配樂
+ui_h	4:3c4098b875ae5744	md_scene_s4_l41	  George Alistair Sanger
+ui_h	4:f478afe9fa465df3	md_scene_s4_l42	  Dana Glover
+ui_h	4:fdfa8d7ce6766518	md_scene_s4_l43	  Tom Hollingshead
+ui_h	4:de7b57b57b05d020	md_scene_s4_l45	音效設計
+ui_h	4:d44379d1dd056dc0	md_scene_s4_l46	  Marc Schaefgen
+ui_h	4:49252934c11d1f7a	md_scene_s4_l48	品質保證
+ui_h	4:be93993b0964c0dd	md_scene_s4_l49	  Scott Shelton
+ui_h	4:9c187c992cf1f7b8	md_scene_s4_l50	  Ken Demarest III
+ui_h	4:319eabd8cc2ffbb0	md_scene_s4_l51	  Scott Hazle
+ui_h	4:025b1b34c3b600c8	md_scene_s4_l52	  Lyle Mackey
+ui_h	4:46c35e1d855a38e6	md_scene_s4_l53	  Joel Manners
+ui_h	4:abde4a2dc89a8be8	md_scene_s4_l54	  Ben Potter
+ui_h	4:3c3cc4dc71dc05ac	md_scene_s4_l55	  Kevin Potter
+ui_h	4:690cc2f0836f5be3	md_scene_s4_l56	  Bob Shelton
+ui_h	4:ce4841589c8f5a19	md_scene_s4_l57	  Jeff Shelton
+ui_h	4:9ecb27f08d643fb9	md_scene_s4_l58	  Mark Vittek
+ui_h	4:6eadd8226a0b40e2	md_scene_s4_l59	  Kirk Winterrowd
+ui_h	4:22adc6e0fa343547	md_scene_s4_l61	封面繪製
+ui_h	4:a785e22878c21ff3	md_scene_s4_l62	  Denis Loubet
+ui_h	4:613634acece6e01a	md_scene_s4_l64	說明手冊
+ui_h	4:f8e930b90e2aa501	md_scene_s4_l67	手冊插畫
+ui_h	4:86400481efc63787	md_scene_s4_l72	參考卡片
+ui_h	4:f391c9a5152d4333	md_scene_s4_l73	  Andrew Morris
+ui_h	4:fe24aad2b9cc0fd7	md_scene_s4_l75	地圖繪製
+ui_h	4:293577538bdebec2	md_scene_s4_l79	包裝設計
+ui_h	4:2af68c0e8bdb4f99	md_scene_s4_l80	  Craig Miller
+ui_h	4:486bb11be25bbb1c	md_scene_s4_l81	  Cheryl Neeld
+ui_h	4:579f8e95da6abf7b	md_scene_s5_l1	正當你凝望舷窗外之際，一位氣度不凡、手持筆記板的中年男子打斷了你的沉思。
+ui_h	4:1b30045bf234b108	md_scene_s5_l2	他在你身旁坐下，目光炯炯地端詳著你。
+ui_h	4:18447b143d49499a	md_scene_s5_l3	日安，我是西格蒙德·佛洛伊德。方才我一直在認識其他同行旅伴。
+ui_h	4:a93067a47f19de00	md_scene_s5_l4	為了更加了解您，不知您是否介意回答幾個問題？
+ui_h	4:0f3bd864af691821	md_scene_s5_l5	既然我們尚未正式互通姓名，請問該如何稱呼您？
+ui_h	4:2fb2de5f77c2a5b9	md_scene_s5_l6	幸會，$P。在加入這趟探險之前，我於維也納展開了一項研究，如今正打算繼續進行。
+ui_h	4:b8fd440ef37b45a7	md_scene_s5_l7	首先，請容我請問您：在雙親之中，您覺得自己與哪一位最為相像……您的 (A) 父親，還是 (B) 母親？
+ui_h	4:caf9bab5e31ba310	md_scene_s5_l8	果不其然。多數男性認為自己更像父親，內心卻與母親較為親近。
+ui_h	4:3c3b306ee145a769	md_scene_s5_l9	事實上，他們往往將父親視為爭奪母親關愛的競爭對手。
+ui_h	4:7502b0054687ea82	md_scene_s5_l10	果不其然。多數女性認為自己更像母親，內心卻與父親較為親近。
+ui_h	4:ac6fcdbea18c7fb3	md_scene_s5_l11	事實上，她們往往將母親視為爭奪父親關愛的競爭對手。
+ui_h	4:792700bf5b092bdf	md_scene_s5_l12	現在，$P，請向後靠在座椅上，徹底放鬆身心。試著放空思緒，憑直覺作答即可。
+ui_h	4:27a39593d314c54d	md_scene_s5_l13	就我個人而言，我並不認為您適合與我們同行參與這趟探險。
+ui_h	4:a3d535b11e32de8d	md_scene_s5_l14	聽見這番話，您會感到 A) 憤怒、B) 恐懼，還是 C) 兩者皆非，因為我的看法無關緊要？
+ui_h	4:52e25b629481f13f	md_scene_s5_l15	我看得出您充滿防備之心。這八成是童年時期如廁訓練過於嚴苛所致。
+ui_h	4:dc7675fe24fbddd5	md_scene_s5_l16	請試著放鬆，$P。現在請回答這題：您正計畫啟程去拜訪一位異性老友。
+ui_h	4:de62cb1dacb01de7	md_scene_s5_l17	您較期待的是 A) 一場溫馨的長談，還是 B) 一次溫暖的沐浴？
+ui_h	4:b8b5f6ad7feffcaa	md_scene_s5_l18	想像您又回到了童年。母親喚您進屋，要您別再和朋友玩耍。
+ui_h	4:7ac95a23e26dce60	md_scene_s5_l19	您會：A) 乖乖聽話立刻進屋，還是 B) 違抗她的意思，繼續與朋友待在一起？
+ui_h	4:4d358fe55a78b722	md_scene_s5_l20	當我們抵達火星表面時，勢必得勘查周遭環境。
+ui_h	4:a3c3a0e34ed893b0	md_scene_s5_l21	您認為我們應該 A) 派其中一人出外偵察，還是 B) 結伴同行、集體行動？
+ui_h	4:ad6a70ddaeab3bbe	md_scene_s5_l22	您在一場早餐商務會談上接待重要客戶。您會端出 A) 甜甜圈，還是 B) 閃電泡芙？
+ui_h	4:f47efbe07abebf82	md_scene_s5_l23	啊哈！您內心深處極度渴望展現男子氣概。我推測您的父親過於陰柔。
+ui_h	4:c8484469f5b20938	md_scene_s5_l24	您必定曾厭惡他缺乏陽剛之氣。
+ui_h	4:c177d1ffabd05445	md_scene_s5_l25	耐人尋味。多數女性天生不會如此具侵略性。
+ui_h	4:864b6af7395b6d51	md_scene_s5_l26	顯然您曾對過於陰柔的母親感到反感，因此不願效法她。
+ui_h	4:9ea76b9173e45caf	md_scene_s5_l27	假設您能變成一種動物，隨心所欲棲息於荒野之中，您會選擇成為何者？
+ui_h	4:d3b4097cb58eaa3a	md_scene_s5_l28	您寧願成為 A) 悠游大海的魚，還是 B) 翱翔雲端的鳥？
+ui_h	4:ad9c5f50b0274c6b	md_scene_s5_l29	我明白了。您似乎難以認同一般人所扮演的任何一種傳統性別角色。
+ui_h	4:1e3c4065e1e38acc	md_scene_s5_l30	或許假以時日，您終能與內心這場認同掙扎達成和解。
+ui_h	4:0f645025186b5a04	md_scene_s5_l31	比起陽剛的一面，您顯然對自己性格中陰柔的特質更感自在。
+ui_h	4:5992253df123bae6	md_scene_s5_l32	這恐怕源於童年時期母親對您的影響。
+ui_h	4:55d3667aefd4e7f8	md_scene_s5_l33	假想您受託建造一座紀念碑，用以象徵您的人生信念。
+ui_h	4:662d915e1132e401	md_scene_s5_l34	這座紀念碑會更像 A) 一座雄偉高塔，還是 B) 一座美麗花園？
+ui_h	4:b864a3f1e3c3265c	md_scene_s5_l35	原來如此！您對陽剛意象有著強烈的聯結。
+ui_h	4:7fe2a0319ed1ab30	md_scene_s5_l36	我察覺您刻意壓抑了性格中柔美的一面。或許有朝一日，您會願意接納它。
+ui_h	4:f712f52d4705a4a2	md_scene_s5_l37	嗯……我必須承認，您的回答恰好印證了我正在建構的一套理論。
+ui_h	4:fd1b2b4dfc328bb5	md_scene_s5_l38	捨棄女性溫婉特質、轉而追尋陽剛志業的人，您絕非唯一一位。
+ui_h	4:6380def63d49faa0	md_scene_s5_l39	原來如此！您對陰柔意象有著極為強烈的聯結。
+ui_h	4:326bb61af6add2a7	md_scene_s5_l40	我察覺您刻意否定了性格中陽剛的一面。或許有朝一日，您會願意接納它。
+ui_h	4:0a9cb531ea904d8c	md_scene_s5_l41	嗯……我必須承認，您的回答恰好印證了我正在建構的那套理論。
+ui_h	4:0a1e44b4aa1f7c3f	md_scene_s5_l42	捨棄陽剛衝動、轉而追尋陰柔志趣的人，您絕非唯一一位。
+ui_h	4:1634432bb5ae05ed	md_scene_s5_l43	想像一處您能前往逃離日常煩憂的避風港。
+ui_h	4:6fe2838bc5d57698	md_scene_s5_l44	當您身處那裡時，您是 A) 獨自一人，還是 B) 有伴同行？
+ui_h	4:1ad696e38a6d23fb	md_scene_s5_l45	很好。您的回答告訴我，您極力避免坦率流露情感。請試著克服這份焦慮。
+ui_h	4:e943712cfc0fc9bd	md_scene_s5_l46	您展現出愛作夢的特質，而且非常依賴他人。
+ui_h	4:855ce8976b4c7102	md_scene_s5_l47	或許童年時雙親給您的關愛不夠充分，如今您才渴望獲得每個人的接納。
+ui_h	4:2cdfa2eac5fc2430	md_scene_s5_l48	感謝您的回答，$P。我的研究進展順利，期盼他日能將成果公諸於世。
+ui_h	4:b1166cc11e6174e0	md_scene_s5_l49	請您放心，我絕不會以真實姓名將您列為案例。
+ui_h	4:0faef607b5fe4cd3	md_scene_s5_l50	$P，假設您發現自己的雇主正從事非法商業行為。
+ui_h	4:b01297e9089303bb	md_scene_s5_l51	您會 A) 匿名向當局檢舉，還是 B) 當面質問雇主的失當之舉？
+ui_h	4:7f7c89d68f5347e0	md_scene_s5_l52	原來如此。您並非好起衝突之人。希望方才的提問未曾冒犯到您，$P。
+ui_h	4:32bec67cddb1dd8e	md_scene_s5_l53	您的案例極具研究價值，日後我很樂意與您繼續深入探討。
+ui_h	4:43b049059a67bfd1	md_scene_s5_l54	顯而易見，您相當勇於正面交鋒，且內心渴望掌控局勢。
+ui_h	4:c91d28a8e1c1d197	md_scene_s5_l55	或許您童年時期的母親過於強勢，這才造就了您如此具侵略性的傾向。
+ui_h	4:82ee8186eaee958f	md_scene_s5_l56	這麼說來，您覺得這場訪談毫無意義。真是遺憾，不過這並不會影響結果。
+ui_h	4:c29fd2ca0ac34d85	md_scene_s5_l57	如果您準備好了，$P，我們這就開始。
+ui_h	4:9cb4138cd4032d2f	md_scene_s5_l58	回想一下，除了這次以外，您最近一次的遠行。
+ui_h	4:b7206b43085ffc6f	md_scene_s5_l59	當時您是 A) 出遠門探訪友人，還是 B) 為處理公務而出差？
+ui_h	4:dbaa87d04b4feb26	md_scene_s5_l60	太好了。您對人際互動有著強烈渴求，這是年少時遭到雙親冷落所致。
+ui_h	4:5b61348e383b2c0a	md_scene_s5_l61	希望您能學會獨立自主，靠自己獲得心靈上的圓滿。
+ui_h	4:84405515aee2e283	md_scene_s5_l62	您展現出相當務實且獨立自主的性格。
+ui_h	4:39c5dfe5fbd5e058	md_scene_s5_l63	我推測，當局勢未能完全掌握在您手中時，您便會感到難以應對。耐人尋味。

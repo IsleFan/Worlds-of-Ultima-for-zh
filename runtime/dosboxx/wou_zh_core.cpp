@@ -938,12 +938,18 @@ void WindowOverlay::UpsertPanelLabel(const PanelLabelSpan &span) {
 GameVersionMatch IdentifySupportedGameExe(const std::string &exe_sha256) {
     std::string low = ToLowerAscii(exe_sha256);
     if (low == "19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122") {
-        return {true, "se", "se-gog-game-1.6", low};
+        return {true, "se", "se-gog-game-1.6", low, false};
     }
     if (low == "c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3") {
-        return {true, "md", "md-gog-game", low};
+        return {true, "md", "md-gog-game", low, false};
     }
-    return {false, "", "", low};
+    if (low == "764e75a02eb904b5a954706e6fb02c61f29d7f248e8f6dfcc6cbce3be3d5a90e") {
+        return {true, "se", "se-gog-launcher", low, true};
+    }
+    if (low == "15e781a05d2db61cfc72e6ae5c8d84e16767efd6c0300b2bded69d444828c38c") {
+        return {true, "md", "md-gog-launcher", low, true};
+    }
+    return {false, "", "", low, false};
 }
 
 } /* namespace wou_zh */

@@ -1,0 +1,9 @@
+# WOU_ZH_PACK v1
+@game md
+@exe_sha256 c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3
+# P4 Batch 13 (MD): MARTIAN.EXE Launcher EXE-level messages (hashed ui_h 4: keys)
+
+ui_h	4:8b08368fe9a6897d	md_l_baddata	資料封包損毀。
+ui_h	4:f9d9c6b2d8d50840	md_l_nomem	記憶體不足。
+ui_h	4:90d2c0b91caddd6d	md_l_noload	無法載入資料封包。
+ui_h	4:a5fe86c09d543b2b	md_l_install	建立新角色之前，請先執行 INSTALL 程式移除現有角色。

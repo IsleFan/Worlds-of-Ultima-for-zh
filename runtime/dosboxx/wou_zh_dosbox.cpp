@@ -392,6 +392,27 @@ struct RuntimeState {
     uint16_t talkdr_seg = 0;
     uint16_t stub_talkdr_seg = 0;
 
+    /* Launcher profile state (SAVAGE.EXE / MARTIAN.EXE, R10 profile switching) */
+    struct LauncherCaption {
+        int x0 = 0, y0 = 0, x1 = 320, y1 = 200; /* 320x200 virtual coords */
+        uint8_t fg_pal = 15;
+        uint8_t bg_pal = 0;
+        bool fill_bg = false;
+        bool center = false;
+        std::vector<StyledLine> lines;
+    };
+    bool is_launcher = false;
+    uint16_t launcher_main_seg = 0;
+    uint16_t launcher_txtputs_seg = 0;
+    uint16_t launcher_off_reset = 0;
+    uint16_t launcher_off_fade = 0;
+    uint16_t launcher_off_print = 0;
+    uint16_t launcher_off_txtputs = 0;
+    bool launcher_suppress_puts = false;
+    uint16_t launcher_ret_cs = 0;
+    uint16_t launcher_ret_ip = 0;
+    std::vector<LauncherCaption> launcher_captions;
+
     /* MD VROOMM tracking */
     uint16_t last_vroomm_talkdr_seg = 0;
     uint16_t last_vroomm_talkdr_gen = 0;
@@ -417,6 +438,7 @@ struct RuntimeState {
     bool suppress_win2_script = false;
     int zh_lines_since_pause = 0;
     std::string win2_pending_prefix; /* Combines CON_printf("You see ") inline with NPC description */
+    std::string win2_book_para;      /* Reflows wrapped MDTEXT.LZC book lines into clean CJK paragraphs */
 
     /* Look combiner (Window 3 Message Log) */
     bool look_pending = false;
@@ -444,6 +466,12 @@ struct RuntimeState {
         g_wou_zh_hooks_active = false;
         active_psp = 0;
         load_seg = dgroup_seg = con_seg = obj_seg = stat_seg = talkdr_seg = stub_talkdr_seg = 0;
+        is_launcher = false;
+        launcher_main_seg = launcher_txtputs_seg = 0;
+        launcher_off_reset = launcher_off_fade = launcher_off_print = launcher_off_txtputs = 0;
+        launcher_suppress_puts = false;
+        launcher_ret_cs = launcher_ret_ip = 0;
+        launcher_captions.clear();
         last_vroomm_talkdr_seg = 0;
         last_vroomm_talkdr_gen = 0;
         vroomm_reload_events = 0;
@@ -456,6 +484,7 @@ struct RuntimeState {
         suppress_win2_script = false;
         zh_lines_since_pause = 0;
         win2_pending_prefix.clear();
+        win2_book_para.clear();
         look_pending = false;
         look_buf.clear();
         last_obj_num = -1;
@@ -744,18 +773,31 @@ void HandleConPrintf() {
     if (clip.win_idx < 1 || clip.win_idx > 3) return;
     SyncWindowGeom(clip.win_idx, clip);
 
-    /* Optional near char* first argument for %s formats */
+    /* Optional near char* first argument for %s formats (96 bytes supports 80-char MDTEXT.LZC lines) */
     std::string arg0_s;
     if (fmt.find("%s") != std::string::npos) {
         uint16_t a0 = mem_readw(sp_pt + 8);
-        if (a0 != 0) arg0_s = ReadGuestCString(g_rt.dgroup_seg, a0, 64);
+        if (a0 != 0) arg0_s = ReadGuestCString(g_rt.dgroup_seg, a0, 96);
     }
 
     auto measurer = g_rt.font.MakeMeasurer(LayoutPxSize());
 
-    /* ---- Window 2: Conversation UI strings ---- */
+    /* ---- Window 2: Conversation & MD Book/Affidavit (UseRead) UI strings ---- */
     if (clip.win_idx == 2) {
+        auto flush_book_para = [&]() {
+            if (g_rt.win2_book_para.empty()) return;
+            TokenContext ctx = ReadLiveTokenContext();
+            auto runs = ExpandTemplateToRuns(g_rt.win2_book_para, ctx, SpanStyle::Normal);
+            CommitResult cr = ValidateAndLayout(runs, WindowInnerWidth2x(2), measurer);
+            if (cr.committed) {
+                g_rt.win[2].AppendLines(cr.lines, false);
+                g_rt.zh_lines_since_pause += int(cr.lines.size());
+            }
+            g_rt.win2_book_para.clear();
+        };
+
         if (fmt == "\nYou say:") {
+            flush_book_para();
             g_rt.win2_pending_prefix.clear();
             std::string zh;
             if (!g_rt.pack.LookupUi(2, fmt, zh)) zh = "你說：";
@@ -774,9 +816,10 @@ void HandleConPrintf() {
             }
             return;
         }
-        if (fmt == "\n\nPress any key...") {
+        if (fmt == "\n\nPress any key..." || fmt == "\nPress any key..." || fmt == "Press any key...") {
+            flush_book_para();
             std::string zh;
-            if (!g_rt.pack.LookupUi(2, fmt, zh)) zh = "請按任意鍵繼續...";
+            if (!g_rt.pack.LookupUi(2, fmt, zh) && !g_rt.pack.LookupUi(3, fmt, zh)) zh = "請按任意鍵繼續……";
             while (!zh.empty() && zh[0] == '\n') zh.erase(zh.begin());
             CommitResult cr = ValidateAndLayout({{zh, SpanStyle::Prompt}}, WindowInnerWidth2x(2), measurer);
             if (cr.committed) {
@@ -800,8 +843,64 @@ void HandleConPrintf() {
             }
             return;
         }
+
+        /* MD UseRead (books in MDTEXT.LZC & Affidavit when ds_IsInConversation == 0) */
+        uint8_t in_conv = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation));
+        if (in_conv == 0) {
+            if (fmt == "%s" && !arg0_s.empty()) {
+                if (arg0_s == "\r\n" || arg0_s == "\n") {
+                    flush_book_para();
+                    if (g_rt.win[2].active && !g_rt.win[2].lines.empty() && !g_rt.win[2].lines.back().chars.empty()) {
+                        g_rt.win[2].AppendLines({StyledLine{}}, false);
+                    }
+                    g_rt.suppress_printf = true;
+                    return;
+                }
+                if (arg0_s == "*\r\n" || arg0_s == "*\n" || arg0_s == "*") {
+                    flush_book_para();
+                    g_rt.zh_lines_since_pause = 0;
+                    g_rt.suppress_printf = true;
+                    return;
+                }
+                std::string zh_book;
+                if (g_rt.pack.LookupUi(2, arg0_s, zh_book)) {
+                    bool flush_now = (!zh_book.empty() && zh_book.back() == '\n');
+                    while (!zh_book.empty() && (zh_book.back() == '\n' || zh_book.back() == '\r')) zh_book.pop_back();
+                    g_rt.win2_book_para += zh_book;
+                    g_rt.win[2].active = true;
+                    g_rt.suppress_printf = true;
+                    g_rt.stat_ui_hits++;
+                    if (flush_now) flush_book_para();
+                    /* Guard LinesBeforeMore for books */
+                    PhysPt lbm_pt = PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_LinesBeforeMore);
+                    if (g_rt.zh_lines_since_pause < 14 && mem_readw(lbm_pt) <= 1) {
+                        mem_writew(lbm_pt, 4);
+                    }
+                    return;
+                }
+            } else if (fmt == "\n*" || fmt == "*") {
+                flush_book_para();
+                g_rt.zh_lines_since_pause = 0;
+                g_rt.suppress_printf = true;
+                return;
+            } else if (fmt != "\n" && fmt != "\n\n") {
+                std::string zh_w2;
+                if (g_rt.pack.LookupUi(2, fmt, zh_w2) || g_rt.pack.LookupUi(3, fmt, zh_w2)) {
+                    bool flush_now = (!fmt.empty() && fmt.back() == '\n') || (!zh_w2.empty() && zh_w2.back() == '\n');
+                    while (!zh_w2.empty() && (zh_w2.back() == '\n' || zh_w2.back() == '\r')) zh_w2.pop_back();
+                    g_rt.win2_book_para += zh_w2;
+                    g_rt.win[2].active = true;
+                    g_rt.suppress_printf = true;
+                    g_rt.stat_ui_hits++;
+                    if (flush_now) flush_book_para();
+                    return;
+                }
+            }
+        }
+
         if (g_rt.win[2].active) {
             if (fmt == "\n" || fmt == "\n\n") {
+                flush_book_para();
                 /* End of typed keyword line: bake input_echo onto last line */
                 if (!g_rt.win[2].input_echo.empty()) {
                     CommitResult cr = ValidateAndLayout({{g_rt.win[2].input_echo, SpanStyle::Prompt}},
@@ -1396,6 +1495,52 @@ void CompositeAllOverlays32(
     int line_h_px = 8 * scale_factor; /* 16px @ 2x, 32px @ 4x */
     int baseline_ofs = int(line_h_px * 0.80);
 
+    if (g_rt.is_launcher) {
+        if (g_rt.launcher_captions.empty()) return;
+        WindowOverlay dummy_w;
+        for (const auto &cap : g_rt.launcher_captions) {
+            int rx0 = int(cap.x0 * sx);
+            int ry0 = int(cap.y0 * sy);
+            int rx1 = int(cap.x1 * sx);
+            int ry1 = int(cap.y1 * sy);
+            int rw = std::max(1, rx1 - rx0);
+            int rh = std::max(line_h_px, ry1 - ry0);
+            if (cap.fill_bg) {
+                uint8_t bg_r = 0, bg_g = 0, bg_b = 0;
+                GetPalRgb(vga_pal_rgba, cap.bg_pal, bg_r, bg_g, bg_b);
+                FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, bg_r, bg_g, bg_b, rs, gs, bs);
+            }
+            dummy_w.fg_pal = cap.fg_pal;
+            dummy_w.bg_pal = cap.bg_pal;
+            dummy_w.red_pal = cap.fg_pal;
+            dummy_w.prompt_pal = cap.fg_pal;
+            int pad_x = scale_factor;
+            for (size_t row = 0; row < cap.lines.size(); ++row) {
+                int ly = ry0 + int(row) * line_h_px;
+                if (ly >= ry1) break;
+                int tx = rx0 + pad_x;
+                if (cap.center) {
+                    int est_w = int(cap.lines[row].width_px * (double(scale_factor) / 2.0));
+                    if (est_w < rw) tx = rx0 + (rw - est_w) / 2;
+                }
+                if (!cap.fill_bg) {
+                    /* Subtle 1px dark shadow for cutscene subtitles over artwork */
+                    WindowOverlay shadow_w = dummy_w;
+                    shadow_w.fg_pal = 0;
+                    DrawStyledLine32(out_base, out_w, out_h, out_pitch,
+                                     tx + scale_factor / 2, ly + baseline_ofs + scale_factor / 2,
+                                     ly, line_h_px, rx1, ry0, ry1, font_px,
+                                     cap.lines[row], shadow_w, vga_pal_rgba, rs, gs, bs);
+                }
+                DrawStyledLine32(out_base, out_w, out_h, out_pitch,
+                                 tx, ly + baseline_ofs, ly, line_h_px,
+                                 rx1, ry0, ry1, font_px,
+                                 cap.lines[row], dummy_w, vga_pal_rgba, rs, gs, bs);
+            }
+        }
+        return;
+    }
+
     bool in_gets = (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0);
 
     /* Composite full-rect windows: Window 2 (Talk) and Window 3 (Message Log) */
@@ -1545,11 +1690,13 @@ void WOU_ZH_OnDosExecute(const char *dos_name, uint16_t psp_seg) {
     if (!g_rt.initialized) WOU_ZH_Init();
     if (!g_rt.enabled || !dos_name) return;
 
-    /* Only inspect .EXE launches */
+    /* Inspect GAME.EXE as well as SAVAGE.EXE / MARTIAN.EXE launchers (R10 profile switching) */
     std::string nm(dos_name);
     std::string low = nm;
     for (char &c : low) c = char(std::tolower(static_cast<unsigned char>(c)));
-    if (low.find("game.exe") == std::string::npos) return;
+    if (low.find("game.exe") == std::string::npos &&
+        low.find("savage.exe") == std::string::npos &&
+        low.find("martian.exe") == std::string::npos) return;
 
     std::string sha256;
     if (!HashDosFileSha256(dos_name, sha256)) {
@@ -1559,7 +1706,7 @@ void WOU_ZH_OnDosExecute(const char *dos_name, uint16_t psp_seg) {
 
     GameVersionMatch m = IdentifySupportedGameExe(sha256);
     if (!m.matched) {
-        g_rt.Log("Version guard REJECT: unsupported GAME.EXE sha256=" + sha256 + " -> pure English.");
+        g_rt.Log("Version guard REJECT: unsupported EXE sha256=" + sha256 + " -> pure English.");
         g_rt.ResetSession();
         return;
     }
@@ -1568,6 +1715,45 @@ void WOU_ZH_OnDosExecute(const char *dos_name, uint16_t psp_seg) {
     g_rt.prof = (m.game_id == "se") ? MakeSeProfile() : MakeMdProfile();
     g_rt.active_psp = psp_seg;
     g_rt.load_seg = uint16_t(psp_seg + 0x10);
+
+    if (m.is_launcher) {
+        g_rt.is_launcher = true;
+        g_rt.prof.profile_id = m.profile_id;
+        const uint8_t kTxtPutsSig[6] = {0x55, 0x8B, 0xEC, 0x1E, 0x56, 0x57};
+        if (m.game_id == "se") {
+            g_rt.launcher_main_seg = uint16_t(g_rt.load_seg + 0x034C);
+            g_rt.launcher_txtputs_seg = uint16_t(g_rt.load_seg + 0x0756);
+            g_rt.launcher_off_reset = 0x0822;
+            g_rt.launcher_off_fade = 0x07C4;
+            g_rt.launcher_off_txtputs = 0x0002;
+        } else {
+            g_rt.launcher_main_seg = uint16_t(g_rt.load_seg + 0x04FE);
+            g_rt.launcher_txtputs_seg = uint16_t(g_rt.load_seg + 0x0E7E);
+            g_rt.launcher_off_print = 0x02D5;
+            g_rt.launcher_off_fade = 0x05C5;
+            g_rt.launcher_off_txtputs = 0x000A;
+        }
+        if (!CheckGuestBytes(g_rt.launcher_txtputs_seg, g_rt.launcher_off_txtputs, kTxtPutsSig, 6)) {
+            g_rt.Log("Launcher guard REJECT: TXT_puts signature mismatch -> pure English.");
+            g_rt.ResetSession();
+            return;
+        }
+        std::string pack_path = (m.game_id == "se") ? g_rt.pack_se_path : g_rt.pack_md_path;
+        std::string pack_err;
+        if (pack_path.empty() || !g_rt.pack.LoadFromFile(pack_path, m.game_id, "", pack_err)) {
+            g_rt.Log("Launcher pack REJECT (" + pack_err + ") -> pure English.");
+            g_rt.ResetSession();
+            return;
+        }
+        g_wou_zh_hooks_active = true;
+        char lbuf[256];
+        snprintf(lbuf, sizeof(lbuf),
+                 "ACTIVATED LAUNCHER profile=%s load_seg=%04X main=%04X txtputs=%04X pack_entries=%zu",
+                 m.profile_id.c_str(), g_rt.load_seg, g_rt.launcher_main_seg,
+                 g_rt.launcher_txtputs_seg, g_rt.pack.EntryCount());
+        g_rt.Log(lbuf);
+        return;
+    }
     g_rt.dgroup_seg = uint16_t(g_rt.load_seg + g_rt.prof.dgroup_delta);
     g_rt.con_seg = uint16_t(g_rt.load_seg + g_rt.prof.con_delta);
     g_rt.obj_seg = uint16_t(g_rt.load_seg + g_rt.prof.obj_delta);
@@ -1639,6 +1825,122 @@ bool WOU_ZH_OnInstruction(void) {
     const uint16_t cur_cs = SegValue(cs);
     const uint16_t cur_ip = reg_ip;
 
+    /* ---- Launcher profile fast-path (SAVAGE.EXE & MARTIAN.EXE) ---- */
+    if (g_rt.is_launcher) {
+        if (g_rt.launcher_suppress_puts && cur_cs == g_rt.launcher_ret_cs && cur_ip == g_rt.launcher_ret_ip) {
+            g_rt.launcher_suppress_puts = false;
+        }
+        if (cur_cs == g_rt.launcher_main_seg) {
+            if (cur_ip == g_rt.launcher_off_fade ||
+                (g_rt.launcher_off_reset != 0 && cur_ip == g_rt.launcher_off_reset)) {
+                g_rt.launcher_captions.clear();
+                return false;
+            }
+            if (g_rt.launcher_off_print != 0 && cur_ip == g_rt.launcher_off_print) {
+                /* MARTIAN.EXE PrintText(t, x, y, char far *s, char justify, char color) */
+                PhysPt sp_pt = PhysMake(SegValue(ss), reg_sp);
+                int16_t x = int16_t(mem_readw(sp_pt + 6));
+                int16_t y = int16_t(mem_readw(sp_pt + 8));
+                uint16_t s_off = mem_readw(sp_pt + 10);
+                uint16_t s_seg = mem_readw(sp_pt + 12);
+                uint8_t justify = uint8_t(mem_readw(sp_pt + 14) & 0xFF);
+                uint8_t color = uint8_t(mem_readw(sp_pt + 16) & 0xFF);
+                std::string s = ReadGuestCString(s_seg, s_off, 240);
+                std::string zh;
+                if (!s.empty() && g_rt.pack.LookupUi(4, s, zh)) {
+                    auto measurer = g_rt.font.MakeMeasurer(LayoutPxSize());
+                    int max_w_2x = std::max(120, (320 - std::max(0, int(x)) * 2) * 2);
+                    if (justify == 0) max_w_2x = std::max(120, (316 - std::max(0, int(x))) * 2);
+                    CommitResult cr = ValidateAndLayout({{zh, SpanStyle::Normal}}, max_w_2x, measurer);
+                    if (cr.committed && !cr.lines.empty()) {
+                        RuntimeState::LauncherCaption cap;
+                        cap.x0 = (justify != 0) ? 8 : std::max(4, int(x));
+                        cap.x1 = 312;
+                        cap.y0 = std::max(0, int(y));
+                        cap.y1 = std::min(200, cap.y0 + int(cr.lines.size()) * 12 + 4);
+                        cap.fg_pal = color;
+                        cap.fill_bg = false;
+                        cap.center = (justify != 0);
+                        cap.lines = std::move(cr.lines);
+                        /* Replace any prior caption overlapping this vertical band */
+                        g_rt.launcher_captions.erase(
+                            std::remove_if(g_rt.launcher_captions.begin(), g_rt.launcher_captions.end(),
+                                           [&](const RuntimeState::LauncherCaption &c) {
+                                               return !(c.y1 <= cap.y0 || c.y0 >= cap.y1);
+                                           }),
+                            g_rt.launcher_captions.end());
+                        g_rt.launcher_captions.push_back(std::move(cap));
+                        g_rt.launcher_ret_ip = mem_readw(sp_pt + 0);
+                        g_rt.launcher_ret_cs = mem_readw(sp_pt + 2);
+                        g_rt.launcher_suppress_puts = true;
+                        g_rt.stat_ui_hits++;
+                    }
+                }
+                return false;
+            }
+        }
+        if (cur_cs == g_rt.launcher_txtputs_seg && cur_ip == g_rt.launcher_off_txtputs) {
+            if (g_rt.launcher_suppress_puts) {
+                /* MARTIAN.EXE inside translated PrintText -> skip Pascal TXT_puts(far *s) cleanly (RETF 4) */
+                uint16_t ret_ip = CPU_Pop16();
+                uint16_t ret_cs = CPU_Pop16();
+                reg_sp = uint16_t(reg_sp + 4);
+                SegSet16(cs, ret_cs);
+                reg_eip = ret_ip;
+                g_rt.stat_draw_suppressed++;
+                return true;
+            }
+            if (g_rt.prof.game_id == "se") {
+                /* SAVAGE.EXE Pascal TXT_puts(char far *s) */
+                PhysPt sp_pt = PhysMake(SegValue(ss), reg_sp);
+                uint16_t s_off = mem_readw(sp_pt + 4);
+                uint16_t s_seg = mem_readw(sp_pt + 6);
+                std::string s = ReadGuestCString(s_seg, s_off, 256);
+                std::string zh;
+                if (!s.empty() && g_rt.pack.LookupUi(4, s, zh)) {
+                    uint16_t ds_seg = SegValue(ds);
+                    uint16_t surf_off = mem_readw(PhysMake(ds_seg, 0x2B72));
+                    int16_t left = 0x19, top = 0x88, right = 0x125, bottom = 0xB3;
+                    uint8_t fg = 0, bg = 15, just = 0;
+                    if (surf_off != 0) {
+                        left = int16_t(mem_readw(PhysMake(ds_seg, surf_off + 4)));
+                        top = int16_t(mem_readw(PhysMake(ds_seg, surf_off + 6)));
+                        right = int16_t(mem_readw(PhysMake(ds_seg, surf_off + 8)));
+                        bottom = int16_t(mem_readw(PhysMake(ds_seg, surf_off + 10)));
+                        fg = mem_readb(PhysMake(ds_seg, 0x2B72 + 0x0A));
+                        bg = mem_readb(PhysMake(ds_seg, 0x2B72 + 0x0B));
+                        just = mem_readb(PhysMake(ds_seg, 0x2B72 + 0x10));
+                    }
+                    auto measurer = g_rt.font.MakeMeasurer(LayoutPxSize());
+                    int max_w_2x = std::max(80, (int(right) - int(left)) * 2 - 4);
+                    CommitResult cr = ValidateAndLayout({{zh, SpanStyle::Normal}}, max_w_2x, measurer);
+                    if (cr.committed && !cr.lines.empty()) {
+                        if (g_rt.launcher_captions.empty()) {
+                            RuntimeState::LauncherCaption cap;
+                            cap.x0 = left; cap.y0 = top; cap.x1 = right; cap.y1 = bottom;
+                            cap.fg_pal = fg; cap.bg_pal = bg;
+                            cap.fill_bg = true; cap.center = (just != 0);
+                            cap.lines = std::move(cr.lines);
+                            g_rt.launcher_captions.push_back(std::move(cap));
+                        } else {
+                            auto &cap = g_rt.launcher_captions.back();
+                            cap.lines.insert(cap.lines.end(), cr.lines.begin(), cr.lines.end());
+                        }
+                        uint16_t ret_ip = CPU_Pop16();
+                        uint16_t ret_cs = CPU_Pop16();
+                        reg_sp = uint16_t(reg_sp + 4);
+                        SegSet16(cs, ret_cs);
+                        reg_eip = ret_ip;
+                        g_rt.stat_ui_hits++;
+                        g_rt.stat_draw_suppressed++;
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     /* Check return from active CON_printf first */
     if (g_rt.in_con_printf && cur_cs == g_rt.printf_ret_cs && cur_ip == g_rt.printf_ret_ip) {
         g_rt.in_con_printf = false;
@@ -1696,8 +1998,12 @@ bool WOU_ZH_OnInstruction(void) {
         if (cur_ip == g_rt.prof.off_CON_putch) {
             uint8_t in_conv = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation));
             if (in_conv == 0 && g_rt.win[2].active) {
-                g_rt.win[2].Clear();
-                g_rt.suppress_win2_script = false;
+                ClipSnapshot clip = ReadCurrentClip();
+                if (clip.win_idx != 2) {
+                    g_rt.win[2].Clear();
+                    g_rt.win2_book_para.clear();
+                    g_rt.suppress_win2_script = false;
+                }
             } else if (in_conv != 0 && !g_rt.in_con_printf) {
                 HandleTalkScriptChar();
             }

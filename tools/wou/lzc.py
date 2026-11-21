@@ -292,7 +292,7 @@ def parse_talk_member(member_index: int, buf: bytes) -> ParsedTalkScript:
                 pos += 1
             raw_txt = buf[run_pc:pos]
             txt = raw_txt.decode("cp437", errors="replace")
-            if txt.strip():
+            if any(0x20 <= b0 < 0x7F for b0 in raw_txt) and txt.strip():
                 script.runs.append(
                     TalkRun(pc=run_pc, kind="talk_text", text=txt, raw_bytes=raw_txt)
                 )

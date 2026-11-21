@@ -210,8 +210,9 @@ struct WindowOverlay {
 struct GameVersionMatch {
     bool matched = false;
     std::string game_id;     /* "se" or "md" */
-    std::string profile_id;  /* "se-gog-game-1.6" or "md-gog-game" */
+    std::string profile_id;  /* "se-gog-game-1.6", "md-gog-game", "se-gog-launcher", "md-gog-launcher" */
     std::string exe_sha256;
+    bool is_launcher = false;
 };
 
 GameVersionMatch IdentifySupportedGameExe(const std::string &exe_sha256);

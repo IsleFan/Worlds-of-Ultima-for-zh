@@ -230,6 +230,9 @@ struct GameAdapterProfile {
     uint16_t ds_ObjShapeType = 0;
     uint16_t ds_InvenSlotObj = 0;
     uint16_t ds_InCombat = 0;
+    uint16_t ds_StatusMember = 0;
+    uint16_t ds_Party = 0;
+    uint16_t ds_PartySize = 0;
     uint16_t ds_ColorRed = 0;
     uint16_t ds_ColorText = 0;
     uint16_t ds_ColorPrompt = 0;
@@ -288,6 +291,9 @@ GameAdapterProfile MakeSeProfile() {
     p.ds_ObjShapeType = 0x9CFA;
     p.ds_InvenSlotObj = 0xE628;
     p.ds_InCombat = 0x2860;
+    p.ds_StatusMember = 0x03C5;
+    p.ds_Party = 0x4EDA;
+    p.ds_PartySize = 0x9CF6;
     p.ds_ColorRed = 0x24D8;
     p.ds_ColorText = 0x24E6;
     p.ds_ColorPrompt = 0x24F0;
@@ -347,6 +353,9 @@ GameAdapterProfile MakeMdProfile() {
     p.ds_ObjShapeType = 0x9CC4;
     p.ds_InvenSlotObj = 0xEAD8;
     p.ds_InCombat = 0x16A4;
+    p.ds_StatusMember = 0x1BA4;
+    p.ds_Party = 0x4EA4;
+    p.ds_PartySize = 0x9CC0;
     p.ds_ColorRed = 0x0810;
     p.ds_ColorText = 0x081E;
     p.ds_ColorPrompt = 0x081E;
@@ -1264,7 +1273,24 @@ void HandleConPrintf() {
             }
         }
 
-        /* Dynamic UI templates */
+        /* Dynamic UI templates & inline articles/conjunctions (Get / SearchObj / Move / Drop) */
+        if (fmt == "a " || fmt == "an " || fmt == "the " || fmt == "some ") {
+            g_rt.suppress_printf = true;
+            return;
+        }
+        if (fmt == ", ") {
+            commit_log("、", SpanStyle::Normal, true, false);
+            return;
+        }
+        if (fmt == " and " || fmt == "and ") {
+            commit_log("與", SpanStyle::Normal, true, false);
+            return;
+        }
+        if (fmt == ".\n" || fmt == ".\r\n" || fmt == ".") {
+            bool ends_nl = (fmt.size() > 1);
+            commit_log("。", SpanStyle::Normal, true, ends_nl);
+            return;
+        }
         if (fmt == "To ") {
             if (commit_log("往", SpanStyle::Normal, false, false)) {
                 g_rt.stat_ui_hits++;
@@ -3162,6 +3188,43 @@ bool U7IsGameplayMouseActive() {
     return true;
 }
 
+bool U7IsOtherPartyMemberAtMapPixel(int vx, int vy) {
+    if (!U7IsInMapView(vx, vy) || g_rt.dgroup_seg == 0) return false;
+    int tile_x = vx >> 4;
+    int tile_y = vy >> 4;
+    int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+    int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+    int16_t map_z = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
+    int wx = (tile_x + int(map_x) - 5) & 0x3FF;
+    int wy = (tile_y + int(map_y) - 5) & 0x3FF;
+    int wz = int(map_z) & 0x0F;
+
+    int party_sz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+    if (party_sz > 8) party_sz = 8;
+    int status_member = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusMember))));
+
+    for (int k = 0; k < party_sz; ++k) {
+        if (k == status_member) continue; /* Dropping on own sprite still drops on the ground */
+        int npc = int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + k))));
+        if (npc <= 0 || npc >= 256) continue;
+        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + npc)));
+        if ((ost & 0x18) != 0) continue; /* Not on map */
+        uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + npc)));
+        if ((nst & 0x10) != 0) continue; /* Dead */
+        PhysPt pos_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + npc * 3));
+        uint8_t b0 = mem_readb(pos_pt + 0);
+        uint8_t b1 = mem_readb(pos_pt + 1);
+        uint8_t b2 = mem_readb(pos_pt + 2);
+        int ox = (int(b0) | (int(b1) << 8)) & 0x3FF;
+        int oy = ((int(b1) | (int(b2) << 8)) >> 2) & 0x3FF;
+        int oz = (b2 >> 4) & 0x0F;
+        if (ox == wx && oy == wy && oz == wz) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool U7IsFriendlyLivingNpcAtMapPixel(int vx, int vy) {
     if (!U7IsInMapView(vx, vy) || g_rt.dgroup_seg == 0) return false;
     int tile_x = vx >> 4; /* SCR2TIL(PointerX) */
@@ -3650,7 +3713,7 @@ void WOU_ZH_TickAndDrawU7Mouse32(
             }
         } else if (g_rt.u7.drag_start_zone == RuntimeState::U7Zone::EquipInvenSlot) {
             if (U7IsInMapView(c_vx, c_vy)) {
-                badge = "丟棄至此";
+                badge = U7IsOtherPartyMemberAtMapPixel(c_vx, c_vy) ? "交給夥伴" : "丟棄至此";
                 valid_drop = true;
             } else if (U7IsInRightPanel(c_vx, c_vy)) {
                 badge = "移動／放入…";
@@ -3766,7 +3829,14 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
                         }
                     } else if (start_zone == RuntimeState::U7Zone::EquipInvenSlot) {
                         if (U7IsInMapView(vx, vy)) {
-                            U7StartAction(0x2064 /* 'd' Drop */, x0, y0, true, vx, vy);
+                            if (U7IsOtherPartyMemberAtMapPixel(vx, vy)) {
+                                /* Dragging an item from A's inventory onto companion B on the map -> Move (give)! */
+                                int tx1 = ((vx >> 4) << 4) + 8;
+                                int ty1 = ((vy >> 4) << 4) + 8;
+                                U7StartAction(0x326D /* 'm' Move */, x0, y0, true, tx1, ty1);
+                            } else {
+                                U7StartAction(0x2064 /* 'd' Drop */, x0, y0, true, vx, vy);
+                            }
                         } else if (U7IsInRightPanel(vx, vy)) {
                             U7StartAction(0x326D /* 'm' Move */, x0, y0, true, vx, vy);
                         }

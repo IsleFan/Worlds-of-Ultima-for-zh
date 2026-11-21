@@ -231,18 +231,24 @@ if ($BackupSaves -and (Test-Path $SaveDir)) {
 }
 
 # 8. Resolve window resolution, scaler & output backend
+# Note: DOSBox-X VGA Mode 13h is already double-scanned to 640x400, so:
+#   normal2x        -> 640x400  (2x native, 14px CJK)
+#   normal2x forced -> 1280x800 (4x native, 28px CJK!)
+# For 3x/5x/custom/fullscreen, render native 1280x800 (normal2x forced) + OpenGL window scaling.
 switch ($Scale) {
-    "2x" { $DefW = 640;  $DefH = 400;  $Scaler = "normal2x"; $OutBackend = "surface" }
-    "3x" { $DefW = 960;  $DefH = 600;  $Scaler = "normal3x"; $OutBackend = "surface" }
-    "5x" { $DefW = 1600; $DefH = 1000; $Scaler = "normal4x"; $OutBackend = "opengl"  }
-    default { $DefW = 1280; $DefH = 800; $Scaler = "normal4x"; $OutBackend = "surface" }
+    "2x" { $DefW = 640;  $DefH = 400;  $Scaler = "normal2x";        $OutBackend = "surface" }
+    "3x" { $DefW = 960;  $DefH = 600;  $Scaler = "normal2x forced"; $OutBackend = "opengl"  }
+    "5x" { $DefW = 1600; $DefH = 1000; $Scaler = "normal2x forced"; $OutBackend = "opengl"  }
+    default { $DefW = 1280; $DefH = 800; $Scaler = "normal2x forced"; $OutBackend = "surface" }
 }
 $FinalW = if ($Width -gt 0)  { $Width }  else { $DefW }
 $FinalH = if ($Height -gt 0) { $Height } else { $DefH }
 if ($UseFullscreen -or ($FinalW -ne $DefW) -or ($FinalH -ne $DefH)) {
     $OutBackend = "opengl"
+    if ($FinalW -ge 960) { $Scaler = "normal2x forced" }
 }
-$WinRes = "${FinalW}x${FinalH}"
+$WinRes = if ($OutBackend -eq "surface") { "original" } else { "${FinalW}x${FinalH}" }
+$DispRes = "${FinalW}x${FinalH}"
 $FsStr  = if ($UseFullscreen) { "true" } else { "false" }
 
 $ConfPath = Join-Path $WorkDir "play_${Game}_${Mode}_${Scale}.conf"
@@ -294,7 +300,7 @@ $env:WOU_ZH_DISABLE_IME = if ($DisableIme) { "1" } else { "0" }
 $env:WOU_ZH_LOG         = $WouLogPath
 $env:WOU_ZH_RAW_CAPTURE = "0"
 
-$ModeLabel = if ($Mode -eq "zh") { "zh-TW High-Res ($WinRes, scaler=$Scaler, FS=$FsStr, HudLabels=$HudLabels, DisableIME=$DisableIme)" } else { "Original English Mode ($WinRes)" }
+$ModeLabel = if ($Mode -eq "zh") { "zh-TW High-Res ($DispRes, scaler=$Scaler, FS=$FsStr, HudLabels=$HudLabels, DisableIME=$DisableIme)" } else { "Original English Mode ($DispRes)" }
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host " Launching $($Info.title) -- $ModeLabel" -ForegroundColor Cyan
 Write-Host " Executable: $ExeName (SHA-256 verified)" -ForegroundColor Cyan

@@ -360,6 +360,7 @@ struct RuntimeState {
     bool initialized = false;
     bool enabled = false;
     bool raw_capture = false;
+    bool hud_labels_enabled = true;
     std::string font_path;
     std::string pack_se_path;
     std::string pack_md_path;
@@ -1465,6 +1466,206 @@ void RestoreMouseCursorOverRect32(
     }
 }
 
+/* Optional P5 High-Res HUD Label Overlays for image-embedded controls:
+ * - MD: Replaces vertical English letters on the 8 bottom brass levers with crisp
+ *   high-res vertical zh-TW labels (palette-fade-safe via live brass pixel sampling)
+ *   + hover tooltip with shortcut key.
+ * - SE: Adds sleek micro-labels along the bottom lip of the 9 stone command icons
+ *   + hover tooltip with shortcut key.
+ * Controlled by WOU_ZH_HUD_LABELS (default 1; set 0 to keep raw original graphics). */
+void SampleVgaRgbAtVirtual(
+    const uint8_t *vga_src, Bitu vga_w, Bitu vga_h, Bitu vga_pitch,
+    const uint8_t *vga_pal_rgba, int vx_320, int vy_200,
+    uint8_t &out_r, uint8_t &out_g, uint8_t &out_b) {
+    out_r = out_g = out_b = 0;
+    if (!vga_src || vga_w < 320 || vga_h < 200) return;
+    int px = std::max(0, std::min<int>(int(vga_w) - 1, int((vx_320 * double(vga_w)) / 320.0)));
+    int py = std::max(0, std::min<int>(int(vga_h) - 1, int((vy_200 * double(vga_h)) / 200.0)));
+    const uint8_t *row = vga_src + size_t(py) * vga_pitch;
+    if (vga_pitch >= vga_w * 4) {
+        const uint8_t *p = row + size_t(px) * 4;
+        out_b = p[0]; out_g = p[1]; out_r = p[2];
+    } else if (vga_pitch < vga_w * 2 && vga_pal_rgba) {
+        GetPalRgb(vga_pal_rgba, row[px], out_r, out_g, out_b);
+    }
+}
+
+void DrawUtf8TextCentered32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    int cx0, int cy0, int cw, int ch,
+    int font_px, const char *utf8,
+    uint8_t fg_r, uint8_t fg_g, uint8_t fg_b,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    std::vector<uint32_t> cps;
+    if (!DecodeUtf8Strict(utf8, cps) || cps.empty()) return;
+    int total_w = 0;
+    for (uint32_t cp : cps) total_w += g_rt.font.GetGlyph(font_px, cp).advance_px;
+    int pen_x = cx0 + std::max(0, (cw - total_w) / 2);
+    int base_y = cy0 + int(ch * 0.78);
+    int cx1 = cx0 + cw;
+    int cy1 = cy0 + ch;
+    for (uint32_t cp : cps) {
+        const CachedGlyph &g = g_rt.font.GetGlyph(font_px, cp);
+        if (!g.valid) continue;
+        int gx0 = pen_x + g.left;
+        int gy0 = base_y - g.top;
+        for (int r = 0; r < g.height; ++r) {
+            int dy = gy0 + r;
+            if (dy < cy0 || dy >= cy1 || dy < 0 || dy >= int(out_h)) continue;
+            uint8_t *dst_row = out_base + size_t(dy) * out_pitch;
+            const uint8_t *src_row = g.alpha.data() + size_t(r) * size_t(g.width);
+            for (int c = 0; c < g.width; ++c) {
+                int dx = gx0 + c;
+                if (dx < cx0 || dx >= cx1 || dx < 0 || dx >= int(out_w)) continue;
+                if (src_row[c] > 0) {
+                    BlendPixel32(dst_row + size_t(dx) * 4, fg_r, fg_g, fg_b, src_row[c], rs, gs, bs);
+                }
+            }
+        }
+        pen_x += g.advance_px;
+    }
+}
+
+void DrawHudTooltipPill32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    int anchor_cx, int anchor_y0, int scale_factor,
+    const char *tooltip_utf8,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    int tip_font_px = std::max(11, 6 * scale_factor);
+    std::vector<uint32_t> cps;
+    if (!DecodeUtf8Strict(tooltip_utf8, cps) || cps.empty()) return;
+    int tw = 0;
+    for (uint32_t cp : cps) tw += g_rt.font.GetGlyph(tip_font_px, cp).advance_px;
+    int pad_x = 4 * scale_factor;
+    int pill_w = tw + pad_x * 2;
+    int pill_h = tip_font_px + 3 * scale_factor;
+    int px0 = std::max(2, std::min<int>(int(out_w) - pill_w - 2, anchor_cx - pill_w / 2));
+    int py0 = std::max(2, anchor_y0 - pill_h - 2 * scale_factor);
+
+    FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, pill_w, pill_h, 36, 28, 18, rs, gs, bs);
+    FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, pill_w, 1, 212, 178, 92, rs, gs, bs);
+    FillRect32(out_base, out_w, out_h, out_pitch, px0, py0 + pill_h - 1, pill_w, 1, 212, 178, 92, rs, gs, bs);
+    FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, 1, pill_h, 212, 178, 92, rs, gs, bs);
+    FillRect32(out_base, out_w, out_h, out_pitch, px0 + pill_w - 1, py0, 1, pill_h, 212, 178, 92, rs, gs, bs);
+    DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch, px0, py0, pill_w, pill_h,
+                           tip_font_px, tooltip_utf8, 250, 240, 200, rs, gs, bs);
+}
+
+void DrawHudLabelsOverlay32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    const uint8_t *vga_src_8bpp, Bitu vga_w, Bitu vga_h, Bitu vga_pitch,
+    const uint8_t *vga_pal_rgba,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    if (!g_rt.hud_labels_enabled || g_rt.is_launcher) return;
+
+    if (g_rt.prof.game_id == "md") {
+        /* Guard against screen fades / title screens: check brass plate pixel at (17, 194) */
+        uint8_t br = 0, bg = 0, bb = 0;
+        SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, 17, 194, br, bg, bb);
+        if (!(br > 150 && bg > 110 && bb < 115)) return;
+
+        struct MdLeverDef { const char *c1; const char *c2; const char *tip; };
+        static const MdLeverDef kMdLevers[8] = {
+            {"攻", "擊", "攻擊 (A)"},
+            {"交", "談", "交談 (T)"},
+            {"察", "看", "察看 (L)"},
+            {"拾", "取", "拾取 (G)"},
+            {"丟", "棄", "丟棄 (D)"},
+            {"移", "動", "移動 (M)"},
+            {"使", "用", "使用 (U)"},
+            {"戰", "鬥", "戰鬥模式 (C)"},
+        };
+
+        int vfont_px = std::max(10, 5 * scale_factor + scale_factor / 2); /* 11px@2x, 22px@4x */
+        int hovered = -1;
+        for (int i = 0; i < 8; ++i) {
+            int vx0 = 16 + i * 18;
+            int rx0 = int(vx0 * sx);
+            int ry0 = int(165 * sy);
+            int rw = std::max(8, int(6 * sx));   /* covers x=[vx0..vx0+5], never clips lever knob */
+            int rh = std::max(24, int(30 * sy)); /* covers y=[165..195] */
+
+            uint8_t pr = br, pg = bg, pb = bb;
+            SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx0 + 1, 194, pr, pg, pb);
+            if (!(pr > 140 && pg > 100 && pb < 120)) {
+                pr = br; pg = bg; pb = bb;
+            }
+            FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, pr, pg, pb, rs, gs, bs);
+
+            int cell_h = rh / 2;
+            DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch,
+                                   rx0, ry0 + scale_factor, rw, cell_h,
+                                   vfont_px, kMdLevers[i].c1, 20, 14, 6, rs, gs, bs);
+            DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch,
+                                   rx0, ry0 + cell_h - scale_factor, rw, cell_h,
+                                   vfont_px, kMdLevers[i].c2, 20, 14, 6, rs, gs, bs);
+
+            int full_x0 = int(vx0 * sx);
+            int full_x1 = int((vx0 + 17) * sx);
+            int full_y0 = int(164 * sy);
+            int full_y1 = int(196 * sy);
+            if (g_rt.mouse_surf_x >= full_x0 && g_rt.mouse_surf_x < full_x1 &&
+                g_rt.mouse_surf_y >= full_y0 && g_rt.mouse_surf_y < full_y1) {
+                hovered = i;
+            }
+        }
+        if (hovered >= 0) {
+            int anchor_cx = int((16 + hovered * 18 + 8) * sx);
+            int anchor_y0 = int(164 * sy);
+            DrawHudTooltipPill32(out_base, out_w, out_h, out_pitch, anchor_cx, anchor_y0,
+                                 scale_factor, kMdLevers[hovered].tip, rs, gs, bs);
+        }
+    } else if (g_rt.prof.game_id == "se") {
+        /* Guard against black/faded screens: check stone UI border pixel at (8, 178) */
+        uint8_t sr = 0, sg = 0, sb = 0;
+        SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, 8, 178, sr, sg, sb);
+        if (int(sr) + int(sg) + int(sb) < 80) return;
+
+        struct SeIconDef { const char *short_lbl; const char *tip; };
+        static const SeIconDef kSeIcons[9] = {
+            {"移動", "移動 (M)"},
+            {"拾取", "拾取 (G)"},
+            {"丟棄", "丟棄 (D)"},
+            {"使用", "使用 (U)"},
+            {"交談", "交談 (T)"},
+            {"察看", "察看 (L)"},
+            {"攻擊", "攻擊 (A)"},
+            {"休息", "休息 (R)"},
+            {"戰鬥", "戰鬥模式 (C)"},
+        };
+
+        int micro_px = std::max(8, 4 * scale_factor); /* 8px@2x, 16px@4x */
+        int hovered = -1;
+        for (int i = 0; i < 9; ++i) {
+            int vx0 = 8 + i * 18;
+            int rx0 = int(vx0 * sx);
+            int rw = std::max(14, int(17 * sx));
+            int pill_h = micro_px + scale_factor + 1;
+            int ry0 = int(197 * sy) - pill_h;
+
+            FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, pill_h, 52, 42, 28, rs, gs, bs);
+            FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, 1, 148, 128, 92, rs, gs, bs);
+            DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch,
+                                   rx0, ry0, rw, pill_h,
+                                   micro_px, kSeIcons[i].short_lbl, 244, 232, 196, rs, gs, bs);
+
+            int full_y0 = int(177 * sy);
+            int full_y1 = int(197 * sy);
+            if (g_rt.mouse_surf_x >= rx0 && g_rt.mouse_surf_x < rx0 + rw &&
+                g_rt.mouse_surf_y >= full_y0 && g_rt.mouse_surf_y < full_y1) {
+                hovered = i;
+            }
+        }
+        if (hovered >= 0) {
+            int anchor_cx = int((8 + hovered * 18 + 8) * sx);
+            int anchor_y0 = int(177 * sy);
+            DrawHudTooltipPill32(out_base, out_w, out_h, out_pitch, anchor_cx, anchor_y0,
+                                 scale_factor, kSeIcons[hovered].tip, rs, gs, bs);
+        }
+    }
+}
+
 void CompositeAllOverlays32(
     uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
     unsigned int rs, unsigned int gs, unsigned int bs,
@@ -1628,6 +1829,12 @@ void CompositeAllOverlays32(
                 vga_pal_rgba, rs, gs, bs);
         }
     }
+
+    /* Optional P5 HUD label overlays (MD brass levers & SE command icons) */
+    DrawHudLabelsOverlay32(out_base, out_w, out_h, out_pitch,
+                           sx, sy, scale_factor,
+                           vga_src_8bpp, vga_w, vga_h, vga_pitch,
+                           vga_pal_rgba, rs, gs, bs);
 }
 
 } /* namespace */
@@ -1646,6 +1853,7 @@ void WOU_ZH_Init(void) {
     g_rt.pack_md_path = GetEnvStr("WOU_ZH_PACK_MD");
     g_rt.log_path = GetEnvStr("WOU_ZH_LOG");
     g_rt.raw_capture = (GetEnvStr("WOU_ZH_RAW_CAPTURE") == "1");
+    g_rt.hud_labels_enabled = (GetEnvStr("WOU_ZH_HUD_LABELS") != "0");
 
     if (!g_rt.log_path.empty()) {
         g_rt.log_file.open(g_rt.log_path, std::ios::out | std::ios::trunc);
@@ -2061,7 +2269,8 @@ bool WOU_ZH_OnInstruction(void) {
 
 bool WOU_ZH_IsOverlayVisible(void) {
     if (!g_wou_zh_hooks_active) return false;
-    return g_rt.win[1].active || g_rt.win[2].active || g_rt.win[3].active;
+    if (g_rt.is_launcher) return !g_rt.launcher_captions.empty();
+    return g_rt.win[1].active || g_rt.win[2].active || g_rt.win[3].active || g_rt.hud_labels_enabled;
 }
 
 void WOU_ZH_CompositeSurface32(

@@ -1,37 +1,35 @@
 # Project Status (`docs/STATUS.md`)
 
 ```yaml
-phase: P4
+phase: P5
 status: PASS
-commit: f33aad7
+version: v1.0.0-beta.1
+commit: 0ab5464
 upstream_revision_manifest: docs/THIRD_PARTY_REGISTER.md
-SE: PASS (100.0% displayable coverage: 3,676/3,676 across all 68 NPCs, LOOK.LZC 461/461, GAME.EXE UI 313/313, SAVAGE.EXE launcher 59/59; 3,629 unified pack entries; 171 IME aliases; 0 lint errors; live verified)
-MD: PASS (100.0% displayable coverage: 5,491/5,491 across all 99 NPCs, LOOK.LZC 587/587, GAME.EXE UI 524/524, MDTEXT.LZC 31/31 books, SCENETXT.LZC 6/6 cutscenes, MARTIAN.EXE launcher 4/4; 5,823 unified pack entries; 185 IME aliases; 0 lint errors; live verified)
+SE: PASS (100.0% displayable coverage 3,676/3,676 + optional high-res bottom stone-icon HUD labels & tooltips + one-click launcher + clean release package)
+MD: PASS (100.0% displayable coverage 5,491/5,491 incl. 31 books & 6 cutscenes + optional high-res vertical brass-lever HUD labels & tooltips + one-click launcher + clean release package)
 verified_commands:
-  - "python -m tools.wou lint --game all (exit 0; 19,465 entries + 188 glossary checked vs jf-openhuninn-2.1.ttf cmap; 0 errors, 5 info warnings)"
-  - "python -m tools.wou build --game all (exit 0; SE 3,629 + MD 5,823 unified pack entries + input_aliases.json + manifest.json)"
-  - "python -m tools.wou extract --game all && python -m tools.wou report --game all (exit 0; SE 100.0%, MD 100.0%)"
-  - "python -m unittest discover -s tests -v (exit 0; 11/11 Python unit tests PASS)"
-  - "build/test_wou_zh_core.exe (exit 0; 6/6 C++17 unit tests PASS incl. all 4 GOG EXEs & ui_h)"
-  - "tools/p2_verify.py --game all --mode zh2x && tools/p2_regression_test.py (PASS)"
-  - "python tools/baseline_audit.py audit-tracked (exit 0; 0 policy violations)"
+  - "runtime/dosboxx/apply_patch.py + MSBuild Release x64 v145 (exit 0)"
+  - "tools/p2_verify.py --game all --mode zh2x (exit 0; SE & MD PASS incl. live HUD label verification)"
+  - "tools/p2_regression_test.py (exit 0; R01/R02/R08/R09/R11/R14 ALL PASS)"
+  - "tools/package_release.py --version v1.0.0-beta.1 (exit 0; 20 files, 558,426 bytes, 0 audit violations)"
+  - "python -m tools.wou lint --game all (exit 0; 28,083 entries + 188 glossary; 0 errors)"
+  - "python -m unittest discover -s tests -v (exit 0; 11/11 PASS)"
+  - "build/test_wou_zh_core.exe (exit 0; 6/6 PASS)"
+  - "python tools/baseline_audit.py audit-tracked (exit 0)"
 artifacts:
-  - "docs/phases/P4_REPORT.md"
-  - "docs/authority/AUTHORITY_STYLE_GUIDE.md"
-  - "translations/glossary/authority_glossary.json"
-  - "translations/manifest.json"
-  - "translations/se/wou_zhtw.woupack"
-  - "translations/se/input_aliases.json"
-  - "translations/md/wou_zhtw.woupack"
-  - "translations/md/input_aliases.json"
-  - "runtime/dosboxx/wou_zh_core.h"
-  - "runtime/dosboxx/wou_zh_core.cpp"
+  - "docs/phases/P5_REPORT.md"
+  - "docs/RELEASE_CHECKLIST.md"
+  - "README.md"
+  - "NOTICE.md"
+  - "scripts/play_wou_zhtw.ps1"
+  - "scripts/play_se_zhtw.bat"
+  - "scripts/play_md_zhtw.bat"
+  - "tools/package_release.py"
   - "runtime/dosboxx/wou_zh_dosbox.cpp"
-  - "runtime/dosboxx/apply_patch.py"
 blockers: []
 risks:
-  - "Image-embedded texts (4 SE LZC / 4 MD LZC incl. MD bottom brass levers) remain explicitly flagged BLOCKED for P5 visual scope decision."
-  - "Original script bytecode anomalies (SE script 54 Kunawo bad_let, SE script 7 Triolo 0x9B, MD TALK.LZC[0] batch artifact, MD script 18 Blood 0xDF) are explicitly recorded and preserved."
-  - "Human playthrough polish in P5 will catch any context-sensitive phrasing refinements in long dialogue branches, MD books, and launcher cutscenes."
-next_phase: "P5 (awaiting human P4 Gate review -> playthrough polish, optional brass-lever/menu label overlays, and release packaging)"
+  - "Full continuous start-to-endgame human playthrough has not yet been completed; release is honestly tagged v1.0.0-beta.1 until human playthrough sign-off."
+  - "Linux / Steam Deck compatibility is NOT_RUN (Windows 10/11 x64 primary target verified)."
+next_phase: "RELEASE_REVIEW (awaiting human final review, optional full playthrough polish, and manual git push / release publish decision)"
 ```

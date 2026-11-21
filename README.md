@@ -1,21 +1,94 @@
 # Worlds of Ultima 繁體中文化專案 (`Worlds-of-Ultima-for-zh`)
 
-目標作品：
-- **Worlds of Ultima: The Savage Empire**（創世紀外傳：蠻荒帝國，SE）
-- **Worlds of Ultima: Martian Dreams**（創世紀外傳：火星歷險，MD）
+本專案為 GOG 原版 DOS 經典名作 *Worlds of Ultima* 兩部外傳打造**高解析度繁體中文（zh-TW）**體驗：
 
-本專案致力於保留 GOG 原版 DOS 遊戲引擎、任務邏輯與存檔相容性，透過獨立高解析度繁體中文字層（≥ 640×400，原生 ≥ 16×16 glyph）提供兩作的繁體中文化體驗。
+- ***Worlds of Ultima: The Savage Empire***（創世紀外傳：蠻荒帝國，**SE**）— 可顯示文字覆蓋率 **100.0%（3,676 / 3,676）**
+- ***Worlds of Ultima: Martian Dreams***（創世紀外傳：火星歷險，**MD**）— 可顯示文字覆蓋率 **100.0%（5,491 / 5,491，含全 31 本書籍與 6 段過場）**
+
+採用 **Route A 架構（原版零修改）**：4 支 GOG 原版執行檔（`SAVAGE.EXE`、`GAME.EXE`、`MARTIAN.EXE`、`GAME.EXE`）**0 位元組修改**，完整保留原版事件、任務、碰撞、戰鬥、MD VROOMM 覆寫段與存讀檔相容性，並透過 DOSBox-X 宿主側原生語意掛鉤與 FreeType 向量字型繪製清晰的高解析繁體中文（640×400 2× 或 1280×800 4×）。
+
+> **版本說明（`v1.0.0-beta.1`）**：兩作全部可顯示文本已達 100.0% 覆蓋並通過自動化 QA 與雙作實機回歸驗證；因完整從開場至結局的人工全線通關尚未全部覆核完畢，依專案規範標示為 **`beta`** 候選版本。
+
+---
+
+## 快速開始（Windows 10/11 x64）
+
+### 1. 準備合法原版遊戲與字型
+1. 合法購買並安裝 GOG 版 *The Savage Empire* 與／或 *Martian Dreams*。
+2. 下載開源繁體中文字型 **jf open 粉圓 2.1**（`jf-openhuninn-2.1.ttf`，[justfont/open-huninn-font](https://github.com/justfont/open-huninn-font)，`SIL OFL 1.1`）。
+3. 複製 `config/local.example.json` 為 `config/local.json`，填入您的本機 GOG 遊戲路徑與 `font_path`（或將字型直接放入 `fonts/jf-openhuninn-2.1.ttf`）。
+
+### 2. 一鍵啟動繁體中文版
+雙擊以下任一腳本即可於**隔離工作副本**啟動遊戲（**絕不會修改您的 GOG 原版資料夾**）：
+- **蠻荒帝國（SE）**：雙擊 [scripts/play_se_zhtw.bat](scripts/play_se_zhtw.bat)
+- **火星歷險（MD）**：雙擊 [scripts/play_md_zhtw.bat](scripts/play_md_zhtw.bat)
+
+或於 PowerShell 使用進階選項：
+```powershell
+# 啟動 SE（預設 2x 640x400 繁中高解析 + 選用 HUD 標籤）
+.\scripts\play_wou_zhtw.ps1 -Game se
+
+# 啟動 MD（4x 1280x800 超高解析 + 啟動前自動備份存檔）
+.\scripts\play_wou_zhtw.ps1 -Game md -Scale 4x -BackupSaves
+
+# 啟動開場／創角 Launcher（SAVAGE.EXE / MARTIAN.EXE）
+.\scripts\play_wou_zhtw.ps1 -Game se -Launcher
+.\scripts\play_wou_zhtw.ps1 -Game md -Launcher
+
+# 關閉選用 HUD 圖像標籤（保留原版拉桿／石雕圖樣）
+.\scripts\play_wou_zhtw.ps1 -Game md -HudLabels:$false
+
+# 原版英文回退模式（隨時切回純英文，存檔完全互通）
+.\scripts\play_wou_zhtw.ps1 -Game se -Mode en
+```
+
+---
+
+## 繁中版專屬互動功能
+
+1. **滑鼠點擊紅字關鍵詞**：對話中的紅色關鍵詞（例如 `精靈(spirits)`）可直接以滑鼠左鍵點擊發問，連 SE 印坦亞與 MD 特斯拉的手冊防拷問答題都附有一鍵紅字答案。
+2. **底部快捷關鍵詞列（`F5`–`F9`）**：對話輸入時自動顯示 `[F5 姓名]` `[F6 職業]` `[F7 再見]` `[F8 是]` `[F9 否]`，可點選或按功能鍵發問。
+3. **Windows 中文輸入法直打轉譯**：直接以注音／倉頡等輸入法輸入中文詞彙（如「太陽能」「時間膠囊」「部落」）按 `Enter`，系統會自動透過 `input_aliases.json` 轉譯為原版英文關鍵詞送出；亦可隨時直接輸入英文。
+4. **選用高解析 HUD 標籤浮層（`WOU_ZH_HUD_LABELS`）**：
+   - **MD**：將左下角 8 支黃銅拉桿上的直式英文字（`ATTACK`..`COMBAT`）無縫替換為高解析直式繁體中文（`攻擊`..`戰鬥`），不遮蔽拉桿撥片並隨淡入淡出自動隱藏，滑鼠移入顯示含快捷鍵的浮動提示。
+   - **SE**：於左下角 9 個石雕指令圖示底緣加上精巧繁中微標籤，滑鼠移入顯示含快捷鍵的浮動提示。
+   - 預設開啟；加上 `-HudLabels:$false`（或設環境變數 `WOU_ZH_HUD_LABELS=0`）即可隨時關閉。
+
+---
+
+## 安全與可回退保證
+
+- **原版零修改**：啟動前自動驗證 GOG `GAME.EXE` / `SAVAGE.EXE` / `MARTIAN.EXE` 的 SHA-256，若為未知或已修改版本即拒絕掛鉤並安全回退英文。
+- **存檔完全相容**：繁中版與原版英文版存檔 100% 互通；移除本專案或切回 `-Mode en` 不會對原版遊戲留下任何更動。
+- **修改譯文免重編**：所有譯文均打包於純文字 `translations/{se,md}/wou_zhtw.woupack`，更新譯文不需重新編譯 DOSBox-X。
+
+---
+
+## 開發、驗證與打包指令
+
+```powershell
+# 1. 檢查全部語料（缺字、簡體、權威詞庫、動態佔位符）
+python -m tools.wou lint --game all
+
+# 2. 重新合併翻譯包與輸入別名表
+python -m tools.wou build --game all
+
+# 3. 驗證覆蓋率與受版控檔案 clean-room 稽核
+python -m tools.wou report --game all
+python tools/baseline_audit.py audit-tracked
+
+# 4. 打包乾淨發布檔（dist/Worlds-of-Ultima-zhTW-v1.0.0-beta.1.zip）
+python tools/package_release.py --version v1.0.0-beta.1
+```
+
+---
 
 ## 文件索引
 
 - 總計畫：[WORLDS_OF_ULTIMA_ZHTW_MASTER_PLAN.md](WORLDS_OF_ULTIMA_ZHTW_MASTER_PLAN.md)
-- AI Agent 規則：[AGENTS.md](AGENTS.md)
 - 專案進度狀態：[docs/STATUS.md](docs/STATUS.md)
-- 資產與授權邊界：[docs/ASSET_POLICY.md](docs/ASSET_POLICY.md)、[docs/THIRD_PARTY_REGISTER.md](docs/THIRD_PARTY_REGISTER.md)
-- 階段報告：[docs/phases/P0_REPORT.md](docs/phases/P0_REPORT.md)、[docs/phases/P1_REPORT.md](docs/phases/P1_REPORT.md)
-- 實機文字路徑研究：[docs/hooks/SE_TEXT_PATH.md](docs/hooks/SE_TEXT_PATH.md)、[docs/hooks/MD_TEXT_PATH.md](docs/hooks/MD_TEXT_PATH.md)
-- 架構選型決策：[docs/decisions/ADR-001-runtime-route.md](docs/decisions/ADR-001-runtime-route.md)
-
-## 本機設定
-
-複製 `config/local.example.json` 為 `config/local.json`（已 gitignore）並填入本機 GOG 遊戲與 DOSBox-X 路徑，切勿將任何原版遊戲檔案或私本資料提交至 Git。
+- 權威翻譯風格與詞彙：[docs/authority/AUTHORITY_STYLE_GUIDE.md](docs/authority/AUTHORITY_STYLE_GUIDE.md)
+- 授權與第三方致謝：[NOTICE.md](NOTICE.md)、[docs/THIRD_PARTY_REGISTER.md](docs/THIRD_PARTY_REGISTER.md)
+- 發行檢查清單：[docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)
+- 階段報告：[P0](docs/phases/P0_REPORT.md) · [P1](docs/phases/P1_REPORT.md) · [P2](docs/phases/P2_REPORT.md) · [P3](docs/phases/P3_REPORT.md) · [P4](docs/phases/P4_REPORT.md) · [P5](docs/phases/P5_REPORT.md)
+- 架構決策：[ADR-001](docs/decisions/ADR-001-runtime-route.md)

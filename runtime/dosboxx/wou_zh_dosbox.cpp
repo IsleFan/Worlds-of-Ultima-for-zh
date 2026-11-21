@@ -733,9 +733,16 @@ void HandleTalkScriptChar() {
     }
 
     int npc_id = int(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkNpcs)));
+    int script_npc_id = npc_id;
+    if (mem_readb(PhysMake(tb_seg, tb_off)) == 0xFF) {
+        script_npc_id = int(mem_readb(PhysMake(tb_seg, uint16_t(tb_off + 1))));
+    }
     TokenContext ctx = ReadLiveTokenContext();
     std::string zh_tmpl;
     bool hit = g_rt.pack.LookupDialogue(npc_id, cur_pc, raw_run, zh_tmpl);
+    if (!hit && script_npc_id != npc_id) {
+        hit = g_rt.pack.LookupDialogue(script_npc_id, cur_pc, raw_run, zh_tmpl);
+    }
 
     auto measurer = g_rt.font.MakeMeasurer(LayoutPxSize());
     const bool had_prefix = !g_rt.win2_pending_prefix.empty();

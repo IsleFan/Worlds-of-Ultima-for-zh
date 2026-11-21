@@ -62,8 +62,10 @@ unsigned int WOU_ZH_GetCaptureScale(Bitu render_out_w, Bitu render_out_h);
 /* Interactive P4 Input UX hooks (called from sdlmain.cpp event loop). */
 bool WOU_ZH_IsInTalkInput(void);
 void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h);
-/* Returns true if the left click hit a clickable red keyword or quick-keyword pill and injected it. */
+/* Returns true if the left click hit a clickable red keyword, scrollbar, or quick-keyword pill. */
 bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h);
+/* Returns true if mouse wheel scrolled the active dialogue history (delta_lines > 0 scrolls up). */
+bool WOU_ZH_OnMouseWheel(int delta_lines);
 /* Returns true if a shortcut key (F5-F9) or active Chinese IME edit key (Enter/BS/Esc) was consumed. */
 bool WOU_ZH_OnKeyDown(int sdl_sym);
 /* Called when Windows IME commits UTF-16 text (SDL1 SDL_FlushIMString) or UTF-8 (SDL2 SDL_TEXTINPUT).

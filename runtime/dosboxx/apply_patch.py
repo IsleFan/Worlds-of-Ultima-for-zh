@@ -207,6 +207,16 @@ def main() -> int:
     )
     patch_once(
         sdlmain,
+        "WOU_ZH_SDL1_WHEEL",
+        "        case SDL_MOUSEBUTTONDOWN:\n"
+        "            if (event.button.button == SDL_BUTTON_LEFT && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseClick(event.button.x, event.button.y, (int)sdl.draw.width, (int)sdl.draw.height)) break;",
+        "        case SDL_MOUSEBUTTONDOWN:\n"
+        "            if (event.button.button == SDL_BUTTON_WHEELUP && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseWheel(3)) break; /* WOU_ZH_SDL1_WHEEL */\n"
+        "            if (event.button.button == SDL_BUTTON_WHEELDOWN && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseWheel(-3)) break;\n"
+        "            if (event.button.button == SDL_BUTTON_LEFT && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseClick(event.button.x, event.button.y, (int)sdl.draw.width, (int)sdl.draw.height)) break;",
+    )
+    patch_once(
+        sdlmain,
         "WOU_ZH_SDL1_IME_AND_HOTKEY",
         "        case SDL_KEYDOWN:\n"
         "        case SDL_KEYUP:\n"

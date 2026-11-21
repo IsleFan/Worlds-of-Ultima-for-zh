@@ -189,6 +189,8 @@ struct WindowOverlay {
 
     /* Full-window line stream (used for Window 2 Talk and Window 3 Message Log). */
     std::vector<StyledLine> lines;
+    int max_history_lines = 0; /* 0 = clamp to rows; >0 = keep scrollback history up to max(rows, cap) */
+    int scroll_offset = 0;     /* 0 = pinned at live bottom; >0 = scrolled up by N lines */
     /* Live suffix on the last line (e.g. player keyword input in CON_gets). */
     std::string input_echo;
     /* Live UTF-8 Chinese IME input buffer (resolved via InputAliasTable on Enter). */

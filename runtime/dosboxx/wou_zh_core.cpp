@@ -888,6 +888,7 @@ CommitResult ValidateAndLayout(
 void WindowOverlay::Clear() {
     active = false;
     lines.clear();
+    scroll_offset = 0;
     input_echo.clear();
     ime_buffer.clear();
     ime_hint.clear();
@@ -898,6 +899,7 @@ void WindowOverlay::Clear() {
 void WindowOverlay::AppendLines(const std::vector<StyledLine> &new_lines, bool append_inline_if_short) {
     if (new_lines.empty()) return;
     active = true;
+    scroll_offset = 0; /* Snap back to live bottom when new lines arrive */
     size_t start_idx = 0;
     if (append_inline_if_short && !lines.empty() && !new_lines[0].chars.empty()) {
         /* Append first line inline to current last line if caller explicitly requested inline continuation */
@@ -909,8 +911,9 @@ void WindowOverlay::AppendLines(const std::vector<StyledLine> &new_lines, bool a
     for (size_t i = start_idx; i < new_lines.size(); ++i) {
         lines.push_back(new_lines[i]);
     }
-    if (rows > 0 && int(lines.size()) > rows) {
-        lines.erase(lines.begin(), lines.begin() + (int(lines.size()) - rows));
+    int cap = (max_history_lines > 0) ? std::max(rows, max_history_lines) : rows;
+    if (cap > 0 && int(lines.size()) > cap) {
+        lines.erase(lines.begin(), lines.begin() + (int(lines.size()) - cap));
     }
 }
 

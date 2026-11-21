@@ -379,6 +379,10 @@ struct RuntimeState {
         bool is_quick_bar = false;
     };
     std::vector<ClickHotspot> win2_hotspots;
+    int win2_sb_x0 = 0, win2_sb_y0 = 0, win2_sb_x1 = 0, win2_sb_y1 = 0;
+    int win2_sb_thumb_y0 = 0, win2_sb_thumb_y1 = 0;
+    int win2_sb_max_scroll = 0;
+    int win2_sb_avail_rows = 12;
     int mouse_surf_x = -1;
     int mouse_surf_y = -1;
     int last_out_w = 640;
@@ -496,6 +500,9 @@ struct RuntimeState {
         last_obj_valid = false;
         win3_last_ended_nl = true;
         for (int i = 0; i < 4; ++i) win[i].Clear();
+        win[2].max_history_lines = 512;
+        win2_sb_x0 = win2_sb_y0 = win2_sb_x1 = win2_sb_y1 = 0;
+        win2_sb_max_scroll = 0;
         win2_hotspots.clear();
         pack.Clear();
         aliases.Clear();
@@ -1799,8 +1806,10 @@ void CompositeAllOverlays32(
     bool in_gets = (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0);
 
     /* Composite full-rect windows: Window 2 (Talk) and Window 3 (Message Log) */
+    g_rt.win2_sb_x0 = g_rt.win2_sb_y0 = g_rt.win2_sb_x1 = g_rt.win2_sb_y1 = 0;
+    g_rt.win2_sb_max_scroll = 0;
     for (int widx : {2, 3}) {
-        const auto &w = g_rt.win[widx];
+        auto &w = g_rt.win[widx];
         if (!w.active || w.cols <= 0 || w.rows <= 0) continue;
 
         int rx0 = int(w.origin_x * 8 * sx);
@@ -1817,9 +1826,22 @@ void CompositeAllOverlays32(
         int avail_rows = show_quick_bar ? std::max(1, w.rows - 1) : w.rows;
         int text_clip_y1 = ry0 + rh - bar_h;
 
-        int pad_x = scale_factor;
         int n_lines = int(w.lines.size());
-        int start_ln = (n_lines > avail_rows) ? (n_lines - avail_rows) : 0;
+        int max_scroll = std::max(0, n_lines - avail_rows);
+        if (widx == 2) {
+            if (w.scroll_offset < 0) w.scroll_offset = 0;
+            if (w.scroll_offset > max_scroll) w.scroll_offset = max_scroll;
+            g_rt.win2_sb_max_scroll = max_scroll;
+            g_rt.win2_sb_avail_rows = avail_rows;
+        } else {
+            w.scroll_offset = 0;
+        }
+        bool show_sb = (widx == 2 && max_scroll > 0);
+        int sb_w = show_sb ? (4 * scale_factor) : 0;
+        int text_clip_x1 = rx0 + rw - scale_factor - (show_sb ? (sb_w + scale_factor) : 0);
+
+        int pad_x = scale_factor;
+        int start_ln = std::max(0, n_lines - avail_rows - w.scroll_offset);
         for (int row = 0; row < avail_rows && (start_ln + row) < n_lines; ++row) {
             bool is_last = (start_ln + row == n_lines - 1);
             int ly = ry0 + row * line_h_px;
@@ -1831,13 +1853,48 @@ void CompositeAllOverlays32(
             DrawStyledLine32(
                 out_base, out_w, out_h, out_pitch,
                 rx0 + pad_x, ly + baseline_ofs, ly, line_h_px,
-                rx0 + rw - pad_x, ry0, text_clip_y1,
+                text_clip_x1, ry0, text_clip_y1,
                 font_px,
                 w.lines[size_t(start_ln + row)],
                 w, vga_pal_rgba, rs, gs, bs,
                 extra,
-                is_last && w.show_cursor,
+                is_last && w.show_cursor && (w.scroll_offset == 0),
                 (widx == 2 && in_gets));
+        }
+
+        /* Sleek right-edge scrollbar for Window 2 dialogue history */
+        if (show_sb) {
+            int sb_x0 = rx0 + rw - sb_w;
+            int sb_y0 = ry0 + scale_factor;
+            int sb_h = std::max(16, (text_clip_y1 - ry0) - 2 * scale_factor);
+            int sb_y1 = sb_y0 + sb_h;
+            uint8_t tr_r = uint8_t(std::max(0, int(bg_r) - 28));
+            uint8_t tr_g = uint8_t(std::max(0, int(bg_g) - 26));
+            uint8_t tr_b = uint8_t(std::max(0, int(bg_b) - 22));
+            FillRect32(out_base, out_w, out_h, out_pitch, sb_x0, sb_y0, sb_w, sb_h, tr_r, tr_g, tr_b, rs, gs, bs);
+
+            int thumb_h = std::max(8 * scale_factor, (sb_h * avail_rows) / std::max(1, n_lines));
+            if (thumb_h > sb_h) thumb_h = sb_h;
+            int travel = std::max(0, sb_h - thumb_h);
+            /* scroll_offset==0 -> thumb at bottom; scroll_offset==max_scroll -> thumb at top */
+            int thumb_y0 = sb_y0 + (max_scroll > 0 ? ((max_scroll - w.scroll_offset) * travel) / max_scroll : travel);
+            int thumb_y1 = thumb_y0 + thumb_h;
+
+            bool sb_hover = (g_rt.mouse_surf_x >= sb_x0 && g_rt.mouse_surf_x < sb_x0 + sb_w &&
+                             g_rt.mouse_surf_y >= sb_y0 && g_rt.mouse_surf_y < sb_y1);
+            uint8_t th_r = sb_hover ? uint8_t(std::max(0, int(bg_r) - 82)) : uint8_t(std::max(0, int(bg_r) - 64));
+            uint8_t th_g = sb_hover ? uint8_t(std::max(0, int(bg_g) - 74)) : uint8_t(std::max(0, int(bg_g) - 58));
+            uint8_t th_b = sb_hover ? uint8_t(std::max(0, int(bg_b) - 58)) : uint8_t(std::max(0, int(bg_b) - 44));
+            FillRect32(out_base, out_w, out_h, out_pitch,
+                       sb_x0 + 1, thumb_y0, std::max(2, sb_w - 2), thumb_h,
+                       th_r, th_g, th_b, rs, gs, bs);
+
+            g_rt.win2_sb_x0 = sb_x0;
+            g_rt.win2_sb_y0 = sb_y0;
+            g_rt.win2_sb_x1 = sb_x0 + sb_w;
+            g_rt.win2_sb_y1 = sb_y1;
+            g_rt.win2_sb_thumb_y0 = thumb_y0;
+            g_rt.win2_sb_thumb_y1 = thumb_y1;
         }
 
         if (show_quick_bar) {
@@ -2503,15 +2560,42 @@ void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h) {
     g_rt.mouse_surf_y = (win_y * g_rt.last_out_h) / surf_h;
 }
 
+bool WOU_ZH_OnMouseWheel(int delta_lines) {
+    if (!g_wou_zh_hooks_active || g_rt.is_launcher || !g_rt.win[2].active) return false;
+    if (g_rt.win2_sb_max_scroll <= 0) return false;
+    int next = g_rt.win[2].scroll_offset + delta_lines;
+    if (next < 0) next = 0;
+    if (next > g_rt.win2_sb_max_scroll) next = g_rt.win2_sb_max_scroll;
+    g_rt.win[2].scroll_offset = next;
+    return true;
+}
+
 bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h) {
-    if (!WOU_ZH_IsInTalkInput() || surf_w <= 0 || surf_h <= 0) return false;
+    if (!g_wou_zh_hooks_active || g_rt.is_launcher || !g_rt.win[2].active || surf_w <= 0 || surf_h <= 0) return false;
     int sx = (win_x * g_rt.last_out_w) / surf_w;
     int sy = (win_y * g_rt.last_out_h) / surf_h;
     g_rt.mouse_surf_x = sx;
     g_rt.mouse_surf_y = sy;
 
+    /* Check Window 2 scrollbar click first (works even before CON_gets prompt) */
+    if (g_rt.win2_sb_max_scroll > 0 &&
+        sx >= g_rt.win2_sb_x0 && sx < g_rt.win2_sb_x1 &&
+        sy >= g_rt.win2_sb_y0 && sy < g_rt.win2_sb_y1) {
+        int step = std::max(3, g_rt.win2_sb_avail_rows / 2);
+        if (sy < g_rt.win2_sb_thumb_y0) {
+            WOU_ZH_OnMouseWheel(+step);
+        } else if (sy >= g_rt.win2_sb_thumb_y1) {
+            WOU_ZH_OnMouseWheel(-step);
+        } else if (sy >= g_rt.win2_sb_y1 - 12) {
+            g_rt.win[2].scroll_offset = 0;
+        }
+        return true;
+    }
+
+    if (!WOU_ZH_IsInTalkInput()) return false;
     for (const auto &hs : g_rt.win2_hotspots) {
         if (sx >= hs.x0 && sx < hs.x1 && sy >= hs.y0 && sy < hs.y1) {
+            g_rt.win[2].scroll_offset = 0;
             InjectKeywordToGuest(hs.en_keyword, hs.is_quick_bar ? "quick_bar" : "red_keyword");
             return true;
         }
@@ -2521,6 +2605,18 @@ bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h) {
 
 bool WOU_ZH_OnKeyDown(int sdl_sym) {
     if (!WOU_ZH_IsInTalkInput()) return false;
+
+    /* Dialogue history scroll hotkeys: PageUp / PageDown / End */
+    if (sdl_sym == 280 || sdl_sym == 0x4000004B) { /* PageUp */
+        return WOU_ZH_OnMouseWheel(6);
+    }
+    if (sdl_sym == 281 || sdl_sym == 0x4000004E) { /* PageDown */
+        return WOU_ZH_OnMouseWheel(-6);
+    }
+    if ((sdl_sym == 279 || sdl_sym == 0x4000004D) && g_rt.win[2].scroll_offset > 0) { /* End -> bottom */
+        g_rt.win[2].scroll_offset = 0;
+        return true;
+    }
 
     /* Quick-Keyword Bar hotkeys: F5=name, F6=job, F7=bye, F8=yes, F9=no (SDL1 286..290 & SDL2 0x4000003E..42) */
     static const char *kQuickKws[5] = {"name", "job", "bye", "yes", "no"};

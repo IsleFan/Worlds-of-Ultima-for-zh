@@ -1451,10 +1451,10 @@ void RestoreMouseCursorOverRect32(
     double vga_sx = double(vga_w) / 320.0;
     double vga_sy = double(vga_h) / 200.0;
 
-    int lx0 = std::max(0, int(mx) - 16);
-    int ly0 = std::max(0, int(my) - 16);
-    int lx1 = std::min(320, int(mx) + 17);
-    int ly1 = std::min(200, int(my) + 17);
+    int lx0 = std::max(0, int(mx) - 8);
+    int ly0 = std::max(0, int(my) - 8);
+    int lx1 = std::min(320, int(mx) + 14);
+    int ly1 = std::min(200, int(my) + 14);
 
     for (int ly = ly0; ly < ly1; ++ly) {
         int vy = std::min<int>(int(vga_h) - 1, int(ly * vga_sy));
@@ -2491,9 +2491,9 @@ bool WOU_ZH_OnInstruction(void) {
             } else if (g_rt.win[3].active &&
                        cx >= g_rt.win[3].origin_x && cx < g_rt.win[3].origin_x + g_rt.win[3].cols &&
                        cy >= g_rt.win[3].origin_y && cy < g_rt.win[3].origin_y + g_rt.win[3].rows) {
-                if (g_rt.suppress_printf || ch < 0x20) {
-                    suppress = true;
-                }
+                /* Window 3 is rendered cleanly by our high-res overlay; suppress all underlying VGA glyphs
+                 * so RestoreMouseCursorOverRect32 never picks up stray English pixels under the cursor. */
+                suppress = true;
             } else if (g_rt.suppress_printf && g_rt.printf_win == 1) {
                 suppress = true;
             }

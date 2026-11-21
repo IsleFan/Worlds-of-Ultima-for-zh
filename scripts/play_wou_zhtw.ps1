@@ -1,11 +1,15 @@
-﻿<#
+<#
 .SYNOPSIS
-    Worlds of Ultima 繁體中文高解析版 一鍵啟動器（不修改 GOG 原版檔案）
+    Worlds of Ultima zh-TW High-Res Launcher (0-byte modification to GOG originals)
 
 .DESCRIPTION
-    自動驗證 GOG 原版 EXE SHA-256，於隔離工作副本啟動 The Savage Empire (SE) 或
-    Martian Dreams (MD) 繁體中文高解析版，並支援原版英文回退模式 (-Mode en)、
-    4x 超高解析度 (-Scale 4x)、選用 HUD 圖像標籤開關 (-HudLabels:$false) 與存檔自動備份。
+    Verifies GOG EXE SHA-256, launches The Savage Empire (SE) or Martian Dreams (MD)
+    in an isolated player working copy (local\play\{se,md}), and supports:
+      -Mode zh|en       (Traditional Chinese high-res vs pure English fallback)
+      -Scale 2x|4x      (640x400 vs 1280x800 native high-res font rendering)
+      -HudLabels:$false (Disable optional HUD lever/icon Chinese labels)
+      -DirectGame       (Skip official title menu SAVAGE.EXE/MARTIAN.EXE, boot GAME.EXE)
+      -BackupSaves      (Create timestamped SAVEGAME backup before launch)
 
 .EXAMPLE
     .\scripts\play_wou_zhtw.ps1 -Game se
@@ -48,20 +52,20 @@ $Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 # Known GOG EXE SHA-256 allowlist (Route A: 0 bytes modified)
 $KnownHashes = @{
     se = @{
-        subdir       = "SAVAGE"
-        game_exe     = "GAME.EXE"
-        game_sha256  = "19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122"
-        launch_exe   = "SAVAGE.EXE"
-        launch_sha256= "764e75a02eb904b5a954706e6fb02c61f29d7f248e8f6dfcc6cbce3be3d5a90e"
-        title        = "The Savage Empire (SE)"
+        subdir        = "SAVAGE"
+        game_exe      = "GAME.EXE"
+        game_sha256   = "19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122"
+        launch_exe    = "SAVAGE.EXE"
+        launch_sha256 = "764e75a02eb904b5a954706e6fb02c61f29d7f248e8f6dfcc6cbce3be3d5a90e"
+        title         = "The Savage Empire (SE)"
     }
     md = @{
-        subdir       = "MARTIAN"
-        game_exe     = "GAME.EXE"
-        game_sha256  = "c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3"
-        launch_exe   = "MARTIAN.EXE"
-        launch_sha256= "15e781a05d2db61cfc72e6ae5c8d84e16767efd6c0300b2bded69d444828c38c"
-        title        = "Martian Dreams (MD)"
+        subdir        = "MARTIAN"
+        game_exe      = "GAME.EXE"
+        game_sha256   = "c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3"
+        launch_exe    = "MARTIAN.EXE"
+        launch_sha256 = "15e781a05d2db61cfc72e6ae5c8d84e16767efd6c0300b2bded69d444828c38c"
+        title         = "Martian Dreams (MD)"
     }
 }
 
@@ -74,7 +78,7 @@ if (Test-Path $LocalCfgPath) {
     try {
         $LocalCfg = Get-Content -Raw -Encoding UTF8 $LocalCfgPath | ConvertFrom-Json
     } catch {
-        Write-Warning "無法解析 config/local.json：$($_.Exception.Message)"
+        Write-Warning "Failed to parse config/local.json: $($_.Exception.Message)"
     }
 }
 
@@ -96,8 +100,8 @@ if ([string]::IsNullOrWhiteSpace($GameDir)) {
     if (Test-Path $DefaultGog) { $GameDir = $DefaultGog }
 }
 if ([string]::IsNullOrWhiteSpace($GameDir) -or !(Test-Path $GameDir)) {
-    Write-Host "[錯誤] 找不到 $($Info.title) 的原版 GOG 遊戲目錄。" -ForegroundColor Red
-    Write-Host "請複製 config\local.example.json 為 config\local.json 並填入 gog_${Game}_dir，或使用 -GameDir 參數指定路徑。"
+    Write-Host "[ERROR] GOG directory not found for $($Info.title)." -ForegroundColor Red
+    Write-Host "Copy config\local.example.json to config\local.json and set gog_${Game}_dir, or pass -GameDir."
     exit 2
 }
 
@@ -112,8 +116,8 @@ if ([string]::IsNullOrWhiteSpace($DosboxExe)) {
     }
 }
 if ([string]::IsNullOrWhiteSpace($DosboxExe) -or !(Test-Path $DosboxExe)) {
-    Write-Host "[錯誤] 找不到已套用繁中補丁的 dosbox-x.exe。" -ForegroundColor Red
-    Write-Host "請確認 dosbox-x\dosbox-x.exe 或 build\dosbox-x-wou\bin\x64\Release\dosbox-x.exe 存在，或使用 -DosboxExe 指定。"
+    Write-Host "[ERROR] Patched dosbox-x.exe not found." -ForegroundColor Red
+    Write-Host "Check dosbox-x\dosbox-x.exe or build\dosbox-x-wou\bin\x64\Release\dosbox-x.exe, or pass -DosboxExe."
     exit 3
 }
 
@@ -129,42 +133,42 @@ if ($Mode -eq "zh") {
         if (Test-Path $BundledFont) { $FontPath = $BundledFont }
     }
     if ([string]::IsNullOrWhiteSpace($FontPath) -or !(Test-Path $FontPath)) {
-        Write-Host "[錯誤] 找不到繁體中文字型（建議 jf-openhuninn-2.1.ttf）。" -ForegroundColor Red
-        Write-Host "請下載 jf open 粉圓 2.1（SIL OFL 1.1）並設定 config\local.json 的 font_path，或放到 fonts\jf-openhuninn-2.1.ttf。"
+        Write-Host "[ERROR] Traditional Chinese font not found (recommended: jf-openhuninn-2.1.ttf)." -ForegroundColor Red
+        Write-Host "Set font_path in config\local.json or place jf-openhuninn-2.1.ttf in fonts\."
         exit 4
     }
 }
 
-# 5. Prepare isolated player working copy (separate from automated test local\work-copy, NEVER modifies GOG)
+# 5. Prepare isolated player working copy (separate from automated test local\work-copy; NEVER touches GOG dir)
 if ([string]::IsNullOrWhiteSpace($WorkDir)) {
     $WorkDir = Join-Path $Root "local\play\$Game"
 }
 $WorkSub = Join-Path $WorkDir $Info.subdir
 $SrcSub  = Join-Path $GameDir $Info.subdir
 if (!(Test-Path $SrcSub)) {
-    Write-Host "[錯誤] 遊戲目錄缺少 $($Info.subdir) 子資料夾：$SrcSub" -ForegroundColor Red
+    Write-Host "[ERROR] Missing $($Info.subdir) subfolder in GOG dir: $SrcSub" -ForegroundColor Red
     exit 2
 }
 if (!(Test-Path $WorkSub)) {
-    Write-Host "[初始化] 正在建立乾淨的玩家專屬遊戲副本（原版 GOG 目錄絕不會被更動）：$WorkDir" -ForegroundColor Cyan
+    Write-Host "[INIT] Creating clean isolated player copy (original GOG dir untouched): $WorkDir" -ForegroundColor Cyan
     New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
     Copy-Item -Path $SrcSub -Destination $WorkSub -Recurse -Force
 }
 
-# 6. Verify EXE SHA-256 (Version Guard) — default boots official title menu (SAVAGE.EXE / MARTIAN.EXE)
+# 6. Verify EXE SHA-256 (Version Guard) - default boots official title menu (SAVAGE.EXE / MARTIAN.EXE)
 $ExeName = if ($DirectGame) { $Info.game_exe } else { $Info.launch_exe }
 $ExpectedSha = if ($DirectGame) { $Info.game_sha256 } else { $Info.launch_sha256 }
 $TargetExePath = Join-Path $WorkSub $ExeName
 if (!(Test-Path $TargetExePath)) {
-    Write-Host "[錯誤] 工作副本缺少執行檔：$TargetExePath" -ForegroundColor Red
+    Write-Host "[ERROR] Missing executable in working copy: $TargetExePath" -ForegroundColor Red
     exit 5
 }
 $ActualSha = (Get-FileHash -Algorithm SHA256 -Path $TargetExePath).Hash.ToLowerInvariant()
 if ($ActualSha -ne $ExpectedSha) {
-    Write-Host "[安全拒絕] 偵測到未支援或已修改的 $ExeName（SHA-256 不符）：" -ForegroundColor Yellow
-    Write-Host "  預期：$ExpectedSha"
-    Write-Host "  實際：$ActualSha"
-    Write-Host "為避免破壞遊戲或存檔，繁中掛鉤將不會啟用。若要改以原版英文啟動，請加上 -Mode en。"
+    Write-Host "[REJECT] Unsupported or modified $ExeName (SHA-256 mismatch):" -ForegroundColor Yellow
+    Write-Host "  Expected: $ExpectedSha"
+    Write-Host "  Actual  : $ActualSha"
+    Write-Host "Refusing to hook unknown binary. Pass -Mode en to launch unmodified English mode."
     if ($Mode -eq "zh") { exit 6 }
 }
 
@@ -174,7 +178,7 @@ if ($BackupSaves -and (Test-Path $SaveDir)) {
     $Stamp = Get-Date -Format "yyyyMMdd_HHmmss"
     $BackupDest = Join-Path $WorkDir "SAVEGAME_BACKUP_$Stamp"
     Copy-Item -Path $SaveDir -Destination $BackupDest -Recurse -Force
-    Write-Host "[備份] 已備份存檔至：$BackupDest" -ForegroundColor Green
+    Write-Host "[BACKUP] Saved backup to: $BackupDest" -ForegroundColor Green
 }
 
 # 8. Generate clean per-session DOSBox-X config
@@ -226,11 +230,11 @@ $env:WOU_ZH_HUD_LABELS  = if ($HudLabels) { "1" } else { "0" }
 $env:WOU_ZH_LOG         = $WouLogPath
 $env:WOU_ZH_RAW_CAPTURE = "0"
 
-$ModeLabel = if ($Mode -eq "zh") { "繁體中文高解析 ($Scale, HUD標籤=$($HudLabels))" } else { "原版英文回退模式" }
+$ModeLabel = if ($Mode -eq "zh") { "zh-TW High-Res ($Scale, HudLabels=$HudLabels)" } else { "Original English Mode" }
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host " 啟動 $($Info.title) — $ModeLabel" -ForegroundColor Cyan
-Write-Host " 執行檔：$ExeName (SHA-256 驗證通過)" -ForegroundColor Cyan
-Write-Host " 操作提示：對話中可點紅字關鍵詞、按 F5-F9 快捷詞，或直接打中文輸入法" -ForegroundColor Gray
+Write-Host " Launching $($Info.title) -- $ModeLabel" -ForegroundColor Cyan
+Write-Host " Executable: $ExeName (SHA-256 verified)" -ForegroundColor Cyan
+Write-Host " Tips: Click red keywords, press F5-F9 quick bar, or type zh-TW IME" -ForegroundColor Gray
 Write-Host "============================================================" -ForegroundColor Cyan
 
 & $DosboxExe -conf $ConfPath

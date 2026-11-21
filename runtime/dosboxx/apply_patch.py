@@ -183,38 +183,40 @@ def main() -> int:
         '#include "render.h"',
         '#include "render.h"\n#include "../misc/wou_zh.h" /* WOU_ZH_SDLMAIN_INCLUDE */',
     )
-    patch_once(
-        sdlmain,
-        "WOU_ZH_SDL1_MOUSE",
-        "        case SDL_MOUSEMOTION:\n"
-        "            HandleMouseMotion(&event.motion);\n"
-        "            break;\n"
-        "        case SDL_MOUSEBUTTONDOWN:\n"
-        "        case SDL_MOUSEBUTTONUP:\n"
-        "            HandleMouseButton(&event.button,&event.motion);\n"
-        "            break;",
-        "        case SDL_MOUSEMOTION:\n"
-        "            if (WOU_ZH_HasActiveHooks()) WOU_ZH_OnMouseMove(event.motion.x, event.motion.y, (int)sdl.draw.width, (int)sdl.draw.height); /* WOU_ZH_SDL1_MOUSE */\n"
-        "            HandleMouseMotion(&event.motion);\n"
-        "            break;\n"
-        "        case SDL_MOUSEBUTTONDOWN:\n"
-        "            if (event.button.button == SDL_BUTTON_LEFT && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseClick(event.button.x, event.button.y, (int)sdl.draw.width, (int)sdl.draw.height)) break;\n"
-        "            HandleMouseButton(&event.button,&event.motion);\n"
-        "            break;\n"
-        "        case SDL_MOUSEBUTTONUP:\n"
-        "            HandleMouseButton(&event.button,&event.motion);\n"
-        "            break;",
-    )
-    patch_once(
-        sdlmain,
-        "WOU_ZH_SDL1_WHEEL",
-        "        case SDL_MOUSEBUTTONDOWN:\n"
-        "            if (event.button.button == SDL_BUTTON_LEFT && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseClick(event.button.x, event.button.y, (int)sdl.draw.width, (int)sdl.draw.height)) break;",
-        "        case SDL_MOUSEBUTTONDOWN:\n"
-        "            if (event.button.button == SDL_BUTTON_WHEELUP && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseWheel(3)) break; /* WOU_ZH_SDL1_WHEEL */\n"
-        "            if (event.button.button == SDL_BUTTON_WHEELDOWN && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseWheel(-3)) break;\n"
-        "            if (event.button.button == SDL_BUTTON_LEFT && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseClick(event.button.x, event.button.y, (int)sdl.draw.width, (int)sdl.draw.height)) break;",
-    )
+    sdlmain_text = sdlmain.read_text(encoding="utf-8", errors="surrogateescape")
+    if "WOU_ZH_SDL1_U7_MOUSE" not in sdlmain_text:
+        patch_once(
+            sdlmain,
+            "WOU_ZH_SDL1_MOUSE",
+            "        case SDL_MOUSEMOTION:\n"
+            "            HandleMouseMotion(&event.motion);\n"
+            "            break;\n"
+            "        case SDL_MOUSEBUTTONDOWN:\n"
+            "        case SDL_MOUSEBUTTONUP:\n"
+            "            HandleMouseButton(&event.button,&event.motion);\n"
+            "            break;",
+            "        case SDL_MOUSEMOTION:\n"
+            "            if (WOU_ZH_HasActiveHooks()) WOU_ZH_OnMouseMove(event.motion.x, event.motion.y, (int)sdl.draw.width, (int)sdl.draw.height); /* WOU_ZH_SDL1_MOUSE */\n"
+            "            HandleMouseMotion(&event.motion);\n"
+            "            break;\n"
+            "        case SDL_MOUSEBUTTONDOWN:\n"
+            "            if (event.button.button == SDL_BUTTON_LEFT && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseClick(event.button.x, event.button.y, (int)sdl.draw.width, (int)sdl.draw.height)) break;\n"
+            "            HandleMouseButton(&event.button,&event.motion);\n"
+            "            break;\n"
+            "        case SDL_MOUSEBUTTONUP:\n"
+            "            HandleMouseButton(&event.button,&event.motion);\n"
+            "            break;",
+        )
+        patch_once(
+            sdlmain,
+            "WOU_ZH_SDL1_WHEEL",
+            "        case SDL_MOUSEBUTTONDOWN:\n"
+            "            if (event.button.button == SDL_BUTTON_LEFT && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseClick(event.button.x, event.button.y, (int)sdl.draw.width, (int)sdl.draw.height)) break;",
+            "        case SDL_MOUSEBUTTONDOWN:\n"
+            "            if (event.button.button == SDL_BUTTON_WHEELUP && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseWheel(3)) break; /* WOU_ZH_SDL1_WHEEL */\n"
+            "            if (event.button.button == SDL_BUTTON_WHEELDOWN && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseWheel(-3)) break;\n"
+            "            if (event.button.button == SDL_BUTTON_LEFT && WOU_ZH_HasActiveHooks() && WOU_ZH_OnMouseClick(event.button.x, event.button.y, (int)sdl.draw.width, (int)sdl.draw.height)) break;",
+        )
     patch_once(
         sdlmain,
         "WOU_ZH_SDL1_U7_MOUSE",

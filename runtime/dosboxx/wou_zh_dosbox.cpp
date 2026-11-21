@@ -462,6 +462,7 @@ struct RuntimeState {
         bool has_pos2 = false;
         int x1 = 0, y1 = 0;
         int wait_frames = 0;
+        int timeout_frames = 0;
         bool saw_in_gets = false;
     };
     struct U7MouseState {
@@ -2420,7 +2421,8 @@ void WOU_ZH_Init(void) {
     }
 
     g_rt.enabled = true;
-    g_rt.Log("Initialized FreeType font: " + g_rt.font_path);
+    g_rt.Log("Initialized FreeType font: " + g_rt.font_path +
+             " (control_scheme=" + std::string(g_rt.u7_mouse_enabled ? "u7" : "classic") + ")");
 }
 
 void WOU_ZH_Shutdown(void) {
@@ -3062,13 +3064,18 @@ bool U7IsInEquipOrInvenSlot(int vx, int vy) {
     return false;
 }
 
+bool U7HasPendingCommand(int16_t pc) {
+    /* Verified in SE & MD console.c/gameloop.c: PendingCommand is 0x8F (Pass) when idle! */
+    return (pc != 0 && pc != 0x8F);
+}
+
 bool U7IsGameplayMouseActive() {
     if (!g_rt.u7_mouse_enabled || !g_wou_zh_hooks_active || g_rt.is_launcher) return false;
     if (g_rt.dgroup_seg == 0) return false;
-    if (g_rt.win[2].active) return false;
     if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0) return false;
+    if (g_rt.win[2].active && ReadCurrentClip().win_idx == 2) return false;
     if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0) return false;
-    if (mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseOn)) == 0) return false;
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseOn)) == 0) return false;
     return true;
 }
 
@@ -3118,8 +3125,13 @@ void U7StartAction(uint16_t hotkey, int x0, int y0, bool has_pos2 = false, int x
     a.x1 = x1;
     a.y1 = y1;
     a.wait_frames = 0;
+    a.timeout_frames = 20;
     a.stage = (hotkey != 0) ? RuntimeState::U7ActStage::SendHotkey
                             : RuntimeState::U7ActStage::Click1Down;
+    char buf[128];
+    snprintf(buf, sizeof(buf), "U7_ACT key=%04X p1=(%d,%d) p2=%d(%d,%d)",
+             hotkey, x0, y0, has_pos2 ? 1 : 0, x1, y1);
+    g_rt.Log(buf);
 }
 
 void DrawDashedLine32(
@@ -3168,8 +3180,8 @@ void WOU_ZH_TickAndDrawU7Mouse32(
         return;
     }
 
-    bool in_conv = g_rt.win[2].active ||
-                   (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0);
+    bool in_conv = (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0) ||
+                   (g_rt.win[2].active && ReadCurrentClip().win_idx == 2);
     bool in_gets = (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0);
 
     /* Safety release if conversation / modal interrupts right-hold movement */
@@ -3188,7 +3200,7 @@ void WOU_ZH_TickAndDrawU7Mouse32(
             g_rt.u7.pending_click_active = false;
             int16_t mm = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)));
             int16_t pc = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PendingCommand)));
-            if (mm == 0 && pc == 0 && g_rt.u7.act.stage == RuntimeState::U7ActStage::Idle) {
+            if (mm == 0 && !U7HasPendingCommand(pc) && g_rt.u7.act.stage == RuntimeState::U7ActStage::Idle) {
                 U7StartAction(0x266C /* 'l' Look */, px, py, false);
             }
         }
@@ -3207,9 +3219,20 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                 case RuntimeState::U7ActStage::SendHotkey:
                     BIOS_AddKeyToBuffer(a.hotkey);
                     a.stage = RuntimeState::U7ActStage::Click1Down;
-                    a.wait_frames = 2;
+                    a.wait_frames = 1;
+                    a.timeout_frames = 20;
                     break;
                 case RuntimeState::U7ActStage::Click1Down:
+                    if (a.hotkey != 0) {
+                        int16_t mm = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)));
+                        if (mm == 0) {
+                            if (--a.timeout_frames > 0) break;
+                            /* Game refused command (e.g. aboard vehicle); abort cleanly */
+                            a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                            a.wait_frames = 0;
+                            break;
+                        }
+                    }
                     U7MoveGuestCursor(a.x0, a.y0);
                     Mouse_ButtonPressed(0);
                     a.stage = RuntimeState::U7ActStage::Click1Up;
@@ -3239,7 +3262,7 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                     }
                     int16_t pc = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PendingCommand)));
                     int16_t mm = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)));
-                    if (pc == 0 && mm == 0) {
+                    if (!U7HasPendingCommand(pc) && mm == 0) {
                         /* First click failed (Nothing / Out of range) -> do NOT send stray 2nd click! */
                         a.stage = RuntimeState::U7ActStage::RestoreCursor;
                         a.wait_frames = 0;
@@ -3460,7 +3483,9 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
             return false;
         }
 
-        if (!g_rt.is_launcher && g_rt.win[2].active) {
+        if (!g_rt.is_launcher && g_rt.win[2].active &&
+            (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0 ||
+             ReadCurrentClip().win_idx == 2)) {
             /* Window 2 scrollbar click */
             if (g_rt.win2_sb_max_scroll > 0 &&
                 sx >= g_rt.win2_sb_x0 && sx < g_rt.win2_sb_x1 &&
@@ -3510,7 +3535,7 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
     if (sdl_btn == 3 /* SDL_BUTTON_RIGHT */) {
         g_rt.u7.pending_click_active = false;
         /* If currently targeting a command (Attack/Move/Use/etc.), right-click cancels with Esc */
-        if (mouse_mode != 0 || pending_cmd != 0 || g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle) {
+        if (mouse_mode != 0 || U7HasPendingCommand(pending_cmd) || g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle) {
             g_rt.u7.act = RuntimeState::U7Action{};
             BIOS_AddKeyToBuffer(0x011B); /* Esc */
             g_rt.u7.rmb_cancel_swallow = true;
@@ -3528,7 +3553,7 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
 
     if (sdl_btn == 1 /* SDL_BUTTON_LEFT */) {
         /* When a command crosshair is active (e.g. manual Attack button), 0ms native click! */
-        if (mouse_mode != 0 || pending_cmd != 0) {
+        if (mouse_mode != 0 || U7HasPendingCommand(pending_cmd)) {
             g_rt.u7.pending_click_active = false;
             return false;
         }

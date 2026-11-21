@@ -52,7 +52,7 @@ $KnownHashes = @{
         game_exe     = "GAME.EXE"
         game_sha256  = "19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122"
         launch_exe   = "SAVAGE.EXE"
-        launch_sha256= "764e75a013ff43f16a5e449334d55e430b897151db724b5359985be99a2d5a34"
+        launch_sha256= "764e75a02eb904b5a954706e6fb02c61f29d7f248e8f6dfcc6cbce3be3d5a90e"
         title        = "The Savage Empire (SE)"
     }
     md = @{
@@ -60,7 +60,7 @@ $KnownHashes = @{
         game_exe     = "GAME.EXE"
         game_sha256  = "c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3"
         launch_exe   = "MARTIAN.EXE"
-        launch_sha256= "15e781a069f9045a4c9f8b6743c0eb2605d5cf4718924ef2aa8e97ef7a37e58c"
+        launch_sha256= "15e781a05d2db61cfc72e6ae5c8d84e16767efd6c0300b2bded69d444828c38c"
         title        = "Martian Dreams (MD)"
     }
 }

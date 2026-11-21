@@ -4,18 +4,24 @@
 
 .DESCRIPTION
     Verifies GOG EXE SHA-256, launches The Savage Empire (SE) or Martian Dreams (MD)
-    in an isolated player working copy (local\play\{se,md}), and supports:
-      -Mode zh|en       (Traditional Chinese high-res vs pure English fallback)
-      -Scale 2x|4x      (640x400 vs 1280x800 native high-res font rendering)
-      -HudLabels:$false (Disable optional HUD lever/icon Chinese labels)
-      -DirectGame       (Skip official title menu SAVAGE.EXE/MARTIAN.EXE, boot GAME.EXE)
-      -BackupSaves      (Create timestamped SAVEGAME backup before launch)
+    in an isolated player working copy (local\play\{se,md}), and reads optional user
+    preferences from config\user_settings.json (for future Settings UI integration).
+
+    Supported options:
+      -Mode zh|en            (Traditional Chinese high-res vs pure English fallback)
+      -Scale 2x|3x|4x|5x     (Default: 4x = 1280x800 native 28px CJK; 2x=640x400, 3x=960x600, 5x=1600x1000)
+      -Width / -Height       (Optional explicit window size, overrides -Scale windowresolution)
+      -Fullscreen            (Launch in fullscreen mode)
+      -HudLabels:$false      (Disable optional HUD lever/icon/menu Chinese labels)
+      -DisableIme:$false     (Keep Windows Chinese IME active on start; default disables IME for hotkeys)
+      -DirectGame            (Skip official title menu SAVAGE.EXE/MARTIAN.EXE, boot GAME.EXE)
+      -BackupSaves           (Create timestamped SAVEGAME backup before launch)
 
 .EXAMPLE
     .\scripts\play_wou_zhtw.ps1 -Game se
-    .\scripts\play_wou_zhtw.ps1 -Game md -Scale 4x
+    .\scripts\play_wou_zhtw.ps1 -Game md -Scale 3x
+    .\scripts\play_wou_zhtw.ps1 -Game se -Fullscreen
     .\scripts\play_wou_zhtw.ps1 -Game md -Mode en
-    .\scripts\play_wou_zhtw.ps1 -Game se -DirectGame
 #>
 [CmdletBinding()]
 param(
@@ -26,10 +32,18 @@ param(
     [ValidateSet("zh", "en")]
     [string]$Mode = "zh",
 
-    [ValidateSet("2x", "4x")]
-    [string]$Scale = "2x",
+    [ValidateSet("", "2x", "3x", "4x", "5x")]
+    [string]$Scale = "",
+
+    [int]$Width = 0,
+
+    [int]$Height = 0,
+
+    [switch]$Fullscreen,
 
     [bool]$HudLabels = $true,
+
+    [bool]$DisableIme = $true,
 
     [switch]$DirectGame,
 
@@ -71,7 +85,7 @@ $KnownHashes = @{
 
 $Info = $KnownHashes[$Game]
 
-# 1. Load optional config/local.json
+# 1. Load optional config/local.json and config/user_settings.json
 $LocalCfg = $null
 $LocalCfgPath = Join-Path $Root "config\local.json"
 if (Test-Path $LocalCfgPath) {
@@ -80,6 +94,41 @@ if (Test-Path $LocalCfgPath) {
     } catch {
         Write-Warning "Failed to parse config/local.json: $($_.Exception.Message)"
     }
+}
+
+$UserCfg = $null
+$UserCfgPath = Join-Path $Root "config\user_settings.json"
+if (Test-Path $UserCfgPath) {
+    try {
+        $UserCfg = Get-Content -Raw -Encoding UTF8 $UserCfgPath | ConvertFrom-Json
+    } catch {
+        Write-Warning "Failed to parse config/user_settings.json: $($_.Exception.Message)"
+    }
+}
+
+# Apply user_settings.json defaults (explicit CLI parameters always win)
+if ([string]::IsNullOrWhiteSpace($Scale)) {
+    if ($UserCfg -and $UserCfg.PSObject.Properties["scale"] -and ![string]::IsNullOrWhiteSpace([string]$UserCfg.scale)) {
+        $Scale = [string]$UserCfg.scale
+    } else {
+        $Scale = "4x"
+    }
+}
+if ($Width -le 0 -and $UserCfg -and $UserCfg.PSObject.Properties["window_width"]) {
+    $Width = [int]$UserCfg.window_width
+}
+if ($Height -le 0 -and $UserCfg -and $UserCfg.PSObject.Properties["window_height"]) {
+    $Height = [int]$UserCfg.window_height
+}
+$UseFullscreen = [bool]$Fullscreen
+if (!$PSBoundParameters.ContainsKey("Fullscreen") -and $UserCfg -and $UserCfg.PSObject.Properties["fullscreen"]) {
+    $UseFullscreen = [bool]$UserCfg.fullscreen
+}
+if (!$PSBoundParameters.ContainsKey("HudLabels") -and $UserCfg -and $UserCfg.PSObject.Properties["hud_labels"]) {
+    $HudLabels = [bool]$UserCfg.hud_labels
+}
+if (!$PSBoundParameters.ContainsKey("DisableIme") -and $UserCfg -and $UserCfg.PSObject.Properties["disable_ime_on_start"]) {
+    $DisableIme = [bool]$UserCfg.disable_ime_on_start
 }
 
 # 2. Resolve GOG game directory
@@ -181,9 +230,21 @@ if ($BackupSaves -and (Test-Path $SaveDir)) {
     Write-Host "[BACKUP] Saved backup to: $BackupDest" -ForegroundColor Green
 }
 
-# 8. Generate clean per-session DOSBox-X config
-$WinRes = if ($Scale -eq "4x") { "1280x800" } else { "640x400" }
-$Scaler = if ($Scale -eq "4x") { "normal4x" } else { "normal2x" }
+# 8. Resolve window resolution, scaler & output backend
+switch ($Scale) {
+    "2x" { $DefW = 640;  $DefH = 400;  $Scaler = "normal2x"; $OutBackend = "surface" }
+    "3x" { $DefW = 960;  $DefH = 600;  $Scaler = "normal3x"; $OutBackend = "surface" }
+    "5x" { $DefW = 1600; $DefH = 1000; $Scaler = "normal4x"; $OutBackend = "opengl"  }
+    default { $DefW = 1280; $DefH = 800; $Scaler = "normal4x"; $OutBackend = "surface" }
+}
+$FinalW = if ($Width -gt 0)  { $Width }  else { $DefW }
+$FinalH = if ($Height -gt 0) { $Height } else { $DefH }
+if ($UseFullscreen -or ($FinalW -ne $DefW) -or ($FinalH -ne $DefH)) {
+    $OutBackend = "opengl"
+}
+$WinRes = "${FinalW}x${FinalH}"
+$FsStr  = if ($UseFullscreen) { "true" } else { "false" }
+
 $ConfPath = Join-Path $WorkDir "play_${Game}_${Mode}_${Scale}.conf"
 $LogDir = Join-Path $Root "local\logs"
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
@@ -191,7 +252,9 @@ $WouLogPath = Join-Path $LogDir "wou_zh_${Game}.log"
 
 $ConfContent = @"
 [sdl]
-output=surface
+output=$OutBackend
+fullscreen=$FsStr
+fullresolution=desktop
 windowresolution=$WinRes
 autolock=false
 
@@ -227,14 +290,15 @@ $env:WOU_ZH_FONT        = $FontPath
 $env:WOU_ZH_PACK_SE     = $PackSe
 $env:WOU_ZH_PACK_MD     = $PackMd
 $env:WOU_ZH_HUD_LABELS  = if ($HudLabels) { "1" } else { "0" }
+$env:WOU_ZH_DISABLE_IME = if ($DisableIme) { "1" } else { "0" }
 $env:WOU_ZH_LOG         = $WouLogPath
 $env:WOU_ZH_RAW_CAPTURE = "0"
 
-$ModeLabel = if ($Mode -eq "zh") { "zh-TW High-Res ($Scale, HudLabels=$HudLabels)" } else { "Original English Mode" }
+$ModeLabel = if ($Mode -eq "zh") { "zh-TW High-Res ($WinRes, scaler=$Scaler, FS=$FsStr, HudLabels=$HudLabels, DisableIME=$DisableIme)" } else { "Original English Mode ($WinRes)" }
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host " Launching $($Info.title) -- $ModeLabel" -ForegroundColor Cyan
 Write-Host " Executable: $ExeName (SHA-256 verified)" -ForegroundColor Cyan
-Write-Host " Tips: Click red keywords, press F5-F9 quick bar, or type zh-TW IME" -ForegroundColor Gray
+Write-Host " Tips: Click red keywords, wheel to scroll history, F5-F9 quick bar" -ForegroundColor Gray
 Write-Host "============================================================" -ForegroundColor Cyan
 
 & $DosboxExe -conf $ConfPath

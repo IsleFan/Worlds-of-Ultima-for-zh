@@ -38,6 +38,7 @@ REQUIRED_FILES = [
     "README.md",
     "NOTICE.md",
     "config/local.example.json",
+    "config/user_settings.example.json",
     "docs/RELEASE_CHECKLIST.md",
     "docs/authority/AUTHORITY_STYLE_GUIDE.md",
     "translations/manifest.json",

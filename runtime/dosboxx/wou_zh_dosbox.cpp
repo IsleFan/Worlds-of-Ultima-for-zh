@@ -18,6 +18,17 @@
 #include <ft2build.h>
 #include FT_FREETYPE_H
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <imm.h>
+#endif
+
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -361,6 +372,7 @@ struct RuntimeState {
     bool enabled = false;
     bool raw_capture = false;
     bool hud_labels_enabled = true;
+    bool disable_ime_on_start = true;
     std::string font_path;
     std::string pack_se_path;
     std::string pack_md_path;
@@ -2274,6 +2286,7 @@ void WOU_ZH_Init(void) {
     g_rt.log_path = GetEnvStr("WOU_ZH_LOG");
     g_rt.raw_capture = (GetEnvStr("WOU_ZH_RAW_CAPTURE") == "1");
     g_rt.hud_labels_enabled = (GetEnvStr("WOU_ZH_HUD_LABELS") != "0");
+    g_rt.disable_ime_on_start = (GetEnvStr("WOU_ZH_DISABLE_IME") != "0");
 
     if (!g_rt.log_path.empty()) {
         g_rt.log_file.open(g_rt.log_path, std::ios::out | std::ios::trunc);
@@ -2317,6 +2330,20 @@ void WOU_ZH_Shutdown(void) {
 void WOU_ZH_OnDosExecute(const char *dos_name, uint16_t psp_seg) {
     if (!g_rt.initialized) WOU_ZH_Init();
     if (!g_rt.enabled || !dos_name) return;
+
+#ifdef _WIN32
+    if (g_rt.disable_ime_on_start) {
+        HWND hwnd = GetActiveWindow();
+        if (!hwnd) hwnd = GetForegroundWindow();
+        if (hwnd) {
+            HIMC himc = ImmGetContext(hwnd);
+            if (himc) {
+                ImmSetOpenStatus(himc, FALSE);
+                ImmReleaseContext(hwnd, himc);
+            }
+        }
+    }
+#endif
 
     /* Inspect GAME.EXE as well as SAVAGE.EXE / MARTIAN.EXE launchers (R10 profile switching) */
     std::string nm(dos_name);

@@ -1,0 +1,8 @@
+{
+  "scale": "4x",
+  "window_width": 1280,
+  "window_height": 800,
+  "fullscreen": false,
+  "hud_labels": true,
+  "disable_ime_on_start": true
+}

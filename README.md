@@ -25,11 +25,15 @@
 
 或於 PowerShell 使用進階選項：
 ```powershell
-# 啟動 SE（預設從官方主選單 SAVAGE.EXE 啟動，可選開場／創角／繼續冒險）
+# 啟動 SE（預設 4x 1280x800 高解析 + 啟動自動關閉中文輸入法 + 官方主選單）
 .\scripts\play_wou_zhtw.ps1 -Game se
 
-# 啟動 MD（4x 1280x800 超高解析 + 啟動前自動備份存檔）
+# 啟動 MD（可選 2x/3x/4x/5x、自訂寬高、全螢幕與啟動前自動備份存檔）
 .\scripts\play_wou_zhtw.ps1 -Game md -Scale 4x -BackupSaves
+.\scripts\play_wou_zhtw.ps1 -Game se -Scale 5x
+.\scripts\play_wou_zhtw.ps1 -Game se -Fullscreen
+
+# 或建立 config/user_settings.json 持久化畫面大小與輸入法設定（範本見 config/user_settings.example.json）
 
 # 跳過主選單直接進入上次存檔（GAME.EXE）
 .\scripts\play_wou_zhtw.ps1 -Game se -DirectGame

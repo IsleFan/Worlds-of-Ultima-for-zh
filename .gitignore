@@ -8,6 +8,7 @@ dist/
 
 # Local machine path config (never commit personal absolute paths)
 config/local.json
+config/user_settings.json
 
 # Python & IDE
 __pycache__/

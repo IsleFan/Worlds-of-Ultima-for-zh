@@ -679,6 +679,31 @@ void HandleTalkScriptChar() {
     uint16_t tb_seg = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkBuf + 2));
     if (tb_seg == 0) return;
 
+    /* RAM-only hotfix for famous 1990 Origin Systems SE bug: Tristia (NPC 51) script has
+     * "\xEFsex,,lust,love\xF6" at 0x08BF where the double comma ",," creates an empty keyword ""
+     * that hijacks "bye" and all subsequent keywords. Replacing with same-length "sex,loves,lust"
+     * in RAM fixes the loop cleanly with 0 bytes modified on disk. */
+    if (g_rt.prof.game_id == "se") {
+        int cur_npc = int(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkNpcs)));
+        if (cur_npc == 51) {
+            static const char kBugSig[17] = "\xEFsex,,lust,love\xF6";
+            bool sig_ok = true;
+            for (int i = 0; i < 16; ++i) {
+                if (mem_readb(PhysMake(tb_seg, uint16_t(tb_off + 0x08BF + i))) != uint8_t(kBugSig[i])) {
+                    sig_ok = false;
+                    break;
+                }
+            }
+            if (sig_ok) {
+                static const char kFix[14] = {'s','e','x',',','l','o','v','e','s',',','l','u','s','t'};
+                for (int i = 0; i < 14; ++i) {
+                    mem_writeb(PhysMake(tb_seg, uint16_t(tb_off + 0x08C0 + i)), uint8_t(kFix[i]));
+                }
+                g_rt.Log("HOTFIX_RAM: patched SE Tristia (npc=51) original 1990 'sex,,lust,love' double-comma bug");
+            }
+        }
+    }
+
     std::string raw_run;
     raw_run.reserve(256);
     uint16_t scan = cur_pc;

@@ -7,8 +7,8 @@
       "profile_id": "se-gog-game-1.6",
       "expected_game_exe_sha256": "19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122",
       "active_pack": "se/wou_zhtw.woupack",
-      "active_pack_sha256": "12e122bdc45e4d1bf64c0fe6db5e568c4a261ed13469ba91f6ad9469d6de3773",
-      "active_pack_entries": 3629,
+      "active_pack_sha256": "4189db1b01349ddf6fb1365182cfb3fba1d10120a1d6cd51f57864b2d85b0874",
+      "active_pack_entries": 3688,
       "input_aliases": "se/input_aliases.json",
       "input_aliases_sha256": "d1b4fac2211b2e16c849036c17dfadf7f1c3388426d5c590288f6e52f887ca9b",
       "input_alias_count": 171

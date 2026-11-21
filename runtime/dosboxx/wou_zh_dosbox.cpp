@@ -560,12 +560,20 @@ TokenContext ReadLiveTokenContext() {
     };
     ctx.var_P = read_var_str(25); /* 'P' - 0x37 */
     ctx.var_N = read_var_str(23); /* 'N' - 0x37 */
+    if (!ctx.var_N.empty()) {
+        std::string zh_n;
+        if (g_rt.pack.LookupUi(1, ctx.var_N, zh_n)) ctx.var_N = zh_n;
+    }
     ctx.var_G = read_var_str(16); /* 'G' - 0x37 */
     if (g_rt.prof.game_id == "md") {
         if (ctx.var_G == "Sir" || ctx.var_G == "sir") ctx.var_G = "先生";
         else if (ctx.var_G == "Madam" || ctx.var_G == "madam" || ctx.var_G == "Ma'am") ctx.var_G = "女士";
     }
     ctx.var_Y = read_var_str(34); /* 'Y' - 0x37 */
+    if (!ctx.var_Y.empty()) {
+        std::string zh_y;
+        if (g_rt.pack.LookupUi(1, ctx.var_Y, zh_y)) ctx.var_Y = zh_y;
+    }
     ctx.var_Z = read_var_str(35); /* 'Z' - 0x37 */
     for (int i = 0; i < 10; ++i) {
         ctx.var_int[i] = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_VarInt + uint16_t(i * 2))));

@@ -383,6 +383,11 @@ struct RuntimeState {
     int win2_sb_thumb_y0 = 0, win2_sb_thumb_y1 = 0;
     int win2_sb_max_scroll = 0;
     int win2_sb_avail_rows = 12;
+    bool se_menu_visible = false;
+    int se_menu_sel = 0;
+    int se_menu_x0 = 0, se_menu_x1 = 0;
+    int se_menu_ry0[4] = {0, 0, 0, 0};
+    int se_menu_ry1[4] = {0, 0, 0, 0};
     int mouse_surf_x = -1;
     int mouse_surf_y = -1;
     int last_out_w = 640;
@@ -481,6 +486,8 @@ struct RuntimeState {
         launcher_suppress_puts = false;
         launcher_ret_cs = launcher_ret_ip = 0;
         launcher_captions.clear();
+        se_menu_visible = false;
+        se_menu_sel = 0;
         last_vroomm_talkdr_seg = 0;
         last_vroomm_talkdr_gen = 0;
         vroomm_reload_events = 0;
@@ -1708,8 +1715,9 @@ void CompositeAllOverlays32(
     int baseline_ofs = int(line_h_px * 0.80);
 
     if (g_rt.is_launcher) {
+        g_rt.se_menu_visible = false;
         if (g_rt.launcher_captions.empty()) {
-            /* Optional SE Title Screen Main Menu Traditional Chinese Overlay */
+            /* Optional SE Title Screen Main Menu Traditional Chinese Overlay (clickable + hoverable) */
             if (g_rt.hud_labels_enabled && g_rt.prof.game_id == "se" &&
                 vga_src_8bpp && vga_w >= 320 && vga_h >= 200) {
                 static const int kRowY0[4] = {116, 133, 150, 167};
@@ -1740,13 +1748,8 @@ void CompositeAllOverlays32(
                     int py1 = int(186 * sy);
                     int pw = px1 - px0;
                     int ph = py1 - py0;
-                    /* Translucent dark-jungle backdrop so English bitmap letters are cleanly masked */
-                    for (int y = std::max(0, py0); y < std::min<int>(int(out_h), py1); ++y) {
-                        uint8_t *row = out_base + size_t(y) * out_pitch;
-                        for (int x = std::max(0, px0); x < std::min<int>(int(out_w), px1); ++x) {
-                            BlendPixel32(row + size_t(x) * 4, 16, 22, 14, 225, rs, gs, bs);
-                        }
-                    }
+                    /* Rich opaque dark-jungle backdrop so zero English ghosting bleeds through */
+                    FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph, 16, 22, 14, rs, gs, bs);
                     /* Warm bronze border */
                     FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, pw, scale_factor, 186, 138, 62, rs, gs, bs);
                     FillRect32(out_base, out_w, out_h, out_pitch, px0, py1 - scale_factor, pw, scale_factor, 186, 138, 62, rs, gs, bs);
@@ -1760,25 +1763,37 @@ void CompositeAllOverlays32(
                         "繼續冒險",
                     };
                     static const char *kSeMenuSelLabels[4] = {
-                        "▶ 前情提要……",
-                        "▶ 建立新角色",
-                        "▶ 關於《蠻荒帝國》",
-                        "▶ 繼續冒險",
+                        "「 前情提要…… 」",
+                        "「 建立新角色 」",
+                        "「 關於《蠻荒帝國》 」",
+                        "「 繼續冒險 」",
                     };
                     int mfont_px = std::max(14, 8 * scale_factor); /* 16px@2x, 32px@4x */
+                    g_rt.se_menu_visible = true;
+                    g_rt.se_menu_sel = sel_idx;
+                    g_rt.se_menu_x0 = px0;
+                    g_rt.se_menu_x1 = px1;
                     for (int i = 0; i < 4; ++i) {
                         int ry0_m = int(kRowY0[i] * sy);
                         int rh_m = int((kRowY1[i] - kRowY0[i] + 1) * sy);
+                        g_rt.se_menu_ry0[i] = ry0_m;
+                        g_rt.se_menu_ry1[i] = ry0_m + rh_m;
                         bool is_sel = (i == sel_idx);
+                        bool is_hov = (g_rt.mouse_surf_x >= px0 && g_rt.mouse_surf_x < px1 &&
+                                       g_rt.mouse_surf_y >= ry0_m && g_rt.mouse_surf_y < ry0_m + rh_m);
                         if (is_sel) {
                             FillRect32(out_base, out_w, out_h, out_pitch,
                                        px0 + 2 * scale_factor, ry0_m, pw - 4 * scale_factor, rh_m,
-                                       64, 52, 22, rs, gs, bs);
+                                       68, 54, 22, rs, gs, bs);
+                        } else if (is_hov) {
+                            FillRect32(out_base, out_w, out_h, out_pitch,
+                                       px0 + 2 * scale_factor, ry0_m, pw - 4 * scale_factor, rh_m,
+                                       38, 42, 24, rs, gs, bs);
                         }
-                        const char *lbl = is_sel ? kSeMenuSelLabels[i] : kSeMenuLabels[i];
-                        uint8_t tr = is_sel ? 255 : 228;
-                        uint8_t tg = is_sel ? 242 : 182;
-                        uint8_t tb = is_sel ? 112 : 102;
+                        const char *lbl = (is_sel || is_hov) ? kSeMenuSelLabels[i] : kSeMenuLabels[i];
+                        uint8_t tr = is_sel ? 255 : (is_hov ? 252 : 228);
+                        uint8_t tg = is_sel ? 242 : (is_hov ? 220 : 182);
+                        uint8_t tb = is_sel ? 112 : (is_hov ? 136 : 102);
                         DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch,
                                                px0 + 2 * scale_factor, ry0_m, pw - 4 * scale_factor, rh_m,
                                                mfont_px, lbl, tr, tg, tb, rs, gs, bs);
@@ -2649,11 +2664,30 @@ bool WOU_ZH_OnMouseWheel(int delta_lines) {
 }
 
 bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h) {
-    if (!g_wou_zh_hooks_active || g_rt.is_launcher || !g_rt.win[2].active || surf_w <= 0 || surf_h <= 0) return false;
+    if (!g_wou_zh_hooks_active || surf_w <= 0 || surf_h <= 0) return false;
     int sx = (win_x * g_rt.last_out_w) / surf_w;
     int sy = (win_y * g_rt.last_out_h) / surf_h;
     g_rt.mouse_surf_x = sx;
     g_rt.mouse_surf_y = sy;
+
+    /* Direct mouse click on SE Title Screen Main Menu overlay */
+    if (g_rt.is_launcher && g_rt.se_menu_visible) {
+        if (sx >= g_rt.se_menu_x0 && sx < g_rt.se_menu_x1) {
+            for (int i = 0; i < 4; ++i) {
+                if (sy >= g_rt.se_menu_ry0[i] && sy < g_rt.se_menu_ry1[i]) {
+                    int diff = i - g_rt.se_menu_sel;
+                    uint16_t step_key = (diff > 0) ? 0x5000 /* Down */ : 0x4800 /* Up */;
+                    int steps = std::abs(diff);
+                    for (int k = 0; k < steps; ++k) BIOS_AddKeyToBuffer(step_key);
+                    BIOS_AddKeyToBuffer(0x1C0D); /* Enter */
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    if (g_rt.is_launcher || !g_rt.win[2].active) return false;
 
     /* Check Window 2 scrollbar click first (works even before CON_gets prompt) */
     if (g_rt.win2_sb_max_scroll > 0 &&

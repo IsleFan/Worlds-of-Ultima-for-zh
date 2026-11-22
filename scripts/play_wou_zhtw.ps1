@@ -327,5 +327,6 @@ if ($ControlScheme -eq "u7") {
 Write-Host " Tips: Click red keywords, wheel to scroll history, F5-F9 quick bar" -ForegroundColor Gray
 Write-Host "============================================================" -ForegroundColor Cyan
 
-& $DosboxExe -conf $ConfPath
-exit $LASTEXITCODE
+$Proc = Start-Process -FilePath $DosboxExe -ArgumentList @("-conf", "`"$ConfPath`"") -Wait -PassThru
+$ExitCode = if ($null -ne $Proc -and $null -ne $Proc.ExitCode) { [int]$Proc.ExitCode } else { 0 }
+exit $ExitCode

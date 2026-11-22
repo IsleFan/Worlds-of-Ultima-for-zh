@@ -18,6 +18,7 @@
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_MULTIPLE_MASTERS_H
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -68,7 +69,7 @@ class FreeTypeFontCache {
 public:
     ~FreeTypeFontCache() { Shutdown(); }
 
-    bool Init(const std::string &font_path) {
+    bool Init(const std::string &font_path, bool bold_weight = false) {
         Shutdown();
         if (font_path.empty()) return false;
         if (FT_Init_FreeType(&lib_) != 0) {
@@ -82,10 +83,34 @@ public:
             return false;
         }
         FT_Select_Charmap(face_, FT_ENCODING_UNICODE);
+        is_vf_bold_ = false;
+        if (bold_weight && FT_HAS_MULTIPLE_MASTERS(face_)) {
+            FT_MM_Var *mm = nullptr;
+            if (FT_Get_MM_Var(face_, &mm) == 0 && mm) {
+                std::vector<FT_Fixed> coords(mm->num_axis);
+                bool found_wght = false;
+                for (FT_UInt i = 0; i < mm->num_axis; ++i) {
+                    coords[i] = mm->axis[i].def;
+                    if (mm->axis[i].tag == FT_MAKE_TAG('w', 'g', 'h', 't')) {
+                        FT_Fixed target = FT_Fixed(700) << 16;
+                        if (target < mm->axis[i].minimum) target = mm->axis[i].minimum;
+                        if (target > mm->axis[i].maximum) target = mm->axis[i].maximum;
+                        coords[i] = target;
+                        found_wght = true;
+                    }
+                }
+                if (found_wght && FT_Set_Var_Design_Coordinates(face_, mm->num_axis, coords.data()) == 0) {
+                    is_vf_bold_ = true;
+                }
+                FT_Done_MM_Var(lib_, mm);
+            }
+        }
         font_path_ = font_path;
         ready_ = true;
         return true;
     }
+
+    bool IsVfBold() const { return is_vf_bold_; }
 
     void Shutdown() {
         cache_.clear();
@@ -167,6 +192,7 @@ private:
     std::string font_path_;
     int cur_px_size_ = 0;
     bool ready_ = false;
+    bool is_vf_bold_ = false;
     std::unordered_map<uint64_t, CachedGlyph> cache_;
 };
 
@@ -437,6 +463,7 @@ struct RuntimeState {
     std::ofstream log_file;
 
     FreeTypeFontCache font;
+    FreeTypeFontCache title_font;
     TranslationPack pack;
     InputAliasTable aliases;
     GameAdapterProfile prof;
@@ -559,12 +586,15 @@ struct RuntimeState {
     uint16_t launcher_off_reset = 0;
     uint16_t launcher_off_fade = 0;
     uint16_t launcher_off_print = 0;
+    uint16_t launcher_off_loadlzc = 0;
     uint16_t launcher_off_txtputs = 0;
     uint16_t launcher_off_txtprintf1 = 0;
     uint16_t launcher_off_txtprintf2 = 0;
     bool launcher_suppress_puts = false;
     uint16_t launcher_ret_cs = 0;
     uint16_t launcher_ret_ip = 0;
+    int md_credit_card = -1;
+    std::string launcher_player_name;
     std::vector<LauncherCaption> launcher_captions;
 
     /* MD VROOMM tracking */
@@ -622,10 +652,12 @@ struct RuntimeState {
         load_seg = dgroup_seg = con_seg = obj_seg = stat_seg = talkdr_seg = stub_talkdr_seg = 0;
         is_launcher = false;
         launcher_main_seg = launcher_txtputs_seg = launcher_txtprintf_seg = 0;
-        launcher_off_reset = launcher_off_fade = launcher_off_print = launcher_off_txtputs = 0;
+        launcher_off_reset = launcher_off_fade = launcher_off_print = launcher_off_loadlzc = launcher_off_txtputs = 0;
         launcher_off_txtprintf1 = launcher_off_txtprintf2 = 0;
         launcher_suppress_puts = false;
         launcher_ret_cs = launcher_ret_ip = 0;
+        md_credit_card = -1;
+        launcher_player_name.clear();
         launcher_captions.clear();
         se_menu_visible = false;
         se_menu_sel = 0;
@@ -1556,6 +1588,113 @@ void FillRect32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
     }
 }
 
+void DrawVintageGoldLines32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+                            int rx0, int ry0, int rw, int rh,
+                            int scale_factor,
+                            const std::vector<std::string> &lines,
+                            float fade,
+                            unsigned int rs, unsigned int gs, unsigned int bs) {
+    if (lines.empty() || fade <= 0.01f) return;
+    FreeTypeFontCache &fc = g_rt.title_font.IsReady() ? g_rt.title_font : g_rt.font;
+    if (!fc.IsReady()) return;
+
+    const bool faux_bold = !fc.IsVfBold();
+    int font_px = std::max(14, 9 * scale_factor + scale_factor / 2); /* ~19px@2x, 38px@4x */
+    auto measure_line = [&](const std::string &s, int px) -> int {
+        std::vector<uint32_t> cps;
+        if (!DecodeUtf8Strict(s, cps)) return 0;
+        int w = 0;
+        for (uint32_t cp : cps) {
+            const CachedGlyph &g = fc.GetGlyph(px, cp);
+            if (g.valid) w += g.advance_px;
+        }
+        return w;
+    };
+    /* Auto-shrink font size slightly if any line exceeds box width */
+    const int max_line_w = std::max(24, rw - 2 * scale_factor);
+    while (font_px > 12) {
+        int widest = 0;
+        for (const auto &s : lines) widest = std::max(widest, measure_line(s, font_px));
+        if (widest <= max_line_w) break;
+        font_px -= std::max(1, scale_factor / 2);
+    }
+
+    int line_h = int(font_px * 1.32);
+    int total_h = int(lines.size()) * line_h;
+    int start_y = ry0 + (rh - total_h) / 2;
+    int baseline_ofs = (font_px * 4) / 5;
+    int sh_dx = std::max(1, scale_factor / 2);
+    int sh_dy = std::max(1, scale_factor / 2);
+    uint8_t sh_r = uint8_t(std::min(255.0f, 68.0f * fade));
+    uint8_t sh_g = uint8_t(std::min(255.0f, 40.0f * fade));
+    uint8_t sh_b = uint8_t(std::min(255.0f, 6.0f * fade));
+
+    for (size_t li = 0; li < lines.size(); ++li) {
+        std::vector<uint32_t> cps;
+        if (!DecodeUtf8Strict(lines[li], cps)) continue;
+        int lw = measure_line(lines[li], font_px);
+        int pen_x = rx0 + (rw - lw) / 2;
+        int baseline_y = start_y + int(li) * line_h + baseline_ofs;
+        for (uint32_t cp : cps) {
+            const CachedGlyph &g = fc.GetGlyph(font_px, cp);
+            if (!g.valid) continue;
+            int gx0 = pen_x + g.left;
+            int gy0 = baseline_y - g.top;
+            /* 1. Crisp 3D dark-umber drop shadow */
+            for (int row = 0; row < g.height; ++row) {
+                int sy = gy0 + row + sh_dy;
+                if (sy < 0 || sy >= int(out_h)) continue;
+                uint8_t *dst_row = out_base + size_t(sy) * out_pitch;
+                const uint8_t *src = g.alpha.data() + size_t(row) * size_t(g.width);
+                for (int col = 0; col < g.width; ++col) {
+                    uint8_t a = src[col];
+                    if (a == 0) continue;
+                    int sx = gx0 + col + sh_dx;
+                    if (sx >= 0 && sx < int(out_w)) {
+                        BlendPixel32(dst_row + size_t(sx) * 4, sh_r, sh_g, sh_b, a, rs, gs, bs);
+                    }
+                }
+            }
+            /* 2. Warm antique-gold vertical gradient matching original Victorian intertitles */
+            int denom = std::max(1, g.height - 1);
+            for (int row = 0; row < g.height; ++row) {
+                int sy = gy0 + row;
+                if (sy < 0 || sy >= int(out_h)) continue;
+                float t = float(row) / float(denom);
+                float rf, gf, bf;
+                if (t < 0.5f) {
+                    float u = t * 2.0f;
+                    rf = 248.0f + (228.0f - 248.0f) * u;
+                    gf = 226.0f + (178.0f - 226.0f) * u;
+                    bf = 122.0f + (64.0f - 122.0f) * u;
+                } else {
+                    float u = (t - 0.5f) * 2.0f;
+                    rf = 228.0f + (176.0f - 228.0f) * u;
+                    gf = 178.0f + (114.0f - 178.0f) * u;
+                    bf = 64.0f + (24.0f - 64.0f) * u;
+                }
+                uint8_t cr = uint8_t(std::min(255.0f, rf * fade));
+                uint8_t cg = uint8_t(std::min(255.0f, gf * fade));
+                uint8_t cb = uint8_t(std::min(255.0f, bf * fade));
+                uint8_t *dst_row = out_base + size_t(sy) * out_pitch;
+                const uint8_t *src = g.alpha.data() + size_t(row) * size_t(g.width);
+                for (int col = 0; col < g.width; ++col) {
+                    uint8_t a = src[col];
+                    if (a == 0) continue;
+                    int sx = gx0 + col;
+                    if (sx >= 0 && sx < int(out_w)) {
+                        BlendPixel32(dst_row + size_t(sx) * 4, cr, cg, cb, a, rs, gs, bs);
+                    }
+                    if (faux_bold && sx + 1 >= 0 && sx + 1 < int(out_w)) {
+                        BlendPixel32(dst_row + size_t(sx + 1) * 4, cr, cg, cb, uint8_t((uint32_t(a) * 165u) / 255u), rs, gs, bs);
+                    }
+                }
+            }
+            pen_x += g.advance_px;
+        }
+    }
+}
+
 void DrawStyledLine32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
                       int pen_x, int baseline_y, int line_top_y, int line_h_px,
                       int clip_x1, int clip_y0, int clip_y1,
@@ -2165,6 +2304,51 @@ void CompositeAllOverlays32(
 
     if (g_rt.is_launcher) {
         g_rt.se_menu_visible = false;
+        /* MD Intro Victorian Golden Intertitle Cards (CREDITS.LZC[0..5], fade-synced with VGA palette) */
+        if (g_rt.prof.game_id == "md" && g_rt.md_credit_card >= 0 && g_rt.md_credit_card < 6 &&
+            vga_src_8bpp && vga_w >= 320 && vga_h >= 200) {
+            struct MdCreditCardSpec {
+                int ex0, ey0, ex1, ey1; /* English ink sample box */
+                int bx0, by0, bx1, by1; /* Pure-black cover & zh-TW render box (clear of sepia photo) */
+                const char *l1;
+                const char *l2;
+                const char *l3;
+            };
+            static const MdCreditCardSpec kCards[6] = {
+                { 31, 62, 167, 135,  14, 54, 174, 144, "在 1893 年哥倫布博覽會，", "天文學家珀西瓦爾·羅威爾", "公開了他的「太空巨砲」" },
+                { 46, 77, 172, 131,  20, 56, 180, 148, "在當代最偉大的智者面前，", "他提出了一項", "「火星探索計畫」" },
+                {139, 89, 276,  98, 132, 64, 298, 128, "然而，災難突然降臨！", nullptr, nullptr },
+                { 55, 77, 138, 119,  14, 60, 146, 140, "太空巨砲竟然", "提前一天發射了！", nullptr },
+                {167, 74, 283, 128, 160, 60, 308, 140, "而維多利亞時代的", "各界領袖全都在艙內！", nullptr },
+                {181, 76, 299, 131, 169, 62, 314, 144, "如今，必須由你", "前往這顆紅色星球", "將他們平安救回！" },
+            };
+            const auto &cs = kCards[g_rt.md_credit_card];
+            int peak = 0;
+            for (int vy = cs.ey0; vy <= cs.ey1; vy += 2) {
+                for (int vx = cs.ex0; vx <= cs.ex1; vx += 2) {
+                    uint8_t pr = 0, pg = 0, pb = 0;
+                    SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, pr, pg, pb);
+                    int m = std::max<int>(pr, std::max<int>(pg, pb));
+                    if (m > peak) peak = m;
+                }
+            }
+            if (peak >= 10) {
+                float fade = std::min(1.0f, float(peak) / 235.0f);
+                int rx0 = int(cs.bx0 * sx);
+                int ry0 = int(cs.by0 * sy);
+                int rx1 = int(cs.bx1 * sx);
+                int ry1 = int(cs.by1 * sy);
+                FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rx1 - rx0, ry1 - ry0, 0, 0, 0, rs, gs, bs);
+                std::vector<std::string> lines;
+                if (cs.l1) lines.emplace_back(cs.l1);
+                if (cs.l2) lines.emplace_back(cs.l2);
+                if (cs.l3) lines.emplace_back(cs.l3);
+                DrawVintageGoldLines32(out_base, out_w, out_h, out_pitch,
+                                       rx0, ry0, rx1 - rx0, ry1 - ry0,
+                                       scale_factor, lines, fade, rs, gs, bs);
+            }
+            return;
+        }
         if (g_rt.launcher_captions.empty()) {
             /* Optional SE Title Screen Main Menu Traditional Chinese Overlay (clickable + hoverable) */
             if (g_rt.hud_labels_enabled && g_rt.prof.game_id == "se" &&
@@ -2287,8 +2471,12 @@ void CompositeAllOverlays32(
                 if (ly >= ry1) break;
                 int tx = rx0 + pad_x;
                 if (cap.center) {
-                    int est_w = int(cap.lines[row].width_px * (double(scale_factor) / 2.0));
-                    if (est_w < rw) tx = rx0 + (rw - est_w) / 2;
+                    int exact_w = 0;
+                    for (const auto &ch : cap.lines[row].chars) {
+                        const CachedGlyph &cg = g_rt.font.GetGlyph(font_px, ch.cp);
+                        if (cg.valid) exact_w += cg.advance_px;
+                    }
+                    if (exact_w < rw) tx = rx0 + (rw - exact_w) / 2;
                 }
                 if (!cap.fill_bg) {
                     /* Subtle 1px dark shadow for cutscene subtitles over artwork */
@@ -2574,6 +2762,28 @@ void WOU_ZH_Init(void) {
         return;
     }
 
+    /* Optional serif/vintage title font for MD silent-film golden intertitle cards */
+    {
+        std::vector<std::string> title_cands;
+        std::string env_tf = GetEnvStr("WOU_ZH_TITLE_FONT");
+        if (!env_tf.empty()) title_cands.push_back(env_tf);
+#ifdef _WIN32
+        std::string sysroot = GetEnvStr("SystemRoot");
+        if (sysroot.empty()) sysroot = GetEnvStr("WINDIR");
+        if (!sysroot.empty()) {
+            title_cands.push_back(sysroot + "\\Fonts\\NotoSerifTC-VF.ttf");
+            title_cands.push_back(sysroot + "\\Fonts\\kaiu.ttf");
+            title_cands.push_back(sysroot + "\\Fonts\\mingliu.ttc");
+        }
+#endif
+        for (const auto &cand : title_cands) {
+            if (g_rt.title_font.Init(cand, true)) {
+                g_rt.Log("Loaded vintage title font: " + cand);
+                break;
+            }
+        }
+    }
+
     g_rt.enabled = true;
     g_rt.Log("Initialized FreeType font: " + g_rt.font_path +
              " (control_scheme=" + std::string(g_rt.u7_mouse_enabled ? "u7" : "classic") + ")");
@@ -2589,6 +2799,7 @@ void WOU_ZH_Shutdown(void) {
         g_rt.Log(buf);
     }
     g_rt.ResetSession();
+    g_rt.title_font.Shutdown();
     g_rt.font.Shutdown();
     if (g_rt.log_file.is_open()) g_rt.log_file.close();
     g_rt.initialized = false;
@@ -2656,6 +2867,7 @@ void WOU_ZH_OnDosExecute(const char *dos_name, uint16_t psp_seg) {
             g_rt.launcher_txtputs_seg = uint16_t(g_rt.load_seg + 0x0E7E);
             g_rt.launcher_off_print = 0x02D5;
             g_rt.launcher_off_fade = 0x05C5;
+            g_rt.launcher_off_loadlzc = 0x0197;
             g_rt.launcher_off_txtputs = 0x000A;
         }
         if (!CheckGuestBytes(g_rt.launcher_txtputs_seg, g_rt.launcher_off_txtputs, kTxtPutsSig, 6)) {
@@ -2761,6 +2973,21 @@ bool WOU_ZH_OnInstruction(void) {
                 g_rt.launcher_captions.clear();
                 return false;
             }
+            if (g_rt.launcher_off_loadlzc != 0 && cur_ip == g_rt.launcher_off_loadlzc) {
+                /* MARTIAN.EXE LoadLzc(char *filename, int index) at 0x04FE:0x0197 */
+                PhysPt sp_pt = PhysMake(SegValue(ss), reg_sp);
+                uint16_t fn_off = mem_readw(sp_pt + 4);
+                uint16_t idx = mem_readw(sp_pt + 6);
+                std::string fname = ReadGuestCString(SegValue(ds), fn_off, 32);
+                for (char &c : fname) c = char(std::tolower(static_cast<unsigned char>(c)));
+                if (fname == "credits.lzc" && idx < 6) {
+                    g_rt.md_credit_card = int(idx);
+                    g_rt.launcher_captions.clear();
+                } else if (!fname.empty()) {
+                    g_rt.md_credit_card = -1;
+                }
+                return false;
+            }
             if (g_rt.launcher_off_print != 0 && cur_ip == g_rt.launcher_off_print) {
                 /* MARTIAN.EXE PrintText(t, x, y, char far *s, char justify, char color) */
                 PhysPt sp_pt = PhysMake(SegValue(ss), reg_sp);
@@ -2771,29 +2998,92 @@ bool WOU_ZH_OnInstruction(void) {
                 uint8_t justify = uint8_t(mem_readw(sp_pt + 14) & 0xFF);
                 uint8_t color = uint8_t(mem_readw(sp_pt + 16) & 0xFF);
                 std::string s = ReadGuestCString(s_seg, s_off, 240);
+                g_rt.md_credit_card = -1;
+                if (!s.empty()) {
+                    /* ALWAYS clear any overlapping prior caption BEFORE lookup so an untranslated
+                     * line can NEVER overlap a stale Chinese caption! */
+                    if (y >= 150) {
+                        g_rt.launcher_captions.erase(
+                            std::remove_if(g_rt.launcher_captions.begin(), g_rt.launcher_captions.end(),
+                                           [](const RuntimeState::LauncherCaption &c) { return c.y0 >= 150; }),
+                            g_rt.launcher_captions.end());
+                    } else {
+                        int y_lo = std::max(0, int(y) - 2);
+                        int y_hi = std::min(200, int(y) + 36);
+                        g_rt.launcher_captions.erase(
+                            std::remove_if(g_rt.launcher_captions.begin(), g_rt.launcher_captions.end(),
+                                           [&](const RuntimeState::LauncherCaption &c) {
+                                               return !(c.y1 <= y_lo || c.y0 >= y_hi);
+                                           }),
+                            g_rt.launcher_captions.end());
+                    }
+                }
+                auto lookup_md_sub = [&](const std::string &raw, std::string &zh_out) -> bool {
+                    if (g_rt.pack.LookupUi(4, raw, zh_out)) return true;
+                    /* Capture dynamic $P player name from Freud character creation lines (SCENETXT[5]) */
+                    auto try_extract = [&](const char *pre, const char *suf) {
+                        size_t pl = std::strlen(pre);
+                        size_t sl = std::strlen(suf);
+                        size_t start = (pl == 0) ? 0 : raw.find(pre);
+                        if (start != std::string::npos) {
+                            size_t ns = start + pl;
+                            size_t pos = raw.find(suf, ns);
+                            if (pos != std::string::npos && pos > ns && pos - ns <= 24) {
+                                g_rt.launcher_player_name = raw.substr(ns, pos - ns);
+                            }
+                        }
+                    };
+                    try_extract("A pleasure, ", ". I am continuing");
+                    try_extract("Now, ", ", lie back");
+                    try_extract("Try to relax, ", ". Now, answer");
+                    try_extract("I thank you for your answers, ", ". My research");
+                    try_extract("", ", suppose you discovered");
+                    try_extract("I hope my question did not offend you, ", ".");
+                    try_extract("If you are ready, ", ", we shall begin");
+                    if (!g_rt.launcher_player_name.empty()) {
+                        const std::string &pn = g_rt.launcher_player_name;
+                        std::string tmpl = raw;
+                        bool replaced = false;
+                        size_t pos = 0;
+                        while ((pos = tmpl.find(pn, pos)) != std::string::npos) {
+                            tmpl.replace(pos, pn.size(), "$P");
+                            pos += 2;
+                            replaced = true;
+                        }
+                        if (replaced && g_rt.pack.LookupUi(4, tmpl, zh_out)) {
+                            pos = 0;
+                            while ((pos = zh_out.find("$P", pos)) != std::string::npos) {
+                                zh_out.replace(pos, 2, pn);
+                                pos += pn.size();
+                            }
+                            return true;
+                        }
+                    }
+                    return false;
+                };
                 std::string zh;
-                if (!s.empty() && g_rt.pack.LookupUi(4, s, zh)) {
+                if (!s.empty() && lookup_md_sub(s, zh)) {
+                    int cap_x0 = (justify != 0) ? 10 : std::max(6, int(x));
+                    int cap_x1 = (justify != 0) ? 310 : 312;
                     auto measurer = g_rt.font.MakeMeasurer(LayoutPxSize());
-                    int max_w_2x = std::max(120, (320 - std::max(0, int(x)) * 2) * 2);
-                    if (justify == 0) max_w_2x = std::max(120, (316 - std::max(0, int(x))) * 2);
+                    /* Strictly narrower than cap_x0..cap_x1 so NO line can ever clip off the right edge */
+                    int max_w_2x = std::max(120, (cap_x1 - cap_x0 - 8) * 2);
                     CommitResult cr = ValidateAndLayout({{zh, SpanStyle::Normal}}, max_w_2x, measurer);
                     if (cr.committed && !cr.lines.empty()) {
                         RuntimeState::LauncherCaption cap;
-                        cap.x0 = (justify != 0) ? 8 : std::max(4, int(x));
-                        cap.x1 = 312;
-                        cap.y0 = std::max(0, int(y));
-                        cap.y1 = std::min(200, cap.y0 + int(cr.lines.size()) * 12 + 4);
+                        cap.x0 = cap_x0;
+                        cap.x1 = cap_x1;
+                        int need_h = int(cr.lines.size()) * 9 + 4;
+                        int cap_y0 = std::max(0, int(y));
+                        if (cap_y0 >= 152 && cap_y0 + need_h > 198) {
+                            cap_y0 = std::max(157, 198 - need_h);
+                        }
+                        cap.y0 = cap_y0;
+                        cap.y1 = std::min(200, cap_y0 + need_h);
                         cap.fg_pal = color;
                         cap.fill_bg = false;
                         cap.center = (justify != 0);
                         cap.lines = std::move(cr.lines);
-                        /* Replace any prior caption overlapping this vertical band */
-                        g_rt.launcher_captions.erase(
-                            std::remove_if(g_rt.launcher_captions.begin(), g_rt.launcher_captions.end(),
-                                           [&](const RuntimeState::LauncherCaption &c) {
-                                               return !(c.y1 <= cap.y0 || c.y0 >= cap.y1);
-                                           }),
-                            g_rt.launcher_captions.end());
                         g_rt.launcher_captions.push_back(std::move(cap));
                         g_rt.launcher_ret_ip = mem_readw(sp_pt + 0);
                         g_rt.launcher_ret_cs = mem_readw(sp_pt + 2);
@@ -3074,7 +3364,7 @@ bool WOU_ZH_OnInstruction(void) {
 
 bool WOU_ZH_IsOverlayVisible(void) {
     if (!g_wou_zh_hooks_active) return false;
-    if (g_rt.is_launcher) return !g_rt.launcher_captions.empty() || g_rt.hud_labels_enabled;
+    if (g_rt.is_launcher) return !g_rt.launcher_captions.empty() || g_rt.md_credit_card >= 0 || g_rt.hud_labels_enabled;
     return g_rt.win[1].active || g_rt.win[2].active || g_rt.win[3].active ||
            g_rt.hud_labels_enabled || g_rt.u7.lmb_dragging ||
            g_rt.u7.pending_click_active || g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle;

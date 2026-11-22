@@ -107,7 +107,7 @@ ui	3:CMD:Move	se_cmd_move	移動-
 ui	3:CMD:Rest	se_cmd_rest	休息-
 ui	3:CMD:Attack	se_cmd_attack	攻擊-
 ui	3:Pass!\n	se_pass	略過！
-ui	3:Save game? 	se_saveq	儲存進度？
+ui	3:Save game? 	se_saveq	儲存進度？(Y/N)
 ui	3:Saving...\n	se_saving	儲存中...
 ui	3:Done.\n	se_done	完成。
 ui	3:Blocked!\n	se_blocked	受阻！

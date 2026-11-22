@@ -27,7 +27,7 @@ ui_h	3:9117088ea6420859	md_ui_021	音效開啟
 ui_h	3:85740b0a133d9b42	md_ui_022	音效關閉
 ui_h	3:b5ef47d00f29f914	md_ui_023	音樂關閉
 ui_h	3:f52c48fe7f072b73	md_ui_024	音樂開啟
-ui_h	3:99fd52d933e6d59c	md_ui_025	確定離開遊戲返回 DOS？
+ui_h	3:99fd52d933e6d59c	md_ui_025	離開遊戲？(Y/N)
 ui_h	3:9cd38dab3e3f889d	md_ui_026	獨行模式
 ui_h	3:70388509cd51c0f1	md_ui_027	隊伍模式
 ui_h	3:6e2ac11d88c82b23	md_ui_028	對著-
@@ -365,7 +365,7 @@ ui_h	3:49fcf2c78b506b3e	md_ui_359	戰鬥
 ui_h	3:fecd5681dc5dc6e2	md_ui_360	休息
 ui_h	3:a27c22d415c22457	md_ui_361	施法
 ui_h	3:1509f561f2416598	md_ui_362	存檔
-ui_h	3:a4e53a5aaf50e19b	md_ui_363	要讀取進度嗎？
+ui_h	3:a4e53a5aaf50e19b	md_ui_363	讀取進度？(Y/N)
 ui_h	3:ec000dec6cbdbb09	md_ui_364	無可用音效！
 ui_h	3:fbbeaead53638b20	md_ui_365	無可用音樂！
 ui_h	3:5b7f0154649d2ba7	md_ui_366	說明 

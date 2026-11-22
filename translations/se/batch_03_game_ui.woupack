@@ -25,7 +25,7 @@ ui_h	3:8a626a9f9bd3f6b8	se_ui_019	使用%s攻擊-
 ui_h	3:70388509cd51c0f1	se_ui_020	隊伍模式
 ui_h	3:430896c1787c2f5a	se_ui_021	%s沒有回應。
 ui_h	3:9cd38dab3e3f889d	se_ui_022	獨行模式
-ui_h	3:b44f259798a7999c	se_ui_023	確定離開遊戲返回 DOS？
+ui_h	3:b44f259798a7999c	se_ui_023	離開遊戲？(Y/N)
 ui_h	3:03584261d5419f3b	se_ui_024	休息！
 ui_h	3:64022d1ca9d60b15	se_ui_025	你聽見%s方傳來動靜！
 ui_h	3:c24a8fca973243e4	se_ui_026	%s受到干擾！
@@ -57,7 +57,7 @@ ui_h	3:8550a3ce2e327858	se_ui_051	%s無法使用那樣東西！
 ui_h	3:0c8dc8cb77efb586	se_ui_052	你必須先建立角色。
 ui_h	3:49fcf2c78b506b3e	se_ui_053	戰鬥
 ui_h	3:1509f561f2416598	se_ui_054	存檔
-ui_h	3:a4e53a5aaf50e19b	se_ui_055	要讀取進度嗎？
+ui_h	3:a4e53a5aaf50e19b	se_ui_055	讀取進度？(Y/N)
 ui_h	3:5b7f0154649d2ba7	se_ui_056	說明 
 ui_h	3:e20559b4204e11bb	se_ui_057	時間 %02d:%02d\nX%03x Y%03x Z%1x
 ui_h	3:47e0798a2087d695	se_ui_058	聖者恢復實體！

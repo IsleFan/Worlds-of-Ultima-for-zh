@@ -2430,11 +2430,13 @@ void CompositeAllOverlays32(
                 {181, 76, 299, 131, 169, 62, 314, 144, 169, "如今，必須由你", "前往這顆紅色星球", "將他們平安救回！" },
             };
             const auto &cs = kCards[g_rt.md_credit_card];
-            /* Fast dissolve-aware live VGA detector:
-             * MARTIAN.EXE transitions into CREDITS.LZC[0..5] via a ~1s random-pixel dissolve, so requiring
-             * ALL 9 border pixels to be black delayed Chinese by ~1s. Instead, sample 12 top/bottom margin
-             * points + 4 vertical-gap points and activate as soon as the dissolve begins (>=3 black margin
-             * pts, >=2 black gap pts, >=4 warm-gold text pts) — eliminates English flash on entry AND exit! */
+            /* Two-phase dissolve-aware detector (0ms delay on entry, 0 English flash on exit):
+             * MARTIAN.EXE reveals CREDITS.LZC[0..5] via a 256-color sweep (0x0cb7:0x0001) that paints
+             * gold text colors (pal 220/218) BEFORE black margins (pal 0).
+             * - Phase 1 (md_credit_shown == true, holding from LoadLzc("credits.lzc") until next LoadLzc):
+             *   activate on the VERY FIRST frame any gold text or black margin appears (0ms delay!).
+             * - Phase 2 (md_credit_shown == false, after next scene LoadLzc):
+             *   stay on only while the old credit card margins & gold ink are still dissolving out. */
             auto sample_max = [&](int vx, int vy) -> int {
                 uint8_t r = 0, g = 0, b = 0;
                 SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, r, g, b);
@@ -2451,36 +2453,48 @@ void CompositeAllOverlays32(
             for (int i = 0; i < 4; ++i) {
                 if (sample_max(cs.gap_x, kGapY[i]) < 20) gap_black++;
             }
-            if (margin_black >= 3 && gap_black >= 2) {
-                int gold_peak = 0;
-                int gold_cnt = 0;
-                for (int vy = cs.ey0; vy <= cs.ey1; vy += 2) {
-                    for (int vx = cs.ex0; vx <= cs.ex1; vx += 2) {
-                        uint8_t pr = 0, pg = 0, pb = 0;
-                        SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, pr, pg, pb);
-                        if (pr >= 10 && pr >= pg && pg >= pb && (int(pr) - int(pb)) >= 6) {
-                            gold_cnt++;
-                            if (int(pr) > gold_peak) gold_peak = int(pr);
-                        }
+            int gold_peak = 0;
+            int gold_cnt = 0;
+            for (int vy = cs.ey0; vy <= cs.ey1; vy += 2) {
+                for (int vx = cs.ex0; vx <= cs.ex1; vx += 2) {
+                    uint8_t pr = 0, pg = 0, pb = 0;
+                    SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, pr, pg, pb);
+                    if (pr >= 10 && pr >= pg && pg >= pb && (int(pr) - int(pb)) >= 6) {
+                        gold_cnt++;
+                        if (int(pr) > gold_peak) gold_peak = int(pr);
                     }
                 }
-                if (gold_cnt >= 4 && gold_peak >= 10) {
-                    float dissolve_fade = std::min(1.0f, float(margin_black) / 10.0f);
-                    float pal_fade = std::min(1.0f, float(gold_peak) / 230.0f);
-                    float fade = std::max(0.18f, std::min(1.0f, dissolve_fade * pal_fade));
-                    int rx0 = int(cs.bx0 * sx);
-                    int ry0 = int(cs.by0 * sy);
-                    int rx1 = int(cs.bx1 * sx);
-                    int ry1 = int(cs.by1 * sy);
-                    FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rx1 - rx0, ry1 - ry0, 0, 0, 0, rs, gs, bs);
-                    std::vector<std::string> lines;
-                    if (cs.l1) lines.emplace_back(cs.l1);
-                    if (cs.l2) lines.emplace_back(cs.l2);
-                    if (cs.l3) lines.emplace_back(cs.l3);
-                    DrawVintageGoldLines32(out_base, out_w, out_h, out_pitch,
-                                           rx0, ry0, rx1 - rx0, ry1 - ry0,
-                                           scale_factor, lines, fade, rs, gs, bs);
+            }
+            bool show_card = false;
+            float fade = 1.0f;
+            if (g_rt.md_credit_shown) {
+                /* Active holding phase: trigger immediately as soon as card begins revealing! */
+                if (gold_cnt >= 1 || margin_black >= 1) {
+                    show_card = true;
+                    fade = (gold_peak >= 10) ? std::min(1.0f, float(gold_peak) / 215.0f)
+                                             : std::min(1.0f, float(margin_black) / 6.0f);
+                    if (fade < 0.25f) fade = 0.25f;
                 }
+            } else {
+                /* Exit transition phase (next scene loading/dissolving over card) */
+                if (margin_black >= 6 && gap_black >= 2 && gold_cnt >= 6 && gold_peak >= 10) {
+                    show_card = true;
+                    fade = std::min(1.0f, float(gold_peak) / 215.0f);
+                }
+            }
+            if (show_card) {
+                int rx0 = int(cs.bx0 * sx);
+                int ry0 = int(cs.by0 * sy);
+                int rx1 = int(cs.bx1 * sx);
+                int ry1 = int(cs.by1 * sy);
+                FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rx1 - rx0, ry1 - ry0, 0, 0, 0, rs, gs, bs);
+                std::vector<std::string> lines;
+                if (cs.l1) lines.emplace_back(cs.l1);
+                if (cs.l2) lines.emplace_back(cs.l2);
+                if (cs.l3) lines.emplace_back(cs.l3);
+                DrawVintageGoldLines32(out_base, out_w, out_h, out_pitch,
+                                       rx0, ry0, rx1 - rx0, ry1 - ry0,
+                                       scale_factor, lines, fade, rs, gs, bs);
             }
             return;
         }
@@ -3121,15 +3135,18 @@ bool WOU_ZH_OnInstruction(void) {
                 for (char &c : fname) c = char(std::tolower(static_cast<unsigned char>(c)));
                 if (fname == "credits.lzc" && idx < 6) {
                     g_rt.md_credit_card = int(idx);
-                    g_rt.md_credit_shown = false;
+                    g_rt.md_credit_shown = true; /* Phase 1: actively revealing/holding this card */
                     g_rt.launcher_captions.clear();
                 } else if (fname == "mdmenu.lzc" || fname == "create.lzc" || fname == "title.lzc" ||
                            fname == "endgame.lzc" || fname == "scenetxt.lzc" ||
                            fname.rfind("scene", 0) == 0) {
-                    /* Only clear when leaving intro to menu/create/scenes; do NOT clear when
-                     * MARTIAN.EXE preloads next intro animation (fuse/lowell/fair/flight/cabin/mars)
-                     * while credits.lzc[idx] is still on screen! */
+                    /* Leaving intro to menu/create/scenes */
                     g_rt.md_credit_card = -1;
+                    g_rt.md_credit_shown = false;
+                } else if (!fname.empty()) {
+                    /* Next intro animation (lowell/fuse/fair/flash/flight/cabin/mars) loading after hold:
+                     * drop to Phase 2 (exit transition guard) so card stays covered during exit wipe
+                     * and disappears as soon as the next scene takes over. */
                     g_rt.md_credit_shown = false;
                 }
                 return false;

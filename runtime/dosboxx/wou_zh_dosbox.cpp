@@ -594,6 +594,7 @@ struct RuntimeState {
     uint16_t launcher_ret_cs = 0;
     uint16_t launcher_ret_ip = 0;
     int md_credit_card = -1;
+    bool md_credit_shown = false;
     std::string launcher_player_name;
     std::vector<LauncherCaption> launcher_captions;
 
@@ -657,6 +658,7 @@ struct RuntimeState {
         launcher_suppress_puts = false;
         launcher_ret_cs = launcher_ret_ip = 0;
         md_credit_card = -1;
+        md_credit_shown = false;
         launcher_player_name.clear();
         launcher_captions.clear();
         se_menu_visible = false;
@@ -1513,19 +1515,39 @@ void HandleConPrintf() {
         }
         std::string zh_lbl;
         if (g_rt.pack.LookupUi(1, lookup_key, zh_lbl) || g_rt.pack.LookupObject(-1, lookup_key, zh_lbl)) {
-            int max_w_px = std::max(cell_w, 4) * 16;
+            uint8_t status_disp = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay));
+            bool md_party_name = (g_rt.prof.game_id == "md" && status_disp == 0x91 &&
+                                  (fmt == "%s" || fmt == "%s\n") && (clip.cy % 3 == 0) && !arg0_s.empty());
+            bool md_panel_title = (g_rt.prof.game_id == "md" &&
+                                   (status_disp == 0x90 || status_disp == 0x92) &&
+                                   (fmt == "%s" || fmt == "%s\n") && clip.cy == 0 && !arg0_s.empty());
+            int target_w_cells = md_party_name ? 10 : (md_panel_title ? 12 : std::max(cell_w, 4));
+            int max_w_px = target_w_cells * 16;
             CommitResult cr = ValidateAndLayout({{zh_lbl, SpanStyle::Normal}}, max_w_px, measurer);
             if (cr.committed && !cr.lines.empty()) {
                 PanelLabelSpan span;
-                span.cell_x = clip.ox + clip.cx;
-                span.cell_y = clip.oy + clip.cy;
-                span.cell_w = std::max(cell_w, int((cr.lines[0].width_px + 15) / 16));
+                if (md_party_name) {
+                    /* MD STAT_ShowParty centers every name around clip col 9 (cols 4..14, matching Pman) */
+                    span.cell_x = clip.ox + 4;
+                    span.cell_y = clip.oy + clip.cy;
+                    span.cell_w = 10;
+                    span.center = true;
+                } else if (md_panel_title) {
+                    span.cell_x = clip.ox + 2;
+                    span.cell_y = clip.oy + clip.cy;
+                    span.cell_w = 12;
+                    span.center = true;
+                } else {
+                    span.cell_x = clip.ox + clip.cx;
+                    span.cell_y = clip.oy + clip.cy;
+                    span.cell_w = std::max(cell_w, int((cr.lines[0].width_px + 15) / 16));
+                    span.center = (clip.attr & 0x02) != 0;
+                }
                 /* Clamp to window 1 right edge */
                 int max_cells = (clip.ox + clip.cols) - span.cell_x;
                 if (span.cell_w > max_cells) span.cell_w = max_cells;
                 span.bg_pal = clip.bg;
                 span.fg_pal = clip.fg;
-                span.center = (clip.attr & 0x02) != 0;
                 span.line = cr.lines[0];
                 g_rt.win[1].UpsertPanelLabel(span);
                 g_rt.suppress_printf = true;
@@ -2209,12 +2231,81 @@ void DrawHudLabelsOverlay32(
                 hovered = i;
             }
         }
-        if (hovered >= 0) {
-            int anchor_cx = int((16 + hovered * 18 + 8) * sx);
-            int anchor_y0 = int(164 * sy);
-            DrawHudTooltipPill32(out_base, out_w, out_h, out_pitch, anchor_cx, anchor_y0,
-                                 scale_factor, kMdLevers[hovered].tip, rs, gs, bs);
-        }
+            if (hovered >= 0) {
+                int anchor_cx = int((16 + hovered * 18 + 8) * sx);
+                int anchor_y0 = int(164 * sy);
+                DrawHudTooltipPill32(out_base, out_w, out_h, out_pitch, anchor_cx, anchor_y0,
+                                     scale_factor, kMdLevers[hovered].tip, rs, gs, bs);
+            }
+            /* Re-composite the guest software mouse cursor (magnifying glass / crosshair / arrow)
+             * on top of our MD lever labels via connected-component flood from cursor body pixels
+             * so the cursor is never occluded while underlying English letters stay hidden. */
+            if (vga_src_8bpp && vga_pal_rgba && vga_w >= 320 && vga_h >= 200 &&
+                mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseOn)) != 0) {
+                int16_t mx = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Mouse + 2)));
+                int16_t my = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Mouse + 4)));
+                if (my >= 150 && mx < 176) {
+                    const int gw = 24, gh = 24;
+                    int gx0 = std::max(0, int(mx) - 8);
+                    int gy0 = std::max(0, int(my) - 8);
+                    uint8_t pix_r[24 * 24], pix_g[24 * 24], pix_b[24 * 24];
+                    uint8_t mark[24 * 24];
+                    std::memset(mark, 0, sizeof(mark));
+                    int qx[24 * 24], qy[24 * 24], qh = 0, qt = 0;
+                    for (int dy = 0; dy < gh; ++dy) {
+                        int vy = gy0 + dy;
+                        for (int dx = 0; dx < gw; ++dx) {
+                            int vx = gx0 + dx;
+                            uint8_t r = 0, g = 0, b = 0;
+                            if (vx < 320 && vy < 200) {
+                                SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, r, g, b);
+                            }
+                            int idx = dy * gw + dx;
+                            pix_r[idx] = r; pix_g[idx] = g; pix_b[idx] = b;
+                            /* Cursor body pixels (cyan/blue-white magnifying lens, bright highlight):
+                             * never present on warm golden brass plate or dark brown English letters */
+                            if (b > 120 || (r > 205 && g > 205 && b > 170)) {
+                                mark[idx] = 1;
+                                qx[qt] = dx; qy[qt] = dy; qt++;
+                            }
+                        }
+                    }
+                    /* 8-connected BFS into adjacent black/dark outline & magnifying-glass handle pixels */
+                    while (qh < qt) {
+                        int cx = qx[qh], cy = qy[qh]; qh++;
+                        for (int ny = std::max(0, cy - 1); ny <= std::min(gh - 1, cy + 1); ++ny) {
+                            for (int nx = std::max(0, cx - 1); nx <= std::min(gw - 1, cx + 1); ++nx) {
+                                int nidx = ny * gw + nx;
+                                if (mark[nidx]) continue;
+                                uint8_t r = pix_r[nidx], g = pix_g[nidx], b = pix_b[nidx];
+                                /* Only walk into pure black outline/handle or cool grey cursor shading */
+                                if ((r < 32 && g < 32 && b < 32) || (std::abs(int(r) - int(b)) < 25 && b > 60)) {
+                                    mark[nidx] = 1;
+                                    qx[qt] = nx; qy[qt] = ny; qt++;
+                                }
+                            }
+                        }
+                    }
+                    int hud_x0 = int(16 * sx), hud_x1 = int(160 * sx);
+                    int hud_y0 = int(164 * sy), hud_y1 = int(196 * sy);
+                    for (int dy = 0; dy < gh; ++dy) {
+                        for (int dx = 0; dx < gw; ++dx) {
+                            int idx = dy * gw + dx;
+                            if (!mark[idx]) continue;
+                            int vx = gx0 + dx, vy = gy0 + dy;
+                            int dx0 = std::max(hud_x0, int(vx * sx));
+                            int dx1 = std::min(hud_x1, int((vx + 1) * sx));
+                            int dy0 = std::max(hud_y0, int(vy * sy));
+                            int dy1 = std::min(hud_y1, int((vy + 1) * sy));
+                            if (dx0 < dx1 && dy0 < dy1) {
+                                FillRect32(out_base, out_w, out_h, out_pitch,
+                                           dx0, dy0, dx1 - dx0, dy1 - dy0,
+                                           pix_r[idx], pix_g[idx], pix_b[idx], rs, gs, bs);
+                            }
+                        }
+                    }
+                }
+            }
     } else if (g_rt.prof.game_id == "se") {
         /* Guard against black/faded screens: check stone UI border pixel at (8, 178) */
         uint8_t sr = 0, sg = 0, sb = 0;
@@ -2323,29 +2414,46 @@ void CompositeAllOverlays32(
                 {181, 76, 299, 131, 169, 62, 314, 144, "如今，必須由你", "前往這顆紅色星球", "將他們平安救回！" },
             };
             const auto &cs = kCards[g_rt.md_credit_card];
-            int peak = 0;
-            for (int vy = cs.ey0; vy <= cs.ey1; vy += 2) {
-                for (int vx = cs.ex0; vx <= cs.ex1; vx += 2) {
-                    uint8_t pr = 0, pg = 0, pb = 0;
-                    SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, pr, pg, pb);
-                    int m = std::max<int>(pr, std::max<int>(pg, pb));
-                    if (m > peak) peak = m;
+            /* Verify pure-black intertitle outer borders so we never draw over full-screen artwork */
+            uint8_t br1 = 0, bg1 = 0, bb1 = 0, br2 = 0, bg2 = 0, bb2 = 0;
+            SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, 4, 4, br1, bg1, bb1);
+            SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, 315, 195, br2, bg2, bb2);
+            int border_max = std::max<int>({br1, bg1, bb1, br2, bg2, bb2});
+            if (border_max < 20) {
+                int peak = 0;
+                for (int vy = cs.ey0; vy <= cs.ey1; vy += 2) {
+                    for (int vx = cs.ex0; vx <= cs.ex1; vx += 2) {
+                        uint8_t pr = 0, pg = 0, pb = 0;
+                        SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, pr, pg, pb);
+                        int m = std::max<int>(pr, std::max<int>(pg, pb));
+                        if (m > peak) peak = m;
+                    }
                 }
-            }
-            if (peak >= 10) {
-                float fade = std::min(1.0f, float(peak) / 235.0f);
-                int rx0 = int(cs.bx0 * sx);
-                int ry0 = int(cs.by0 * sy);
-                int rx1 = int(cs.bx1 * sx);
-                int ry1 = int(cs.by1 * sy);
-                FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rx1 - rx0, ry1 - ry0, 0, 0, 0, rs, gs, bs);
-                std::vector<std::string> lines;
-                if (cs.l1) lines.emplace_back(cs.l1);
-                if (cs.l2) lines.emplace_back(cs.l2);
-                if (cs.l3) lines.emplace_back(cs.l3);
-                DrawVintageGoldLines32(out_base, out_w, out_h, out_pitch,
-                                       rx0, ry0, rx1 - rx0, ry1 - ry0,
-                                       scale_factor, lines, fade, rs, gs, bs);
+                if (peak >= 32) {
+                    g_rt.md_credit_shown = true;
+                }
+                if (g_rt.md_credit_shown && peak < 6) {
+                    /* Card has completely faded out to black */
+                    g_rt.md_credit_card = -1;
+                    g_rt.md_credit_shown = false;
+                } else if (peak >= 8) {
+                    float fade = std::min(1.0f, float(peak) / 235.0f);
+                    int rx0 = int(cs.bx0 * sx);
+                    int ry0 = int(cs.by0 * sy);
+                    int rx1 = int(cs.bx1 * sx);
+                    int ry1 = int(cs.by1 * sy);
+                    FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rx1 - rx0, ry1 - ry0, 0, 0, 0, rs, gs, bs);
+                    std::vector<std::string> lines;
+                    if (cs.l1) lines.emplace_back(cs.l1);
+                    if (cs.l2) lines.emplace_back(cs.l2);
+                    if (cs.l3) lines.emplace_back(cs.l3);
+                    DrawVintageGoldLines32(out_base, out_w, out_h, out_pitch,
+                                           rx0, ry0, rx1 - rx0, ry1 - ry0,
+                                           scale_factor, lines, fade, rs, gs, bs);
+                }
+            } else if (g_rt.md_credit_shown) {
+                g_rt.md_credit_card = -1;
+                g_rt.md_credit_shown = false;
             }
             return;
         }
@@ -2690,8 +2798,12 @@ void CompositeAllOverlays32(
 
             int text_x = rx0 + scale_factor;
             if (lbl.center) {
-                int est_w = int(lbl.line.width_px * (double(scale_factor) / 2.0));
-                if (est_w < rw) text_x = rx0 + (rw - est_w) / 2;
+                int exact_w = 0;
+                for (const auto &ch : lbl.line.chars) {
+                    const CachedGlyph &cg = g_rt.font.GetGlyph(font_px, ch.cp);
+                    if (cg.valid) exact_w += cg.advance_px;
+                }
+                if (exact_w < rw) text_x = rx0 + (rw - exact_w) / 2;
             }
             DrawStyledLine32(
                 out_base, out_w, out_h, out_pitch,
@@ -2982,9 +3094,16 @@ bool WOU_ZH_OnInstruction(void) {
                 for (char &c : fname) c = char(std::tolower(static_cast<unsigned char>(c)));
                 if (fname == "credits.lzc" && idx < 6) {
                     g_rt.md_credit_card = int(idx);
+                    g_rt.md_credit_shown = false;
                     g_rt.launcher_captions.clear();
-                } else if (!fname.empty()) {
+                } else if (fname == "mdmenu.lzc" || fname == "create.lzc" || fname == "title.lzc" ||
+                           fname == "endgame.lzc" || fname == "scenetxt.lzc" ||
+                           fname.rfind("scene", 0) == 0) {
+                    /* Only clear when leaving intro to menu/create/scenes; do NOT clear when
+                     * MARTIAN.EXE preloads next intro animation (fuse/lowell/fair/flight/cabin/mars)
+                     * while credits.lzc[idx] is still on screen! */
                     g_rt.md_credit_card = -1;
+                    g_rt.md_credit_shown = false;
                 }
                 return false;
             }
@@ -2999,24 +3118,19 @@ bool WOU_ZH_OnInstruction(void) {
                 uint8_t color = uint8_t(mem_readw(sp_pt + 16) & 0xFF);
                 std::string s = ReadGuestCString(s_seg, s_off, 240);
                 g_rt.md_credit_card = -1;
+                g_rt.md_credit_shown = false;
                 if (!s.empty()) {
-                    /* ALWAYS clear any overlapping prior caption BEFORE lookup so an untranslated
-                     * line can NEVER overlap a stale Chinese caption! */
-                    if (y >= 150) {
-                        g_rt.launcher_captions.erase(
-                            std::remove_if(g_rt.launcher_captions.begin(), g_rt.launcher_captions.end(),
-                                           [](const RuntimeState::LauncherCaption &c) { return c.y0 >= 150; }),
-                            g_rt.launcher_captions.end());
-                    } else {
-                        int y_lo = std::max(0, int(y) - 2);
-                        int y_hi = std::min(200, int(y) + 36);
-                        g_rt.launcher_captions.erase(
-                            std::remove_if(g_rt.launcher_captions.begin(), g_rt.launcher_captions.end(),
-                                           [&](const RuntimeState::LauncherCaption &c) {
-                                               return !(c.y1 <= y_lo || c.y0 >= y_hi);
-                                           }),
-                            g_rt.launcher_captions.end());
-                    }
+                    /* Clear only prior captions overlapping this line's vertical band so short
+                     * input/cursor writes at y=186 do NOT wipe out Freud's name question at y=160,
+                     * while full new sentences at y=160 always replace previous lines cleanly! */
+                    int y_lo = std::max(0, int(y) - 2);
+                    int y_hi = std::min(200, int(y) + ((s.size() >= 12) ? 36 : 10));
+                    g_rt.launcher_captions.erase(
+                        std::remove_if(g_rt.launcher_captions.begin(), g_rt.launcher_captions.end(),
+                                       [&](const RuntimeState::LauncherCaption &c) {
+                                           return !(c.y1 <= y_lo || c.y0 >= y_hi);
+                                       }),
+                        g_rt.launcher_captions.end());
                 }
                 auto lookup_md_sub = [&](const std::string &raw, std::string &zh_out) -> bool {
                     if (g_rt.pack.LookupUi(4, raw, zh_out)) return true;
@@ -3073,7 +3187,7 @@ bool WOU_ZH_OnInstruction(void) {
                         RuntimeState::LauncherCaption cap;
                         cap.x0 = cap_x0;
                         cap.x1 = cap_x1;
-                        int need_h = int(cr.lines.size()) * 9 + 4;
+                        int need_h = int(cr.lines.size()) * 8 + 2;
                         int cap_y0 = std::max(0, int(y));
                         if (cap_y0 >= 152 && cap_y0 + need_h > 198) {
                             cap_y0 = std::max(157, 198 - need_h);

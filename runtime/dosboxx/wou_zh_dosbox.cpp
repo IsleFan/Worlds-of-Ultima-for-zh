@@ -3360,10 +3360,13 @@ void U7CancelAutoWalk() {
             a.walk_holding = false;
         }
         if (a.restore_party_after) {
-            BIOS_AddKeyToBuffer((a.prev_solo_member < 0) ? 0x0B30 : U7DigitBiosKey(a.prev_solo_member + 1));
+            a.stage = RuntimeState::U7ActStage::RestorePartyMode;
+            a.wait_frames = 2;
+            a.timeout_frames = 8;
+        } else {
+            U7MoveGuestCursor(g_rt.u7.cur_vx, g_rt.u7.cur_vy);
+            a = RuntimeState::U7Action{};
         }
-        U7MoveGuestCursor(g_rt.u7.cur_vx, g_rt.u7.cur_vy);
-        a = RuntimeState::U7Action{};
     }
 }
 
@@ -3775,6 +3778,7 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                     } else if (a.restore_party_after) {
                         a.stage = RuntimeState::U7ActStage::RestorePartyMode;
                         a.wait_frames = 3;
+                        a.timeout_frames = 8;
                     } else {
                         a.stage = RuntimeState::U7ActStage::RestoreCursor;
                         a.wait_frames = 1;
@@ -3822,12 +3826,32 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                                                     : RuntimeState::U7ActStage::RestoreCursor;
                     a.wait_frames = a.restore_party_after ? 3 : 1;
                     break;
-                case RuntimeState::U7ActStage::RestorePartyMode:
+                case RuntimeState::U7ActStage::RestorePartyMode: {
+                    int cur_solo = int(int8_t(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_SoloMember))));
+                    if (cur_solo == a.prev_solo_member) {
+                        a.restore_party_after = false;
+                        a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                        a.wait_frames = 1;
+                        break;
+                    }
+                    int16_t pc = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PendingCommand)));
+                    int16_t mm = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)));
+                    if (mm != 0 || U7HasPendingCommand(pc)) {
+                        BIOS_AddKeyToBuffer(0x011B); /* Esc any lingering command first */
+                        a.wait_frames = 2;
+                        break;
+                    }
+                    if (a.timeout_frames <= 0) a.timeout_frames = 8;
                     BIOS_AddKeyToBuffer((a.prev_solo_member < 0) ? 0x0B30 : U7DigitBiosKey(a.prev_solo_member + 1));
-                    a.restore_party_after = false;
-                    a.stage = RuntimeState::U7ActStage::RestoreCursor;
-                    a.wait_frames = 2;
+                    if (--a.timeout_frames <= 0) {
+                        a.restore_party_after = false;
+                        a.stage = RuntimeState::U7ActStage::RestoreCursor;
+                        a.wait_frames = 2;
+                    } else {
+                        a.wait_frames = 4;
+                    }
                     break;
+                }
                 case RuntimeState::U7ActStage::RestoreCursor:
                     U7MoveGuestCursor(g_rt.u7.cur_vx, g_rt.u7.cur_vy);
                     a = RuntimeState::U7Action{};
@@ -4108,7 +4132,9 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
     if (!U7IsGameplayMouseActive()) return false;
 
     /* Any new mouse click immediately interrupts an ongoing AutoWalk so player stays in control */
-    if (g_rt.u7.act.stage == RuntimeState::U7ActStage::AutoWalk) {
+    if (g_rt.u7.act.stage == RuntimeState::U7ActStage::AutoWalk ||
+        g_rt.u7.act.stage == RuntimeState::U7ActStage::SwitchToMember ||
+        g_rt.u7.act.stage == RuntimeState::U7ActStage::WaitSwitchMember) {
         U7CancelAutoWalk();
     }
 
@@ -4120,8 +4146,17 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
         g_rt.u7.pending_click_active = false;
         /* If currently targeting a command (Attack/Move/Use/etc.), right-click cancels with Esc */
         if (mouse_mode != 0 || U7HasPendingCommand(pending_cmd) || g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle) {
-            if (g_rt.u7.act.walk_holding) Mouse_ButtonReleased(0);
-            g_rt.u7.act = RuntimeState::U7Action{};
+            if (g_rt.u7.act.walk_holding) {
+                Mouse_ButtonReleased(0);
+                g_rt.u7.act.walk_holding = false;
+            }
+            if (g_rt.u7.act.restore_party_after) {
+                g_rt.u7.act.stage = RuntimeState::U7ActStage::RestorePartyMode;
+                g_rt.u7.act.wait_frames = 2;
+                g_rt.u7.act.timeout_frames = 8;
+            } else {
+                g_rt.u7.act = RuntimeState::U7Action{};
+            }
             BIOS_AddKeyToBuffer(0x011B); /* Esc */
             g_rt.u7.rmb_cancel_swallow = true;
             return true;

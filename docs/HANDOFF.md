@@ -1,0 +1,122 @@
+# Worlds of Ultima 繁體中文化專案 — 換機與跨階段交接文件（Handoff）
+
+> **更新日期**：2026-11-22  
+> **版本階段**：`P5 (v1.0.0-beta.1)` — 持續實機測試與操作／畫面精修中  
+> **架構原則（已鎖定 Route A）**：GOG 原版 4 支 DOS 執行檔（`SAVAGE.EXE`、`SE/GAME.EXE`、`MARTIAN.EXE`、`MD/GAME.EXE`）**0 位元組修改**，完全透過已修補之 DOSBox-X 原生語意掛鉤（`runtime/dosboxx/wou_zh_dosbox.cpp`）與 FreeType 高解析度字層合成顯示。
+
+---
+
+## 1. 目前已完成項目摘要
+
+### A. 現代化 Ultima VII 風格滑鼠操作（`control_scheme=u7`，SE／MD 共用，預設啟用）
+- **右鍵（RMB）**：地圖移動；當處於目標選取或指令等待狀態時直接取消（`Esc`）。
+- **左鍵單擊（LMB）**：於地圖與右側裝備／背包格位執行「察看（Look）」（220ms 判別視窗）；所有 UI 按鈕、頭像、隊伍列與紅色關鍵字維持 0ms 原生點擊。
+- **左鍵雙擊**：
+  - 地圖上智慧判定：友善活著的 NPC →「交談（Talk）」；門、物件、敵對生物 →「使用（Use）」（絕不自動觸發攻擊）。
+  - 背包 4×4 格位智慧判定：食物／藥草／書籍／工具等非裝備且非容器物品 → 直接「使用（Use）」；武器、防具、容器與紙娃娃格位 → 原生裝備／卸下／開啟。
+- **自動走近目標（`U7ActStage::AutoWalk`）**：非戰鬥狀態下雙擊或拾取／移動較遠目標時，自動走近再執行動作（附青色目標格框、卡住偵測、點擊或 `Esc` 即時取消）。
+- **左鍵拖曳**：
+  - 地圖 → 地圖：移動（Move）。
+  - 地圖 → 主角格 `(5,5)` 或右側面板：拾取（Get）。
+  - 地圖 → 夥伴（地圖上或已開啟之夥伴背包）：「交給夥伴」（暫切獨行模式 → 自動走近拾取 → 驗證還原 `SoloMember` 回隊伍模式；取消亦保證還原）。
+  - 背包 → 地圖上夥伴：「交給夥伴（Move）」。
+  - 夥伴或主角背包 → 地圖地面：「丟棄至此」（透過 HUD 丟棄鈕保留夥伴 `StatusMember` 目標）。
+  - 背包內／背包間：整理移動（Move）。
+
+### B. SE《蠻荒帝國》實機打磨
+- **翻譯與文本清理**：
+  - 全面交叉驗證 `SE/TALK.LZC`、`OBJLIST` 與 `talk.c`/`gfx.c` 全部 68 名具名角色與 59 個部族隨機村民名，修正男性村民偏女性化譯名：`Kolia` → `科力亞`、`Filamai` → `費拉邁`、`Skefon` → `斯凱馮`、`Nimar` → `尼馬爾`、`Fiehn` → `費恩`。
+  - 修復察看物品多出 `%d`、補譯 `To `／`Location: `／方向詞、消除英文冠詞（`a`/`an`/`the`/`some`）與搜尋列連接詞（`, ` → `、`、` and ` → `與`）。
+- **右下角訊息框（Window 3）互動與提示**：
+  - 補上數量詢問（`數量(Enter全選)：`）、休息詢問（`日出嗎？(Y/N)`、`日落嗎？(Y/N)`、`休息幾小時(1-9)？`）與存／讀／離（`儲存進度？(Y/N)`、`讀取進度？(Y/N)`、`離開遊戲？(Y/N)`）提示。
+  - 新增 `CON_EchoChar` 即時數字與 Backspace 回顯及閃爍游標。
+- **隊伍清單排版**：所有隊伍成員（含玩家自訂名稱）改為高解析字型統一靠左對齊，並與右側 HP 數字對齊同一水平列。
+
+### C. MD《火星夢境》實機打磨
+- **Intro 開場 6 張金色默片字幕卡（`CREDITS.LZC[0..5]`）中文化**：
+  - 掛鉤 `MARTIAN.EXE` 的 `LoadLzc`（`0x04FE:0x0197`），只覆蓋文字區純黑背景、完整保留復古棕褐相框插畫。
+  - 自動載入系統復古襯線中文字型（Windows 依序探測 `%SystemRoot%\Fonts\NotoSerifTC-VF.ttf` 粗體 `wght=700` → `kaiu.ttf` → `mingliu.ttc`，無則回退主字型，亦可由環境變數 `WOU_ZH_TITLE_FONT` 指定），搭配暖金漸層＋深棕立體陰影。
+  - 針對 `MARTIAN.EXE` 256 色掃描轉場（`0x0cb7:0x0001`）實作兩階段偵測：載入後第一幀即刻覆蓋顯示中文、下段動畫載入後自然退場。
+- **佛洛伊德創角問答（`SCENETXT[5]`）修正**：
+  - 修正 `PrintText` 換行寬度計算，長句正確折行置中不再超出右邊界。
+  - 新增動態 `$P` 玩家名稱擷取與範本回填（完整覆蓋全部 7 句含 `$P` 台詞）。
+  - 修正垂直區間清除邏輯：換句必先清除舊字幕防止中英重疊，同時保留 `y=160` 詢問姓名提問不被 `y=184` 黃色游標清除。
+- **遊戲內介面修正**：
+  - 黃銅拉桿中文標籤後加入 8 連通軟體游標還原，確保放大鏡／準星游標永遠浮在中文標籤最上層且不露底層英文字。
+  - 隊伍清單人名（含玩家名稱）統一靠左對齊且與右側 HP 數字排在同一水平列；角色狀態／背包標題列精準置中。
+
+### D. 啟動器與測試工具
+- `scripts/play_wou_zhtw.ps1` 維持純 ASCII（CP950 安全），改以 `Start-Process -Wait -PassThru` 啟動 `dosbox-x.exe`（修正 PowerShell 5.1 `Set-StrictMode` 下 `$LASTEXITCODE` 未定義錯誤）。
+- 提供一鍵批次檔 `scripts/play_se_zhtw.bat` 與 `scripts/play_md_zhtw.bat`（內建 `-ExecutionPolicy Bypass`）。
+
+---
+
+## 2. 換新電腦後如何接續環境
+
+### 必要前置準備（這些檔案在 `.gitignore` 中，不會隨 Git 同步）
+1. **Clone 專案**：
+   ```powershell
+   git clone https://github.com/pmanyeh/Worlds-of-Ultima-for-zh.git
+   cd Worlds-of-Ultima-for-zh
+   ```
+2. **準備未入版控的本機資產**：
+   - GOG 原版 *The Savage Empire* 與 *Martian Dreams* 安裝目錄（**不修改原版任何檔案**）。
+   - 繁體中文字型檔（建議 `jf-openhuninn-2.1.ttf`，SIL OFL 1.1；MD Intro 標題卡會自動選用 Windows 內建 `NotoSerifTC-VF.ttf`／`kaiu.ttf`／`mingliu.ttc`）。
+   - 建立 `config/local.json`（複製 `config/local.example.json` 並填入新電腦實際路徑）：
+     - `gog_se_dir`、`gog_md_dir`、`font_path`、`dosbox_x_exe`、`dosbox_x_python`（可選）。
+   - （選用）複製 `config/user_settings.example.json` 為 `config/user_settings.json` 自訂視窗倍率、操作模式等。
+   - （選用，延續進度）從舊電腦複製 `local/play/se/SAVAGE/SAVEGAME/` 與 `local/play/md/MARTIAN/SAVEGAME/`。
+3. **取得或重編修補版 `dosbox-x.exe`**：
+   - **最快方式**：直接從舊電腦複製 `build/dosbox-x-wou/bin/x64/Release/dosbox-x.exe`（與同目錄必要 DLL）到新電腦對應位置並在 `config/local.json` 設定 `dosbox_x_exe`。
+   - **從原始碼重編**（需 Visual Studio 2022/2026 C++ Desktop 工具組 + DOSBox-X 原始碼樹置於 `build/dosbox-x-wou`）：
+     1. 套用掛鉤補丁：`python runtime/dosboxx/apply_patch.py --dosbox-dir build/dosbox-x-wou`
+     2. 若僅修改 `runtime/dosboxx/wou_zh_dosbox.cpp`，同步複製到 `build/dosbox-x-wou/src/misc/wou_zh_dosbox.cpp`（注意該處是複本，非符號連結）。
+     3. 先確認無執行中的 `dosbox-x.exe`，再用 MSBuild 建置：
+        ```powershell
+        $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+        & $msbuild "build\dosbox-x-wou\vs\dosbox-x.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /p:BuildProjectReferences=false /m /v:minimal
+        ```
+        *(若新電腦為 VS 2022，將 `PlatformToolset` 改為 `v143` 即可。)*
+
+### 常用建置與驗證指令
+```powershell
+# 1. 重建 SE / MD 翻譯包與 manifest.json（修改 translations/*.woupack 後執行，免重編 C++）
+python -m tools.wou build --game all
+
+# 2. 翻譯品質與字型缺字檢查（應為 0 errors）
+python -m tools.wou lint --game all
+
+# 3. 單元測試（Python 11/11 + C++ 6/6）
+python -m unittest discover -s tests -v
+.\build\test_wou_zh_core.exe
+
+# 4. 受版控檔案邊界稽核（每次 commit 前必跑）
+python tools/baseline_audit.py audit-tracked
+
+# 5. 一鍵啟動實測
+.\scripts\play_se_zhtw.bat
+.\scripts\play_md_zhtw.bat
+```
+
+---
+
+## 3. 下一步待驗證與待辦清單（新電腦接續重點）
+
+1. **立即實測最新 commit（`dac13ce`）**：
+   - 啟動 `.\scripts\play_md_zhtw.bat` 完整觀看 Intro 開場 6 張金色字幕卡，確認是否已消除 1 秒延遲（第一幀即出現中文、無先露英文或轉場殘影）。
+   - 檢查 SE 與 MD 兩作右上角隊伍清單：人名左對齊與右側 HP 數字同列顯示效果；並留意 MD 食用火星莓果獲得心靈天賦圖示時（`x=208..239`）是否會與左對齊人名重疊（若有，需在 `CompositeAllOverlays32` 針對該列動態避開天賦圖示）。
+2. **繼續《火星夢境》（MD）實機流程測試**：
+   - 太空艙內對話、撬開艙門、裝備防寒衣物、氧氣／燃料道具操作、背包雙擊「使用」與拖曳交換、書籍閱讀（`MDTEXT.LZC`）與夢境世界流程。
+   - 記錄任何未翻 UI 字串、排版裁切、U7 滑鼠互動異常或名詞潤飾建議。
+3. **可選翻譯微調（等待人類確認）**：
+   - SE 具名／部族男性 NPC 偏柔字元候補：`Larrifin`（拉里芬，出現 32 次）、`Wamap`（瓦瑪普，11 次）、`Mawalan`（馬瓦蘭）— 目前維持原譯，待實玩決定是否微調。
+4. **收尾與發版**：
+   - 兩作實機測試穩定後，重新執行 `tools/p2_verify.py`、`tools/p2_regression_test.py`、`tools/package_release.py` 更新正式版發佈封包與 `docs/RELEASE_CHECKLIST.md`。
+
+---
+
+## 4. 開發踩坑備忘（給下一位 Agent／開發者）
+- **嚴守授權與路徑邊界**：不可在任何 Git 受版控檔案硬編私人絕對路徑，不可將 GOG 原版檔、私本存檔、截圖、反編譯碼（`upstream/`、`private/`、`local/`、`evidence/`、`build/`）提交入庫。
+- **啟動腳本純 ASCII**：`scripts/play_wou_zhtw.ps1` 不可包含任何非 ASCII 字元，否則繁中 Windows PowerShell 5.1（CP950）會解析錯誤。
+- **修改 `wou_zh_dosbox.cpp` 必同步**：受版控檔案位於 `runtime/dosboxx/wou_zh_dosbox.cpp`，建置前必須覆蓋複製到 `build/dosbox-x-wou/src/misc/wou_zh_dosbox.cpp`，且先確認無執行中的 `dosbox-x.exe`。
+- **遊戲內存讀檔快捷鍵**：`Ctrl+S` 存檔、`Ctrl+R` 讀檔、`Ctrl+Q` / `Alt+X` 離開（原版單槽存檔，可用 DOSBox-X 選單 Save State 或啟動器 `-BackupSaves` 多槽備份）。

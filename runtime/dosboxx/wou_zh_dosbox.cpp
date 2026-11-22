@@ -2401,43 +2401,48 @@ void CompositeAllOverlays32(
             struct MdCreditCardSpec {
                 int ex0, ey0, ex1, ey1; /* English ink sample box */
                 int bx0, by0, bx1, by1; /* Pure-black cover & zh-TW render box (clear of sepia photo) */
+                int gap_x;              /* Pure-black vertical gap column between text and sepia photo */
                 const char *l1;
                 const char *l2;
                 const char *l3;
             };
             static const MdCreditCardSpec kCards[6] = {
-                { 31, 62, 167, 135,  14, 54, 174, 144, "在 1893 年哥倫布博覽會，", "天文學家珀西瓦爾·羅威爾", "公開了他的「太空巨砲」" },
-                { 46, 77, 172, 131,  20, 56, 180, 148, "在當代最偉大的智者面前，", "他提出了一項", "「火星探索計畫」" },
-                {139, 89, 276,  98, 132, 64, 298, 128, "然而，災難突然降臨！", nullptr, nullptr },
-                { 55, 77, 138, 119,  14, 60, 146, 140, "太空巨砲竟然", "提前一天發射了！", nullptr },
-                {167, 74, 283, 128, 160, 60, 308, 140, "而維多利亞時代的", "各界領袖全都在艙內！", nullptr },
-                {181, 76, 299, 131, 169, 62, 314, 144, "如今，必須由你", "前往這顆紅色星球", "將他們平安救回！" },
+                { 31, 62, 167, 135,  14, 54, 174, 144, 174, "在 1893 年哥倫布博覽會，", "天文學家珀西瓦爾·羅威爾", "公開了他的「太空巨砲」" },
+                { 46, 77, 172, 131,  20, 56, 180, 148, 180, "在當代最偉大的智者面前，", "他提出了一項", "「火星探索計畫」" },
+                {139, 89, 276,  98, 132, 64, 298, 128, 132, "然而，災難突然降臨！", nullptr, nullptr },
+                { 55, 77, 138, 119,  14, 60, 146, 140, 146, "太空巨砲竟然", "提前一天發射了！", nullptr },
+                {167, 74, 283, 128, 160, 60, 308, 140, 160, "而維多利亞時代的", "各界領袖全都在艙內！", nullptr },
+                {181, 76, 299, 131, 169, 62, 314, 144, 169, "如今，必須由你", "前往這顆紅色星球", "將他們平安救回！" },
             };
             const auto &cs = kCards[g_rt.md_credit_card];
-            /* Verify pure-black intertitle outer borders so we never draw over full-screen artwork */
-            uint8_t br1 = 0, bg1 = 0, bb1 = 0, br2 = 0, bg2 = 0, bb2 = 0;
-            SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, 4, 4, br1, bg1, bb1);
-            SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, 315, 195, br2, bg2, bb2);
-            int border_max = std::max<int>({br1, bg1, bb1, br2, bg2, bb2});
-            if (border_max < 20) {
-                int peak = 0;
+            /* 3-part live VGA signature:
+             * (1) Pure-black top/bottom margins + vertical gap between text & photo (rules out full-screen & space scenes)
+             * (2) Warm golden-amber ink pixels inside the card's English text box (also drives smooth fade-in/out).
+             * Never clears md_credit_card prematurely during previous-scene fade-out or next-scene preload! */
+            auto sample_max = [&](int vx, int vy) -> int {
+                uint8_t r = 0, g = 0, b = 0;
+                SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, r, g, b);
+                return std::max<int>(r, std::max<int>(g, b));
+            };
+            bool borders_black =
+                sample_max(4, 4) < 16 && sample_max(160, 8) < 16 && sample_max(315, 4) < 16 &&
+                sample_max(4, 195) < 16 && sample_max(160, 192) < 16 && sample_max(315, 195) < 16 &&
+                sample_max(cs.gap_x, 70) < 16 && sample_max(cs.gap_x, 100) < 16 && sample_max(cs.gap_x, 130) < 16;
+            if (borders_black) {
+                int gold_peak = 0;
+                int gold_cnt = 0;
                 for (int vy = cs.ey0; vy <= cs.ey1; vy += 2) {
                     for (int vx = cs.ex0; vx <= cs.ex1; vx += 2) {
                         uint8_t pr = 0, pg = 0, pb = 0;
                         SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, pr, pg, pb);
-                        int m = std::max<int>(pr, std::max<int>(pg, pb));
-                        if (m > peak) peak = m;
+                        if (pr >= 10 && pr >= pg && pg >= pb && (int(pr) - int(pb)) >= 6) {
+                            gold_cnt++;
+                            if (int(pr) > gold_peak) gold_peak = int(pr);
+                        }
                     }
                 }
-                if (peak >= 32) {
-                    g_rt.md_credit_shown = true;
-                }
-                if (g_rt.md_credit_shown && peak < 6) {
-                    /* Card has completely faded out to black */
-                    g_rt.md_credit_card = -1;
-                    g_rt.md_credit_shown = false;
-                } else if (peak >= 8) {
-                    float fade = std::min(1.0f, float(peak) / 235.0f);
+                if (gold_cnt >= 8 && gold_peak >= 10) {
+                    float fade = std::min(1.0f, float(gold_peak) / 235.0f);
                     int rx0 = int(cs.bx0 * sx);
                     int ry0 = int(cs.by0 * sy);
                     int rx1 = int(cs.bx1 * sx);
@@ -2451,9 +2456,6 @@ void CompositeAllOverlays32(
                                            rx0, ry0, rx1 - rx0, ry1 - ry0,
                                            scale_factor, lines, fade, rs, gs, bs);
                 }
-            } else if (g_rt.md_credit_shown) {
-                g_rt.md_credit_card = -1;
-                g_rt.md_credit_shown = false;
             }
             return;
         }

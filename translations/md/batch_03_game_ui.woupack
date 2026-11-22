@@ -331,7 +331,7 @@ ui_h	3:b95b56a0dd5304b8	md_ui_325	南緯 %d 度
 ui_h	3:2eda5953b73f3dc9	md_ui_326	北緯 %d 度 
 ui_h	3:fe89c2d869f811ea	md_ui_327	西經 %d 度
 ui_h	3:8ee0770522a97e8d	md_ui_328	東經 %d 度
-ui_h	3:3f2820dfe75757e5	md_ui_329	多少？
+ui_h	3:3f2820dfe75757e5	md_ui_329	\n數量(Enter全選)：
 ui_h	3:1054ae056a559424	md_ui_330	它碎裂了！
 ui_h	3:67559beb8c3577f9	md_ui_331	僅限隊伍內部！
 ui_h	3:ef83519a72c42c93	md_ui_332	那個容器屬於別人！
@@ -453,9 +453,9 @@ ui_h	3:19ecb5f027f5ac15	md_ui_444	%s抱怨光線太亮。
 ui_h	3:94683668882e0eac	md_ui_445	沒有人睡得著。
 ui_h	3:33913d08181ba73b	md_ui_446	你睡不著。
 ui_h	3:0a72b06439fc21a9	md_ui_447	要休息直到
-ui_h	3:fcbcac25dd3f90e7	md_ui_448	日出嗎？
-ui_h	3:c2dd84f14890add3	md_ui_449	日落嗎？
-ui_h	3:94531f97ea1424b3	md_ui_450	否\n要休息幾小時？
+ui_h	3:fcbcac25dd3f90e7	md_ui_448	日出嗎？(Y/N)
+ui_h	3:c2dd84f14890add3	md_ui_449	日落嗎？(Y/N)
+ui_h	3:94531f97ea1424b3	md_ui_450	否\n休息幾小時(1-9)？
 ui_h	3:a849baf9c59f6123	md_ui_451	%s覺得好多了。
 ui_h	3:6b6a67085a32ece9	md_ui_452	什麼也沒流出來。
 ui_h	3:c23b31a0179b550f	md_ui_453	早晨

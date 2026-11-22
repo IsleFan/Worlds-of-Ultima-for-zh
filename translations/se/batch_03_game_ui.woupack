@@ -122,7 +122,7 @@ ui_h	3:e23b27b323032059	se_ui_112	，裡面裝著
 ui_h	3:d02195b83b5f284d	se_ui_113	%d 品脫焦油
 ui_h	3:dc5d2f15a3bed933	se_ui_114	%d 品脫清水
 ui_h	3:1dabd4b287c38ca8	se_ui_115	現在時間是
-ui_h	3:3f2820dfe75757e5	se_ui_116	多少？
+ui_h	3:3f2820dfe75757e5	se_ui_116	\n數量(Enter全選)：
 ui_h	3:bb9b3281701557c9	se_ui_117	位置：
 ui_h	3:a3dc1e48629200d6	se_ui_118	未燒製的軟陶罐被壓扁了。
 ui_h	3:1054ae056a559424	se_ui_119	它碎裂了！
@@ -267,9 +267,9 @@ ui_h	3:d5d31f8e386c0bb9	se_ui_257	附近有敵人，無法休息！
 ui_h	3:3d61ca3210c324d7	se_ui_258	這裡太吵了，根本睡不著！
 ui_h	3:81484a62f2ab5d85	se_ui_259	-在巨龜背上無法休息！
 ui_h	3:0a72b06439fc21a9	se_ui_260	要休息直到
-ui_h	3:fcbcac25dd3f90e7	se_ui_261	日出嗎？
-ui_h	3:c2dd84f14890add3	se_ui_262	日落嗎？
-ui_h	3:94531f97ea1424b3	se_ui_263	否\n要休息幾小時？
+ui_h	3:fcbcac25dd3f90e7	se_ui_261	日出嗎？(Y/N)
+ui_h	3:c2dd84f14890add3	se_ui_262	日落嗎？(Y/N)
+ui_h	3:94531f97ea1424b3	se_ui_263	否\n休息幾小時(1-9)？
 ui_h	3:c1a43b1fa0cc75cb	se_ui_264	不需要進食。
 ui_h	3:27f7b16b8a0aa105	se_ui_265	吃過食物了。
 ui_h	3:90e65dbd932ea406	se_ui_266	沒有食物可吃。

@@ -1219,6 +1219,18 @@ void HandleConPrintf() {
             return out;
         };
 
+        /* Bake any completed Window 3 CON_gets input_echo before committing new text */
+        if (!g_rt.win[3].input_echo.empty() &&
+            mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) == 0) {
+            CommitResult ecr = ValidateAndLayout({{g_rt.win[3].input_echo, SpanStyle::Normal}},
+                                                 WindowInnerWidth2x(3), measurer);
+            if (ecr.committed) {
+                g_rt.win[3].AppendLines(ecr.lines, true, WindowInnerWidth2x(3));
+            }
+            g_rt.win[3].input_echo.clear();
+            g_rt.win[3].show_cursor = false;
+        }
+
         /* Look combiner state machine */
         if (fmt == "You see ") {
             g_rt.look_pending = true;
@@ -1349,6 +1361,23 @@ void HandleConPrintf() {
             commit_log(std::to_string(cnt) + " ", SpanStyle::Normal, !g_rt.win3_last_ended_nl, false);
             return;
         }
+        if (fmt == "%d\n" || fmt == "%u\n") {
+            uint16_t raw_cnt = mem_readw(sp_pt + 8);
+            int cnt = (fmt == "%d\n") ? int(int16_t(raw_cnt)) : int(raw_cnt);
+            commit_log(std::to_string(cnt), SpanStyle::Normal, !g_rt.win3_last_ended_nl, true);
+            g_rt.win[3].show_cursor = false;
+            return;
+        }
+        if (fmt == "0   \n" || fmt == "0\n") {
+            commit_log("0", SpanStyle::Normal, !g_rt.win3_last_ended_nl, true);
+            g_rt.win[3].show_cursor = false;
+            return;
+        }
+        if (fmt == "Y\n") {
+            commit_log("是", SpanStyle::Normal, !g_rt.win3_last_ended_nl, true);
+            g_rt.win[3].show_cursor = false;
+            return;
+        }
         if (fmt == "%s can't be used.\n" && !arg0_s.empty()) {
             std::string obj_zh = arg0_s;
             g_rt.pack.LookupObject(-1, arg0_s, obj_zh);
@@ -1369,7 +1398,8 @@ void HandleConPrintf() {
         /* Direct UI table lookup (supports both exact `ui` and hashed `ui_h` + varargs substitution) */
         std::string zh_ui;
         if (g_rt.pack.LookupUi(3, fmt, zh_ui)) {
-            bool starts_nl = (!fmt.empty() && (fmt[0] == '\n' || fmt[0] == '\r'));
+            bool starts_nl = (!fmt.empty() && (fmt[0] == '\n' || fmt[0] == '\r')) ||
+                             (!zh_ui.empty() && (zh_ui[0] == '\n' || zh_ui[0] == '\r'));
             bool ends_nl = (!fmt.empty() && (fmt.back() == '\n' || fmt.back() == '\r'));
             bool inline_app = (!starts_nl && !g_rt.win3_last_ended_nl) ||
                               (fmt == "Save game? " || fmt == "Pass!\n" || fmt == "what?\n");
@@ -1380,15 +1410,25 @@ void HandleConPrintf() {
             while (!zh_ui.empty() && (zh_ui.back() == '\n' || zh_ui.back() == '\r')) zh_ui.pop_back();
             if (commit_log(zh_ui, SpanStyle::Normal, inline_app, ends_nl)) {
                 g_rt.stat_ui_hits++;
+                /* Show live blinking cursor on interactive Window 3 input prompts */
+                if (fmt == "How many? " || fmt == "sunrise? " || fmt == "sunset? " ||
+                    fmt == "N\nHow many hours? " || fmt == "Save game? " ||
+                    fmt == "\nDo you really want to sleep anyway? ") {
+                    g_rt.win[3].input_echo.clear();
+                    g_rt.win[3].show_cursor = true;
+                } else {
+                    g_rt.win[3].show_cursor = false;
+                }
             }
             return;
         }
 
-        /* Single char echo like 'Y' after Save game? */
+        /* Single char echo like 'Y' / '1'..'9' after Save game? or How many hours? */
         if (fmt == "%c\n" && g_rt.win[3].active) {
             char ch = char(mem_readw(sp_pt + 8) & 0xFF);
             if (ch >= 32 && ch < 127) {
                 commit_log(std::string(1, ch), SpanStyle::Normal, true, true);
+                g_rt.win[3].show_cursor = false;
             }
             return;
         }
@@ -2976,13 +3016,19 @@ bool WOU_ZH_OnInstruction(void) {
             return false;
         }
         if (cur_ip == g_rt.prof.off_CON_EchoChar) {
-            if (g_rt.win[2].active &&
-                mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0) {
-                uint16_t ch = mem_readw(PhysMake(SegValue(ss), uint16_t(reg_sp + 4)));
-                if (ch == 8) {
-                    if (!g_rt.win[2].input_echo.empty()) g_rt.win[2].input_echo.pop_back();
-                } else if (ch >= 32 && ch < 127 && g_rt.win[2].input_echo.size() < 48) {
-                    g_rt.win[2].input_echo.push_back(char(ch));
+            if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0) {
+                ClipSnapshot clip = ReadCurrentClip();
+                WindowOverlay *tw = nullptr;
+                if (clip.win_idx == 2 && g_rt.win[2].active) tw = &g_rt.win[2];
+                else if (clip.win_idx == 3 && g_rt.win[3].active) tw = &g_rt.win[3];
+                if (tw) {
+                    uint16_t ch = mem_readw(PhysMake(SegValue(ss), uint16_t(reg_sp + 4)));
+                    if (ch == 8) {
+                        if (!tw->input_echo.empty()) tw->input_echo.pop_back();
+                    } else if (ch >= 32 && ch < 127 && tw->input_echo.size() < 48) {
+                        tw->input_echo.push_back(char(ch));
+                    }
+                    tw->show_cursor = true;
                 }
             }
             return false;

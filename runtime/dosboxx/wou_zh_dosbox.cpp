@@ -1513,25 +1513,40 @@ void HandleConPrintf() {
             lookup_key = arg0_s;
             cell_w = int(arg0_s.size());
         }
+        uint8_t status_disp = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay));
+        bool md_party_name = (g_rt.prof.game_id == "md" && status_disp == 0x91 &&
+                              (fmt == "%s" || fmt == "%s\n") && (clip.cy % 3 == 0) && !arg0_s.empty());
+        bool se_party_name = (g_rt.prof.game_id == "se" && status_disp == 0x91 &&
+                              (fmt == "%s" || fmt == "%s\n") && (clip.cy % 2 == 1) && !arg0_s.empty());
+        bool md_panel_title = (g_rt.prof.game_id == "md" &&
+                               (status_disp == 0x90 || status_disp == 0x92) &&
+                               (fmt == "%s" || fmt == "%s\n") && clip.cy == 0 && !arg0_s.empty());
         std::string zh_lbl;
-        if (g_rt.pack.LookupUi(1, lookup_key, zh_lbl) || g_rt.pack.LookupObject(-1, lookup_key, zh_lbl)) {
-            uint8_t status_disp = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay));
-            bool md_party_name = (g_rt.prof.game_id == "md" && status_disp == 0x91 &&
-                                  (fmt == "%s" || fmt == "%s\n") && (clip.cy % 3 == 0) && !arg0_s.empty());
-            bool md_panel_title = (g_rt.prof.game_id == "md" &&
-                                   (status_disp == 0x90 || status_disp == 0x92) &&
-                                   (fmt == "%s" || fmt == "%s\n") && clip.cy == 0 && !arg0_s.empty());
-            int target_w_cells = md_party_name ? 10 : (md_panel_title ? 12 : std::max(cell_w, 4));
+        bool matched = g_rt.pack.LookupUi(1, lookup_key, zh_lbl) || g_rt.pack.LookupObject(-1, lookup_key, zh_lbl);
+        if (!matched && (md_party_name || se_party_name)) {
+            /* Also render the player's own name (e.g. Pman) in Party View so every party member
+             * shares the exact same left-aligned column, crisp font, and same row as their HP! */
+            zh_lbl = lookup_key;
+            matched = true;
+        }
+        if (matched) {
+            int target_w_cells = md_party_name ? 8 : (se_party_name ? 9 : (md_panel_title ? 12 : std::max(cell_w, 4)));
             int max_w_px = target_w_cells * 16;
             CommitResult cr = ValidateAndLayout({{zh_lbl, SpanStyle::Normal}}, max_w_px, measurer);
             if (cr.committed && !cr.lines.empty()) {
                 PanelLabelSpan span;
                 if (md_party_name) {
-                    /* MD STAT_ShowParty centers every name around clip col 9 (cols 4..14, matching Pman) */
+                    /* MD Party View: left-aligned beside sprite (col 4..11), SAME row as HP (cy + 1) */
                     span.cell_x = clip.ox + 4;
-                    span.cell_y = clip.oy + clip.cy;
-                    span.cell_w = 10;
-                    span.center = true;
+                    span.cell_y = clip.oy + clip.cy + 1;
+                    span.cell_w = 8;
+                    span.center = false;
+                } else if (se_party_name) {
+                    /* SE Party View: left-aligned beside sprite (col 3..12), SAME row as HP (cy - 1) */
+                    span.cell_x = clip.ox + 3;
+                    span.cell_y = clip.oy + clip.cy - 1;
+                    span.cell_w = 9;
+                    span.center = false;
                 } else if (md_panel_title) {
                     span.cell_x = clip.ox + 2;
                     span.cell_y = clip.oy + clip.cy;
@@ -2415,20 +2430,28 @@ void CompositeAllOverlays32(
                 {181, 76, 299, 131, 169, 62, 314, 144, 169, "如今，必須由你", "前往這顆紅色星球", "將他們平安救回！" },
             };
             const auto &cs = kCards[g_rt.md_credit_card];
-            /* 3-part live VGA signature:
-             * (1) Pure-black top/bottom margins + vertical gap between text & photo (rules out full-screen & space scenes)
-             * (2) Warm golden-amber ink pixels inside the card's English text box (also drives smooth fade-in/out).
-             * Never clears md_credit_card prematurely during previous-scene fade-out or next-scene preload! */
+            /* Fast dissolve-aware live VGA detector:
+             * MARTIAN.EXE transitions into CREDITS.LZC[0..5] via a ~1s random-pixel dissolve, so requiring
+             * ALL 9 border pixels to be black delayed Chinese by ~1s. Instead, sample 12 top/bottom margin
+             * points + 4 vertical-gap points and activate as soon as the dissolve begins (>=3 black margin
+             * pts, >=2 black gap pts, >=4 warm-gold text pts) — eliminates English flash on entry AND exit! */
             auto sample_max = [&](int vx, int vy) -> int {
                 uint8_t r = 0, g = 0, b = 0;
                 SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, r, g, b);
                 return std::max<int>(r, std::max<int>(g, b));
             };
-            bool borders_black =
-                sample_max(4, 4) < 16 && sample_max(160, 8) < 16 && sample_max(315, 4) < 16 &&
-                sample_max(4, 195) < 16 && sample_max(160, 192) < 16 && sample_max(315, 195) < 16 &&
-                sample_max(cs.gap_x, 70) < 16 && sample_max(cs.gap_x, 100) < 16 && sample_max(cs.gap_x, 130) < 16;
-            if (borders_black) {
+            static const int kMarginX[6] = {20, 80, 140, 200, 260, 300};
+            int margin_black = 0;
+            for (int i = 0; i < 6; ++i) {
+                if (sample_max(kMarginX[i], 6) < 20) margin_black++;
+                if (sample_max(kMarginX[i], 194) < 20) margin_black++;
+            }
+            int gap_black = 0;
+            static const int kGapY[4] = {65, 85, 110, 130};
+            for (int i = 0; i < 4; ++i) {
+                if (sample_max(cs.gap_x, kGapY[i]) < 20) gap_black++;
+            }
+            if (margin_black >= 3 && gap_black >= 2) {
                 int gold_peak = 0;
                 int gold_cnt = 0;
                 for (int vy = cs.ey0; vy <= cs.ey1; vy += 2) {
@@ -2441,8 +2464,10 @@ void CompositeAllOverlays32(
                         }
                     }
                 }
-                if (gold_cnt >= 8 && gold_peak >= 10) {
-                    float fade = std::min(1.0f, float(gold_peak) / 235.0f);
+                if (gold_cnt >= 4 && gold_peak >= 10) {
+                    float dissolve_fade = std::min(1.0f, float(margin_black) / 10.0f);
+                    float pal_fade = std::min(1.0f, float(gold_peak) / 230.0f);
+                    float fade = std::max(0.18f, std::min(1.0f, dissolve_fade * pal_fade));
                     int rx0 = int(cs.bx0 * sx);
                     int ry0 = int(cs.by0 * sy);
                     int rx1 = int(cs.bx1 * sx);

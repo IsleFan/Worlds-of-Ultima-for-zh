@@ -2541,13 +2541,13 @@ void CompositeAllOverlays32(
                     static const char *kSeMenuLabels[4] = {
                         "前情提要……",
                         "建立新角色",
-                        "關於《蠻荒帝國》",
+                        "關於《洪荒帝國》",
                         "繼續冒險",
                     };
                     static const char *kSeMenuSelLabels[4] = {
                         "「 前情提要…… 」",
                         "「 建立新角色 」",
-                        "「 關於《蠻荒帝國》 」",
+                        "「 關於《洪荒帝國》 」",
                         "「 繼續冒險 」",
                     };
                     int mfont_px = std::max(14, 8 * scale_factor); /* 16px@2x, 32px@4x */

@@ -5,14 +5,14 @@
 dlg_txt	33:f8677fa82f72f5dc	intanya_desc	一名頭戴華麗美洲豹頭飾的原住民男子。\n
 dlg_txt	33:ef86c7bf882af5b4	intanya_open_1	「你正逐漸甦醒過來，這真是太好了。」\n
 dlg_txt	33:eea29c3123b9925e	intanya_open_2	\n「印坦亞的藥水蘊含強大魔力，已賦予你理解山谷各部族語言的能力。現在你能聽懂大家所說的話了。」\n
-dlg_txt	33:a6dc56094b6c7db5	intanya_open_3	\n「你在高燒囈語時反覆提到我們酋長的女兒{kw:艾拉(Aiela)}，還有{kw:拉夫金(Rafkin)}與{kw:吉米(Jimmy)}。印坦亞認為你必須盡快找到他們。」\n
+dlg_txt	33:a6dc56094b6c7db5	intanya_open_3	\n「你在高燒囈語時反覆提到我們酋長的女兒{kw:艾拉(Aiela)}，還有{kw:瑞弗金(Rafkin)}與{kw:吉米(Jimmy)}。印坦亞認為你必須盡快找到他們。」\n
 dlg_txt	33:92d11c473f38cd16	intanya_open_4	\n「但這座山谷危機四伏。在讓$P起身尋找同伴之前，印坦亞必須先問$P一個問題，確認你的心智與身體都已康復。」\n
 dlg_txt	33:314373ef70196607	intanya_open_alt	「印坦亞很高興見到$P再次醒來。族人發現你時你傷勢極重，便將$P帶回這裡療傷。」\n
 dlg_txt	33:4f7f20557cae583e	intanya_quiz_intro	\n「你的傷口已癒合，但我必須確認你的記憶完整無缺。這個問題取自你自己的記憶，因此以你熟悉的語句提問。」\n
 dlg_txt	33:0a57a09634b88a4e	intanya_quiz_pass_1	薩滿露出滿意的神情。「印坦亞看出$P的記憶已然恢復，足以再次踏上旅程。」\n
 dlg_txt	33:9637f801055e81e0	intanya_quiz_pass_2	\n他的神色轉為凝重。「印坦亞曾在夢中多次見過如$P這般的人物，印坦亞深信$P肩負重任。」\n
-dlg_txt	33:bf0856efa3433dd3	intanya_quiz_pass_3	\n「印坦亞的{kw:族人(men)}會設法跟隨並保護處於險境的$P。印坦亞的戰士是伊歐頓山谷最精銳的，無論何處都能找到$P……哪怕是在{kw:蟻人(Myrmidex)}洞窟之中。」\n
-dlg_txt	33:adb15516b22a4ea0	intanya_quiz_pass_4	\n「我的學徒{kw:特里奧洛(Triolo)}將與你同行，一同尋找{kw:吉米(Jimmy)}與{kw:拉夫金(Rafkin)}。他已學會數種基礎祝禱，會盡全力協助你。」\n
+dlg_txt	33:bf0856efa3433dd3	intanya_quiz_pass_3	\n「印坦亞的{kw:族人(men)}會設法跟隨並保護處於險境的$P。印坦亞的戰士是伊歐登山谷最精銳的，無論何處都能找到$P……哪怕是在{kw:蟻人(Myrmidex)}洞窟之中。」\n
+dlg_txt	33:adb15516b22a4ea0	intanya_quiz_pass_4	\n「我的學徒{kw:特里奧洛(Triolo)}將與你同行，一同尋找{kw:吉米(Jimmy)}與{kw:瑞弗金(Rafkin)}。他已學會數種基礎祝禱，會盡全力協助你。」\n
 dlg_txt	33:dafe8b1e3bf8b67a	intanya_ask_prompt	「說吧，$P想問什麼都可以。」\n
 dlg_txt	33:633f798ea0fb21b3	intanya_name	「印坦亞這個名字已經傳承久遠。」\n
 dlg_txt	33:befe39e954bbd382	intanya_job	「印坦亞是庫拉克部落的薩滿。印坦亞向{kw:精靈(spirits)}請示，也為病患與傷者進行{kw:治療(heals)}。」\n
@@ -20,7 +20,7 @@ dlg_txt	33:cef2f48cdb893c1a	intanya_tribe	薩滿環顧四周。「這裡是庫�
 dlg_txt	33:60113054e9768458	intanya_myrmidex	「蟻人是奇特而兇猛的戰士。那些體型如人的巨蟲毫無緣由地襲擊並殺害我們的族人。」\n
 dlg_txt	33:9f8cc296d74f319f	intanya_men	「印坦亞在各部族都有許多戰士朋友。他們遊歷整座山谷，探索未知並向印坦亞稟報一切。」\n
 dlg_txt	33:dacad05409ceea09	intanya_triolo	「特里奧洛在許多月亮之前來到這座山谷。印坦亞收他為助手，一直教導他薩滿的奧秘。」\n
-dlg_txt	33:9d60a63ddabfd373	intanya_spirits_1	「伊歐頓山谷裡有各式各樣的精靈：樹木與風之靈、野獸與生命之靈。」\n
+dlg_txt	33:9d60a63ddabfd373	intanya_spirits_1	「伊歐登山谷裡有各式各樣的精靈：樹木與風之靈、野獸與生命之靈。」\n
 dlg_txt	33:00024b179d09a446	intanya_spirits_2	\n「印坦亞能感知精靈的意志並轉告族人，也能借助精靈之力{kw:治療(heal)}需要醫治之人。」\n
 dlg_txt	33:54034e6b8757eeff	intanya_magic	「印坦亞通曉許多法術，皆是呼喚{kw:精靈(spirits)}來施展的力量，也已傳授了一部分給特里奧洛。」\n
 dlg_txt	33:5ce1f6f174602b54	intanya_heal	「印坦亞擁有強大的治療之力。」\n
@@ -127,11 +127,11 @@ dlg_txt	33:d1544758414eacc9	intanya_quiz_1	吉米的筆記本是什麼材質的�
 dlg_txt	33:5636b3522fe62161	intanya_quiz_2	你在夢中見到的鳥兒長著什麼樣的眼睛？（手冊第 6 頁）\n提示：{kw:爬蟲類(Reptilian)}：
 dlg_txt	33:e37e5ddfb1a7c231	intanya_quiz_3	你在夢中究竟遺失了什麼？（手冊第 6 頁）\n提示：{kw:記憶(Memory)}：
 dlg_txt	33:1dae3edbf0f4c516	intanya_quiz_4	你在夢中把什麼當成可靠的老朋友？（手冊第 6 頁）\n提示：{kw:小刀(Knife)}：
-dlg_txt	33:1b3cf0dcc3cea0f8	intanya_quiz_5	「拉夫金教授認為這座山谷宛如什麼？」（手冊第 24 頁）\n提示：{kw:時光膠囊(Time Capsule)}：
-dlg_txt	33:b130a51982a24a35	intanya_quiz_6	拉夫金說各部族之間經常發生什麼事？（手冊第 25 頁）\n提示：{kw:衝突(Clashes)}：
+dlg_txt	33:1b3cf0dcc3cea0f8	intanya_quiz_5	「瑞弗金教授認為這座山谷宛如什麼？」（手冊第 24 頁）\n提示：{kw:時光膠囊(Time Capsule)}：
+dlg_txt	33:b130a51982a24a35	intanya_quiz_6	瑞弗金說各部族之間經常發生什麼事？（手冊第 25 頁）\n提示：{kw:衝突(Clashes)}：
 dlg_txt	33:3321a74f903cb66f	intanya_quiz_7	哪一支探險隊歸來了？（手冊第 40 頁）\n提示：{kw:狂野之河(Wild River)}：
 dlg_txt	33:25fd7a27cff01758	intanya_quiz_8	《終極冒險雜誌》封面上畫的是誰？（手冊第 1 頁）\n提示：{kw:科阿特利奎(Coatlicue)}：
-dlg_txt	33:4f3f89d3d586342a	intanya_quiz_9	拉夫金筆記中第一個討論的部族是哪一個？（手冊第 25 頁）\n提示：{kw:納瓦特拉(Nahuatla)}：
+dlg_txt	33:4f3f89d3d586342a	intanya_quiz_9	瑞弗金筆記中第一個討論的部族是哪一個？（手冊第 25 頁）\n提示：{kw:納瓦特拉(Nahuatla)}：
 dlg_txt	33:65c473ab19eb04d1	intanya_quiz_fail_1	薩滿露出了憂傷的神色。「印坦亞看出$P的記憶尚未完全恢復。$P必須回去繼續沉睡療養。」
 dlg_txt	33:9efc308aca4d945f	intanya_quiz_fail_2	\n他朝你搧來燃燒線香的煙霧，黑暗隨即再次籠罩了你。
 ui	3:Not possible.\n	se_ui_notpos	無法這麼做。
@@ -213,7 +213,7 @@ ui	1:Parrot	se_npc_parrot	鸚鵡
 ui	1:Paxaptamac	se_npc_paxaptamac	帕薩普塔馬克
 ui	1:Pever	se_npc_pever	佩弗
 ui	1:Pindiro	se_npc_pindiro	平迪羅
-ui	1:Rafkin	se_npc_rafkin	拉夫金
+ui	1:Rafkin	se_npc_rafkin	瑞弗金
 ui	1:Sahree	se_npc_sahree	莎麗
 ui	1:Sakkhra	se_npc_sakkhra	薩克拉
 ui	1:Seggalion	se_npc_seggalion	賽加利昂
@@ -331,7 +331,7 @@ obj_name	crystal	se_look_crystal	水晶
 obj_name	crystals	se_look_crystals	水晶
 obj_name	cushion	se_look_cushion	坐墊
 obj_name	dancer	se_look_dancer	舞者
-obj_name	dark moonstone	se_look_dark_moonstone	暗月光石
+obj_name	dark moonstone	se_look_dark_moonstone	暗月之石
 obj_name	darkness	se_look_darkness	黑暗
 obj_name	dead allosaurus	se_look_dead_allosaurus	死亡的異特龍
 obj_name	dead ankylosaurus	se_look_dead_ankylosaurus	死亡的甲龍
@@ -459,7 +459,7 @@ obj_name	metal hammer	se_look_metal_hammer	鐵鎚
 obj_name	metal head	se_look_metal_head	金屬頭顱
 obj_name	modern man	se_look_modern_man	現代男子
 obj_name	modern rifle	se_look_modern_rifle	現代步槍
-obj_name	moonstone	se_look_moonstone	月光石
+obj_name	moonstone	se_look_moonstone	月之石
 obj_name	mortar	se_look_mortar	研缽
 obj_name	myrmidex drone	se_look_myrmidex_drone	蟻人工蟻
 obj_name	neanderthal	se_look_neanderthal	尼安德塔人
@@ -577,8 +577,8 @@ obj_name	tortilla\s	se_look_tortilla_s	玉米餅
 obj_name	tortilla	se_look_tortilla	玉米餅
 obj_name	tortillas	se_look_tortillas	玉米餅
 obj_name	totem of aphazz	se_look_totem_of_aphazz	阿法茲圖騰
-obj_name	totem of heluzz	se_look_totem_of_heluzz	赫魯茲圖騰
-obj_name	totem of motazz	se_look_totem_of_motazz	莫塔茲圖騰
+obj_name	totem of heluzz	se_look_totem_of_heluzz	海路茲圖騰
+obj_name	totem of motazz	se_look_totem_of_motazz	摩塔茲圖騰
 obj_name	trap door	se_look_trap_door	活板門
 obj_name	tree branch\es	se_look_tree_branch_es	樹枝
 obj_name	tree branch	se_look_tree_branch	樹枝
@@ -765,10 +765,10 @@ ui_h	3:80a5f444360f122f	se_ui_089	特里奧洛喚出光芒。
 ui_h	3:a598276a718dbb2e	se_ui_090	特里奧洛靈魂出竅，從高空俯瞰隊伍周遭！
 ui_h	3:1cff374f54d9d13a	se_ui_091	無法獲得協助。
 ui_h	3:4137e6f70b45011c	se_ui_092	祝禱呼喚：
-ui_h	3:2a7c13386bf7d64e	se_ui_093	赫魯茲！
+ui_h	3:2a7c13386bf7d64e	se_ui_093	海路茲！
 ui_h	3:437fc0731ce6d162	se_ui_094	阿法茲！
-ui_h	3:bf0bcbb1b990deb4	se_ui_095	莫塔茲！
-ui_h	3:a58b2900efb38407	se_ui_096	莫塔茲只援助
+ui_h	3:bf0bcbb1b990deb4	se_ui_095	摩塔茲！
+ui_h	3:a58b2900efb38407	se_ui_096	摩塔茲只援助
 ui_h	3:851e618078a263ff	se_ui_097	身處生死搏鬥之人。
 ui_h	3:ed733b984677b92f	se_ui_098	獻祭遭到拒絕。
 ui_h	3:057a19d3bf582280	se_ui_099	嗝！
@@ -913,7 +913,7 @@ ui_h	3:bc68c464e20bd204	se_ui_237	%s不需要治療。
 ui_h	3:e57ed9c16ef3aeab	se_ui_238	你將一顆寶石放進機器裡。
 ui_h	3:d87c2453efd8297e	se_ui_239	你身上沒有任何寶石。
 ui_h	3:bccc84e0be3c965b	se_ui_240	這裡空間不足，無法攤開獸皮。
-ui_h	3:9ec060d39c233471	se_ui_241	拉夫金
+ui_h	3:9ec060d39c233471	se_ui_241	瑞弗金
 ui_h	3:24a4d228129f6ea8	se_ui_242	約翰
 ui_h	3:a787f16b38e0fb64	se_ui_243	辨認出其中含有硝酸鉀，
 ui_h	3:4a9197ff17e1cf8a	se_ui_244	於是你從晶體上刮下了一些。
@@ -951,7 +951,7 @@ dlg_txt	33:9c083d4a8c4e7b88	intanya_pinde	「平德草能用來引導精靈並�
 dlg_txt	33:e9442c02b082f94f	intanya_beans	「氣味與味道都很濃烈。呼喚對應的精靈時，能帶來光明、安撫野獸，也能用於許多其他法術。」\n
 dlg_txt	33:ce0e315236ee955c	intanya_totems	「圖騰是用來呼喚精靈的。」\n
 dlg_txt	33:2b16f16f5335a27d	intanya_aphaz	「阿法茲是掌管情感與力量的精靈。」\n
-dlg_txt	33:341e838b7eeb67c6	intanya_motazz	「莫塔茲是掌管戰鬥的精靈。」\n
+dlg_txt	33:341e838b7eeb67c6	intanya_motazz	「摩塔茲是掌管戰鬥的精靈。」\n
 dlg_txt	33:c29fd9d26b19c58d	intanya_spirit_know	「那是掌管知識與預視的精靈。」\n
 dlg_txt	33:63c763ec14a2e04a	intanya_aiela_back	「艾拉是無價之寶。印坦亞知道她的父親十分感謝$P將她平安帶回庫拉克部落。」\n
 dlg_txt	33:c9e94dbe2be8b47d	intanya_with_you	「他現在正陪在$P身邊。」\n
@@ -961,7 +961,7 @@ dlg_txt	33:0911040ac752dbf4	intanya_commune	印坦亞仰起頭閉上雙眼，你
 dlg_txt	33:43092705a24ef327	intanya_no_heal	\n印坦亞睜開雙眼。「這裡沒有人需要治療。」\n
 dlg_txt	33:a409f4d4b2598879	intanya_trance	印坦亞倒抽一口氣，渾身如遭電擊般抽搐。一陣強勁的熱風呼嘯著掠過你身旁。\n
 dlg_txt	33:6b8b13be7ead547d	intanya_cast_heal	「庫庫茲之靈啊，$N呼喚您賜下祝福，庇佑$Y！」\n……$Y的傷勢痊癒了！\n
-dlg_txt	33:d627a172d6f4dd22	intanya_cast_cure	「莫塔茲之靈啊，$N呼喚您淨化$Y體內污濁之血！」\n……$Y身上的毒素清除了！\n
+dlg_txt	33:d627a172d6f4dd22	intanya_cast_cure	「摩塔茲之靈啊，$N呼喚您淨化$Y體內污濁之血！」\n……$Y身上的毒素清除了！\n
 dlg_txt	33:693ee4436c22810e	intanya_cast_res_1	\n「偉大的庫庫茲之靈啊，請垂憐凡人$Y。$Y所背負的，是我們珍視的摯友與盟友。」\n
 dlg_txt	33:928b593d27dc3ffe	intanya_cast_res_2	「$N懇求庫庫茲賜予$Y力量與生機，讓$Y得以再次起身行走並肩作戰！」\n
 dlg_txt	33:ce2e39698486eb11	intanya_cast_res_3	\n狂風如怒濤般在你周身呼嘯……\n你渾身汗毛直豎……\n隨後$Y身上的傷口竟全數消退！$Y緩緩睜開了雙眼！\n
@@ -976,7 +976,7 @@ dlg_txt	9:f7196535dd28983f	triolo_pinde	「平德草能施展強大的法術。�
 dlg_txt	9:5ea711486fb4c506	triolo_beans	「棕色的豆子，味道極為濃烈，可用來施法。」\n
 dlg_txt	9:3cd5396f62c1c61c	triolo_totems	「用來呼喚精靈。」\n
 dlg_txt	9:8748e7089a8c7c92	triolo_aphaz	「那是掌管情感與力量的精靈。」\n
-dlg_txt	9:1658158213f2162e	triolo_motazz	「莫塔茲是掌管戰鬥的精靈。」\n
+dlg_txt	9:1658158213f2162e	triolo_motazz	「摩塔茲是掌管戰鬥的精靈。」\n
 dlg_txt	9:13e6e77b6bf160fa	triolo_spirit_know	「那是掌管知識與預視的精靈。」\n
 dlg_txt	9:195beca00c4d8734	triolo_aiela_here	特里奧洛朝艾拉示意。「她就是艾拉。」\n
 dlg_txt	9:73c7936d4d53b8a2	triolo_aiela_left	「艾拉已經離開我們的隊伍了。特里奧洛不知道她去了哪裡。」\n
@@ -1018,7 +1018,7 @@ dlg_txt	16:f623775e4680ceff	aloron_welcome	「庫拉克村落歡迎$P的到來�
 dlg_txt	16:806a5c302dbfb0ab	aloron_name	「$P面前站著的正是阿洛倫，{kw:艾拉(Aiela)}的父親。」\n
 dlg_txt	16:8999c11d20501adb	aloron_aiela_hug	艾拉跑上前去短暫擁抱了父親。「$P陪我回家探望父親大人。」\n
 dlg_txt	16:1e1aa8d073943a1b	aloron_job_amp	「這位戰士正是庫拉克部落的酋長，率領庫拉克戰士抵禦{kw:蟻人(Myrmidex)}與{kw:約拉魯(Yolaru)}。」\n
-dlg_txt	16:fc295227188a6c46	aloron_rafkin_whisp	拉夫金教授湊到你耳邊低聲說：「在我住過的{kw:約拉魯(Yolaru)}部落裡，阿洛倫頗負盛名且受人敬重。聽說他是位正直坦率的酋長。」\n
+dlg_txt	16:fc295227188a6c46	aloron_rafkin_whisp	瑞弗金教授湊到你耳邊低聲說：「在我住過的{kw:約拉魯(Yolaru)}部落裡，阿洛倫頗負盛名且受人敬重。聽說他是位正直坦率的酋長。」\n
 dlg_txt	16:5d37fbb7dc4cce14	aloron_tribes_1	「這座山谷裡有許多部族。我們是庫拉克族，附近還有{kw:約拉魯(Yolaru)}、迪斯基基，以及住在石城裡的納瓦特拉族。」\n
 dlg_txt	16:da44963d3ec18b69	aloron_tribes_2	\n「更遠處，極北有平迪羅與巴拉科，東南方有朱卡里與醜陋的哈庫爾，西南方則有巴拉布與蜥蜴人薩克拉族。」\n
 dlg_txt	16:099c392a4daa6d6e	aloron_tribes_3	\n「而在東南方某個隱密角落，藏著{kw:烏拉里(Urali)}族。」\n
@@ -1055,7 +1055,7 @@ dlg_txt	16:6b9c255714202ce7	aloron_hmph	「哼。」他顯得興致缺缺，轉�
 dlg_txt	16:d02c34cd551c683b	aloron_unknown	「阿洛倫聽不懂$P的異邦言語。」\n
 dlg_txt	16:5d93e5a216ad5997	aloron_friend_yes	\n「$P讓艾拉眼中綻放笑意。無論何事，你都可以把阿洛倫當作摯友。」\n
 dlg_txt	16:6711a497b53b5f2c	aloron_friend_no	\n「但$P別想自稱是阿洛倫的朋友。你冷酷地傷害了艾拉。」\n
-dlg_txt	16:a1df49a57478d910	aloron_rafkin_prot1	拉夫金教授憤慨地插話：「慢著、慢著，披著毛皮的這位老兄，我得提出抗議！我曾在{kw:約拉魯(Yolaru)}族裡住過一陣子，發現他們是極為可愛的民族。」\n
+dlg_txt	16:a1df49a57478d910	aloron_rafkin_prot1	瑞弗金教授憤慨地插話：「慢著、慢著，披著毛皮的這位老兄，我得提出抗議！我曾在{kw:約拉魯(Yolaru)}族裡住過一陣子，發現他們是極為可愛的民族。」\n
 dlg_txt	16:ec0280c759ee69d1	aloron_rafkin_prot2	\n「倘若你願意與他們結交，就會發現他們和你們庫拉克族一樣英勇豪爽。」\n
 dlg_txt	16:a2a2f462d7f6b85e	aloron_wave	酋長只是皺起眉頭，揮手打發他。\n
 dlg_txt	16:04c91d51a0b2a206	aloron_unite_no	「那阿洛倫就不知道$P在說什麼了。」\n
@@ -1185,7 +1185,7 @@ dlg_txt	4:e9cac38484f8abb0	jimmy_nb_intro	\n「好咧！自從你開始談論團
 dlg_txt	4:6196f6f527284ec0	jimmy_nb_update_1	「嗯……聽起來你在外頭打聽到不少勁爆消息，快跟我說說！」\n
 dlg_txt	4:94d44fa3d9d89ae9	jimmy_nb_update_2	\n你花了幾分鐘把關於團結各部族的情報告訴吉米，他則在筆記本上飛快地狂寫。\n
 dlg_txt	4:44848884d855a2c5	jimmy_nb_update_3	\n「謝啦，老大……這拿回老家肯定超級吸睛！讓我唸一遍跟你核對，確定沒記漏。」\n
-dlg_txt	4:8e3dc97b265a0f7c	jimmy_unknown	「嘿，老兄，我雖然見多識廣，但這件事可幫不上忙。去問拉夫金教授吧，他什麼都知道。」\n
+dlg_txt	4:8e3dc97b265a0f7c	jimmy_unknown	「嘿，老兄，我雖然見多識廣，但這件事可幫不上忙。去問瑞弗金教授吧，他什麼都知道。」\n
 dlg_txt	4:b2ecbd1259bee408	jimmy_join_jail	「喂，我樂意得很啊！先把我從這鬼地方放出去再問我一次吧。」\n
 dlg_txt	4:482a4d0a094ccdcc	jimmy_join_full	「抱歉啦，$P……你身邊跟著的人已經太多了，晚點再說吧。」\n
 dlg_txt	4:4542ec1fe18376e4	jimmy_join_raft	「抱歉，老兄……你還在那艘搖搖晃晃的玩意兒上呢，現在不行。」\n
@@ -1215,7 +1215,7 @@ dlg_txt	4:d92f94ee2373d1f8	jimmy_nb_haakur_wip1	\n「哈庫爾酋長格魯戈爾
 dlg_txt	4:917b4e75b25c7c58	jimmy_nb_haakur_wip2	\n「你還得燒光裡面的蜘蛛網，並且從蜘蛛洞裡帶回一面皮盾。」\n
 dlg_txt	4:27bc1f351f58e4d6	jimmy_nb_haakur_todo	\n「哈庫爾酋長叫格魯戈爾，我們還不知道他想要什麼。」\n
 dlg_txt	4:d8abe7d92fa2c7c0	jimmy_nb_barako_done	\n「你救回了巴拉科公主哈麗莎，所以她的母親哈拉瓦無論你想發起什麼遠征都全力支持。」\n
-dlg_txt	4:ba3ad3cb8d166671	jimmy_nb_barako_wip	\n「巴拉科女王哈拉瓦——我得記得寫一篇《伊歐頓山谷的女權現況》專欄——要你從大猩猩手上救回她女兒。這種好事就算免費我們也該幫忙。」\n
+dlg_txt	4:ba3ad3cb8d166671	jimmy_nb_barako_wip	\n「巴拉科女王哈拉瓦——我得記得寫一篇《伊歐登山谷的女權現況》專欄——要你從大猩猩手上救回她女兒。這種好事就算免費我們也該幫忙。」\n
 dlg_txt	4:238f0e22ed6720b8	jimmy_nb_barako_todo	\n「巴拉科女王好像叫哈拉瓦。我們還不知道她開什麼條件才肯加入你的行動。」\n
 dlg_txt	4:5a9eb554657e1ebb	jimmy_nb_pindiro_done	\n「自從我們向平迪羅女王伊娜拉說明你團結各部族的計畫後，她就已經站在我們這邊了。」\n
 dlg_txt	4:f27c2ceb79ddd211	jimmy_nb_debug	\n「{kw:這(this)}{kw:應該(should)}{kw:仍然(STILL)}{kw:絕不(never)}{kw:該(be)}{kw:被看到(seen)}」\n
@@ -1242,22 +1242,22 @@ dlg_txt	7:0905220cf7ef9607	rafkin_open_lab	\n「既然你來了，找回實驗�
 dlg_txt	7:63c3a7d406498f4c	rafkin_open_weap1	\n「在等你出現的這段時間裡，我可沒虛度光陰。除了研究這些原始文化之外，我也一直在思考如何製作一些土製武器。」\n
 dlg_txt	7:26b47d3421ab5ea0	rafkin_open_weap2	\n「我真心希望派不上用場，不過萬一真有需要，改天問我關於{kw:炸彈(bombs)}和{kw:步槍(rifles)}的事吧。」\n
 dlg_txt	7:9566b7da09e3fe77	rafkin_greet	「嗯，哪位？」他推了推眼鏡，心不在焉地望著你。「喔，原來是我的老朋友$P呀。」\n
-dlg_txt	7:7b312126bf4c5d8b	rafkin_name	「咦？咦？我的名字？你認識我都多少年了。艾略特·阿基米德·拉夫金教授，哲學博士，頭銜一大串呢。」\n
+dlg_txt	7:7b312126bf4c5d8b	rafkin_name	「咦？咦？我的名字？你認識我都多少年了。艾略特·阿基米德·瑞弗金教授，哲學博士，頭銜一大串呢。」\n
 dlg_txt	7:19e028d093643388	rafkin_yes	「怎麼了，$P，有什麼事？」\n
 dlg_txt	7:64b114b58adab063	rafkin_job_1	「我的本業是當地自然歷史博物館的館長。」\n
 dlg_txt	7:0a865acbdf95332e	rafkin_job_2	\n「最近這陣子，我成了{kw:約拉魯(Yolaru)}村落的首席醫師兼科學家，花了不少時間研究這座{kw:山谷(valley)}裡的各個{kw:部族(tribes)}。」\n
 dlg_txt	7:ed8891ae1dd3a2dd	rafkin_sym_hash	#
 dlg_txt	7:7276fdd1bb207273	rafkin_sym_bang	!
 dlg_txt	7:07b5884a1fbd9e42	rafkin_sym_quot	"
-dlg_txt	7:1c29ca3d53a34af0	rafkin_lab_here	拉夫金教授點點頭。「沒錯，這就是我的實驗室。
+dlg_txt	7:1c29ca3d53a34af0	rafkin_lab_here	瑞弗金教授點點頭。「沒錯，這就是我的實驗室。
 dlg_txt	7:fd1b34a1f91c0800	rafkin_lab_dir	「沒錯，那裡有許多有用的東西。我確定它就在庫拉克村落的南方或東南方某處。」\n
 dlg_txt	7:4b77cb16f78d5e2d	rafkin_aiela_freed	「她先前被{kw:烏拉里(Urali)}族那個塊頭龐大的男子抓走了，幸好你順利救出了她。」\n
 dlg_txt	7:90e47cfe77a30870	rafkin_aiela_capt	「據我所知她被{kw:烏拉里(Urali)}族擄走了。她看起來十分堅強，但我仍希望她平安無事，盼望我們能盡快前去尋找她。」\n
 dlg_txt	7:2f3a90893a46d3e1	rafkin_urali_resc	「$P，你對烏拉里族的了解幾乎和我一樣多了，畢竟是你從他們手中救出艾拉的。我一直沒什麼機會深入研究他們的文化。」\n
 dlg_txt	7:a075dacddabfe47f	rafkin_urali_1	「就我蒐集到的資料來看，眾人多年來都以為烏拉里族已經消失無蹤。他們直到最近才開始襲擊其他村落，這讓我推測他們的村莊必定藏得極為隱密。」\n
 dlg_txt	7:741d50a81362c8a6	rafkin_urali_2	\n「當地獵人也證實了這項推論，他們說自己找了很久都找不到。那些襲擊通常來自約拉魯村落的東南方。」\n
-dlg_txt	7:be4c94898458613f	rafkin_valley	「我們目前身處的這整片區域稱為伊歐頓山谷。」\n
-dlg_txt	7:33966db36b8ad6c7	rafkin_jimmy_here	拉夫金教授漫不經心地指著吉米。「他就在那邊嘛，$P。」\n
+dlg_txt	7:be4c94898458613f	rafkin_valley	「我們目前身處的這整片區域稱為伊歐登山谷。」\n
+dlg_txt	7:33966db36b8ad6c7	rafkin_jimmy_here	瑞弗金教授漫不經心地指著吉米。「他就在那邊嘛，$P。」\n
 dlg_txt	7:a324b4d2572a2051	rafkin_jimmy_far	「我聽說他可能在納瓦特拉西方的某處，和一個名叫{kw:迪斯基基(Disquiqui)}的部族在一起。」\n
 dlg_txt	7:395ba5dc9fd3db42	rafkin_tribes_1	「這裡的部族可多著呢，年輕人。讓我想想，按英文字母順序排：巴拉科、巴拉布、{kw:迪斯基基(Disquiqui)}、{kw:哈庫爾(Haakur)}、朱卡里、{kw:庫拉克(Kurak)}、{kw:納瓦特拉(Nahuatla)}、平迪羅、{kw:薩克拉(Sakkhra)}、{kw:烏拉里(Urali)}，還有{kw:約拉魯(Yolaru)}。」\n
 dlg_txt	7:5b45112d0ad86bdc	rafkin_tribes_2	\n「根據我對所接觸族人的研究，我認為他們是在遠古時期從世界各地被帶到這裡來的。」\n
@@ -1301,7 +1301,7 @@ dlg_txt	7:324436613b72bc86	rafkin_join_already	「加入什麼？有東西需要
 dlg_txt	7:6da0cf2ac8daef99	rafkin_join_full	「抱歉，$P，你身邊跟著的人實在太多了。」\n
 dlg_txt	7:bd06637537ee9002	rafkin_join_water	「等你回到踏實的陸地上，我再加入你吧，$P。」\n
 dlg_txt	7:df70325389846e0f	rafkin_join_ok	「喔，我們要出發去哪裡了嗎？」他看起來喜出望外。「那當然好，我待在這裡早就待膩了。」\n
-dlg_txt	7:8a518ff72be5d4c6	rafkin_schw_1	拉夫金露出一絲靦腆。「呃，沒錯，約拉魯族就是這麼叫我的。他們原本想讓我當部落薩滿，我就說不如讓我當他們的『史懷哲』吧。」\n
+dlg_txt	7:8a518ff72be5d4c6	rafkin_schw_1	瑞弗金露出一絲靦腆。「呃，沒錯，約拉魯族就是這麼叫我的。他們原本想讓我當部落薩滿，我就說不如讓我當他們的『史懷哲』吧。」\n
 dlg_txt	7:f979916d9bc1851b	rafkin_schw_2	\n「我指的原本是阿爾伯特·史懷哲——在非洲行醫的傳教士，身兼醫師、作家與音樂家，真是位了不起的人物。」\n
 dlg_txt	7:4152305d7af72328	rafkin_schw_3	\n「結果約拉魯族把它當成了我的頭銜：『史懷哲：一種特別的薩滿』。我也沒去糾正他們的誤會。」\n
 dlg_txt	7:e73fb010d54f6714	rafkin_schw_4	\n他歪嘴一笑。「哎呀，失策。」\n
@@ -1324,19 +1324,19 @@ dlg_txt	7:31d9f35c20ad80af	rafkin_craft_2	\n他用幾段細繩、幾根散落的
 dlg_txt	7:bef96584a8b8abb8	rafkin_craft_3	\n接著他在一根短木棍上裝了一小塊金屬片，再把木棍中段固定在竹竿上，好讓金屬片能擺動敲擊那塊石片。
 dlg_txt	7:0d19861f59a3892b	rafkin_craft_4	\n「我們最後做出來的，」他解釋道，「算是一種原始的單發燧發槍。使用時拉動這個『扳機』，讓另一端敲擊燧石。」\n
 dlg_txt	7:cd57cd62b7191bcf	rafkin_craft_5	\n「這會迸出火花，火花穿過這個小孔進入竹筒，點燃你裝填在裡頭的火藥。火藥會把你的『子彈』射出去——瞧，一把能用的步槍就大功告成啦！」\n
-dlg_txt	7:c68b3ec25404e911	rafkin_craft_again	如同先前為你做過的一樣，拉夫金熟練地加工竹竿，將它改造成一把簡陋的竹製步槍。\n
+dlg_txt	7:c68b3ec25404e911	rafkin_craft_again	如同先前為你做過的一樣，瑞弗金熟練地加工竹竿，將它改造成一把簡陋的竹製步槍。\n
 dlg_txt	7:aa3fb48e16e67269	rafkin_craft_done	「好了。」他從工作檯抬起頭。「你的竹竿已搖身一變，成了致命的毀滅武器。」他把改造好的竹竿遞回給你。\n
 dlg_txt	7:606c5023a7fa0e16	rafkin_craft_more	接著，他對其餘幾根竹竿重複了相同的步驟。\n
 dlg_txt	7:ef4568ecd26c3c11	rafkin_craft_one	接著，他對另一根竹竿重複了相同的步驟。\n
 dlg_txt	7:8bf11a1b8c644ca3	rafkin_ammo_hint	「我當然不會直接造出上好膛的步槍。我假設你懂得如何製作{kw:彈藥(ammunition)}並裝填火器吧。」\n
-dlg_txt	7:5bce658bcba24bd5	rafkin_bomb_sigh	「喔，真是不幸啊。沒錯，我就是溫和慈祥的老拉夫金教授——教導年輕人考古學，還順便教怎麼做炸彈。」\n
+dlg_txt	7:5bce658bcba24bd5	rafkin_bomb_sigh	「喔，真是不幸啊。沒錯，我就是溫和慈祥的老瑞弗金教授——教導年輕人考古學，還順便教怎麼做炸彈。」\n
 dlg_txt	7:9227a3c507d30c92	rafkin_bomb_no	「很好！真難想像我一個受過高等教育的學者，居然得去製造軍火！」
 dlg_txt	7:1a6f16feeaa8191f	rafkin_bomb_ing1	\n「要製作簡陋的手榴彈，你需要下列材料：」\n
 dlg_txt	7:36cfcee253bc17e3	rafkin_bomb_ing2	\n「一條浸透{kw:焦油(tar)}的布條充當引信、五份火藥，以及一個{kw:硬陶罐(hard)}。」\n
 dlg_txt	7:e2541370140eca8b	rafkin_bomb_ing3	\n「把這些湊齊後，只要對陶罐使用{kw:焦油布條(strip)}，就能封住罐口並當作引信。\n這樣做出來的雖然簡陋，卻是顆挺管用的炸彈。」\n
 dlg_txt	7:7338e3ad6d2afa4a	rafkin_bomb_ing4	\n「你自己做出來的{kw:火藥(gunpowder)}性質可能非常不穩定，所以把手榴彈砸向目標時就可能引爆。」\n
 dlg_txt	7:53db522e5fa5ffd5	rafkin_bomb_ing5	\n「或者，你也可以點燃引信後把東西放下，然後拔腿狂奔。」\n
-dlg_txt	7:cc5584623993e66f	rafkin_bomb_joke	\n他嘆了口氣。「拉夫金教授，恐怖分子導師。正是在下。」\n
+dlg_txt	7:cc5584623993e66f	rafkin_bomb_joke	\n他嘆了口氣。「瑞弗金教授，恐怖分子導師。正是在下。」\n
 dlg_txt	7:473626f9df271118	rafkin_gp_1	「嗯……這很簡單。你需要一份{kw:木炭(charcoal)}、一份{kw:硝酸鉀(potassium)}，還有一份{kw:硫磺(sulphur)}。」\n
 dlg_txt	7:0dfc3335312ff03b	rafkin_gp_2	\n「把這些材料全放進{kw:研缽(mortar)}或{kw:磨石(grinding)}裡磨成粉末，那就是火藥了。」\n
 dlg_txt	7:98d3dfcd84310cb7	rafkin_gp_no	「那你還問什麼？哼！」\n
@@ -1367,7 +1367,7 @@ dlg_txt	51:065666b061353f7c	tristia_greet_pet	「哎呀，翠絲蒂亞瞧見了�
 dlg_txt	51:d6e0dc49b7abf9e1	tristia_greet_norm	「$P又出現在翠絲蒂亞面前了。他究竟想從她這裡得到什麼呢？」她對你嗤笑起來。\n
 dlg_txt	51:3542380af29742fd	tristia_name	「翠絲蒂亞便是這身姿容所擁有的名字。」\n
 dlg_txt	51:358dfd295702052b	tristia_job	「翠絲蒂亞是{kw:酋長(chief)}的女兒。翠絲蒂亞從不做苦工，工作是卑微之人做的事，不是公主該做的。」\n
-dlg_txt	51:f5ecbb4dee402e51	tristia_schw_here	「$P認識那位史懷哲，$P正與他同行呢。」她指了指拉夫金教授。「那就是史懷哲。」\n
+dlg_txt	51:f5ecbb4dee402e51	tristia_schw_here	「$P認識那位史懷哲，$P正與他同行呢。」她指了指瑞弗金教授。「那就是史懷哲。」\n
 dlg_txt	51:24f03f8e10a10e4e	tristia_schw_1	「約拉魯族那裡有個外來者，和$P一樣奇特，族人稱他為史懷哲。」\n
 dlg_txt	51:67d6894656fa61b8	tristia_schw_2	\n「他總是喋喋不休，懂得許多事，但又矮又老，翠絲蒂亞可不想要他。」\n
 dlg_txt	51:3c74f5d76513d72f	tristia_aloron	「阿洛倫是庫拉克部落的酋長，也是{kw:艾拉(Aiela)}的父親。阿洛倫撫養了翠絲蒂亞，因為翠絲蒂亞的茅屋{kw:失火(burned)}，父母都葬身火海。」她聳了聳肩，對此毫不在意。\n
@@ -1411,7 +1411,7 @@ dlg_txt	69:6558bf9f71eeaafc	kurak_jimmy_1	「$N聽說過有這名字的人。他
 dlg_txt	69:c80eabdf396b81e2	kurak_jimmy_int	「現在已經不是了，老兄！超級單身漢又重獲自由啦。」\n
 dlg_txt	69:d3a85b11c5ae29ee	kurak_rafkin_int1	「唉呀，那個不知天高地厚的小子！正事一大堆還沒辦，居然跑去給自己找老婆，我真想好好教訓他一頓。」\n
 dlg_txt	69:e2549a7e7542d160	kurak_rafkin_start	$N正要開口，但……\n
-dlg_txt	69:51e4f4cc3fe9503f	kurak_rafkin_int2	……拉夫金教授打斷了$N的話。\n「年輕人，當著別人的面議論他可不禮貌。至少等我轉過身去，你再在背後說我壞話吧。」\n
+dlg_txt	69:51e4f4cc3fe9503f	kurak_rafkin_int2	……瑞弗金教授打斷了$N的話。\n「年輕人，當著別人的面議論他可不禮貌。至少等我轉過身去，你再在背後說我壞話吧。」\n
 dlg_txt	69:fc1b7a7a497846f3	kurak_rafkin_1	「$N聽說過這麼一位智者，他待在約拉魯族裡，族人稱他為{kw:史懷哲(schweitzer)}。」\n
 dlg_txt	69:3ad89628168b3d45	kurak_rafkin_2	$N聳聳肩。「$N也不知道那個詞是什麼意思。」\n
 dlg_txt	69:e226fcf76a164d3d	kurak_urali_1	「$N知道烏拉里族，他們住在遙遠的東南方。」\n
@@ -1442,9 +1442,9 @@ dlg_txt	3:5b819c4ebf13566f	dokray_001	「有什麼事嗎，$P？」\n
 dlg_txt	3:a46e675413725606	dokray_002	「叫多克雷。」（他刻意把尾音念得很重。）\n
 dlg_txt	3:3a9f092bbe406baa	dokray_003	你看見他眼中閃過一絲似曾相識的神色。「你說的這個名字……不知怎的聽起來很耳熟。」\n
 dlg_txt	3:96fb9aa46b820178	dokray_004	「沒錯，名字就叫多克雷。」\n
-dlg_txt	3:7a1cffb7965f7a0e	dokray_005	「多克雷走遍整座{kw:伊歐頓(Eodon)}山谷探險，專門討伐像{kw:蟻人(Myrmidex)}這樣的邪惡東西。」\n
+dlg_txt	3:7a1cffb7965f7a0e	dokray_005	「多克雷走遍整座{kw:伊歐登(Eodon)}山谷探險，專門討伐像{kw:蟻人(Myrmidex)}這樣的邪惡東西。」\n
 dlg_txt	3:ed030898f0738329	dokray_006	「多克雷的家在{kw:平迪羅(Pindiro)}部落，但多克雷也常造訪其他許多部族。」\n
-dlg_txt	3:ea0c61e2ccf54b7e	dokray_007	他揮動雙手，彷彿要將整個世界盡收其中。「這片大地全都是伊歐頓山谷。在$P從山谷之外來到這裡以前，多克雷還以為伊歐頓就是全世界呢。{kw:印坦亞(Intanya)}是這麼說的。」\n
+dlg_txt	3:ea0c61e2ccf54b7e	dokray_007	他揮動雙手，彷彿要將整個世界盡收其中。「這片大地全都是伊歐登山谷。在$P從山谷之外來到這裡以前，多克雷還以為伊歐登就是全世界呢。{kw:印坦亞(Intanya)}是這麼說的。」\n
 dlg_txt	3:e0f233dda6259b3d	dokray_008	他說起話來咬牙切齒。「蟻人長得像螞蟻，卻有成年人那麼高大。牠們是非常兇猛的戰士。」\n
 dlg_txt	3:98cbcb9b8f9a7399	dokray_009	\n「並不是因為牠們有什麼高明戰技；牠們沒有。只是牠們不知恐懼，也不知疼痛。」\n
 dlg_txt	3:28d0a7cbc8a418ea	dokray_010	\n「牠們闖進人類村落大開殺戒，專挑老弱婦孺下手。多克雷恨透了蟻人。但多克雷沒辦法讓各部族{kw:團結(unite)}起來對抗牠們。」\n
@@ -1539,7 +1539,7 @@ dlg_txt	8:9c3876d061c3dc62	shamuru_001	「有什麼事嗎，朋友$P？」\n
 dlg_txt	8:07df1199469a9839	shamuru_002	「是$P！夏穆魯已經很久沒看見你醒過來了……自從巨漢達登闖進我們營地的那個夜晚以來，過了好久了。」\n
 dlg_txt	8:aeeb05d73c4cb9b7	shamuru_003	「夏穆魯是巴拉科族{kw:賜予(gave)}我的名字。」\n
 dlg_txt	8:0774b10fdce17214	shamuru_004	「夏穆魯是追蹤者，也是獵人，全山谷最出色的那一位。」\n
-dlg_txt	8:814dcbace17119c8	shamuru_005	「夏穆魯喜歡和$P一起在伊歐頓四處遊歷。」\n
+dlg_txt	8:814dcbace17119c8	shamuru_005	「夏穆魯喜歡和$P一起在伊歐登四處遊歷。」\n
 dlg_txt	8:11e7684c5695ea44	shamuru_006	「夏穆魯也喜歡前往未知之地，探索新鮮事物。如果$P希望夏穆魯{kw:加入(join)}同行，儘管開口便是。」\n
 dlg_txt	8:b2270ff51150c2dd	shamuru_007	「夏穆魯是巴拉科部落{kw:收養(adopted)}的戰士。巴拉科族住在北方的山崖岩棚之上。」\n
 dlg_txt	8:4d35c186bea06ed6	shamuru_008	「沒錯。夏穆魯並非生於巴拉科部落。事實上，比起巴拉科族居住的群山，夏穆魯在叢林裡更覺得自在。」\n
@@ -1599,7 +1599,7 @@ dlg_txt	10:9813e9ddd77a1190	ugyuk_035	\n他又多想了好一會兒。\n
 dlg_txt	10:cfe9c92c0adf4453	ugyuk_036	\n終於開口：「烏古克早就那麼做了。」\n
 dlg_txt	10:9811e78b09e1021b	ugyuk_037	「朱卡里！人類。住在哈庫爾族附近。有很多{kw:亮晶晶(sparklies)}。」\n
 dlg_txt	10:cbf87bb0968ab095	ugyuk_038	「亮晶晶！亮晶晶！」他比手畫腳，假裝把某種小東西往耳朵、鼻子和脖子上比劃……「亮晶晶的石頭。」\n
-dlg_txt	10:10ca2919e5935869	ugyuk_039	拉夫金教授插話道：「孩子，我想他說的應該是鑽石——鑽石首飾。」\n
+dlg_txt	10:10ca2919e5935869	ugyuk_039	瑞弗金教授插話道：「孩子，我想他說的應該是鑽石——鑽石首飾。」\n
 dlg_txt	10:26e8b55951c1d6b6	ugyuk_040	烏古克用力點頭。「對，就是他說的那個。」\n
 dlg_txt	10:f13ac66975d41531	ugyuk_041	這名尼安德塔人聳了聳肩，轉身走開。\n
 dlg_txt	10:71ff60b91c7220bf	ugyuk_042	「烏古克不知道。那個能吃嗎？」\n
@@ -1671,7 +1671,7 @@ dlg_txt	17:2df2a8c45d2609f8	apaton_003	他冷冷地看了你片刻。「是$P啊
 dlg_txt	17:b1eefe902f3bdaf7	apaton_004	他神色冷淡地朝你點了點頭，靜靜等著。\n
 dlg_txt	17:89e09ee174c814f4	apaton_005	「阿帕頓。」他指了指自己。
 dlg_txt	17:22bfbb4230911d7f	apaton_006	「{kw:約拉魯(Yolaru)}部落的酋長。」\n
-dlg_txt	17:7a83421dd9ca36c2	apaton_007	\n「正如{kw:史懷哲(schweitzer)}所知。」他指了指拉夫金教授。\n
+dlg_txt	17:7a83421dd9ca36c2	apaton_007	\n「正如{kw:史懷哲(schweitzer)}所知。」他指了指瑞弗金教授。\n
 dlg_txt	17:d2398283d73c0779	apaton_008	「日安，偉大的阿帕頓。請善待我的朋友$P，他其實是個非常好的人，儘管他有點邋遢、健忘、粗心，又算不上好學生。」\n
 dlg_txt	17:73c521c2f91de355	apaton_009	酋長面無表情地眨了眨眼，隨即轉回頭看向你。\n
 dlg_txt	17:7a1872a5733654fa	apaton_010	「約拉魯部落。我們少說多做。我們與{kw:蟻人(Myrmidex)}及{kw:庫拉克族(Kuraks)}作戰。」\n
@@ -1687,7 +1687,7 @@ dlg_txt	17:c42c4053177c6e2f	apaton_019	「長得異常巨大的兇猛螞蟻。�
 dlg_txt	17:63ec7fc54cf04c76	apaton_020	\n「阿帕頓已經承諾協助消滅蟻人。$P為約拉魯族帶來了武器。」\n
 dlg_txt	17:7c0cf0e12fccec5f	apaton_021	\n「阿帕頓已經答應協助消滅蟻人——前提是$P必須帶十把納瓦特拉長劍給約拉魯族。」\n
 dlg_txt	17:51c1cae8720e0bb4	apaton_022	\n「牠們正在摧毀約拉魯族與其他部族，無人能擋。」\n
-dlg_txt	17:5459b37a6b7a196a	apaton_023	拉夫金教授輕輕碰了你一下。「酋長可清楚得很我是誰呢，孩子。」他轉向酋長說道，「對了，偉大的酋長，我接下來會和$P同行一陣子。」\n
+dlg_txt	17:5459b37a6b7a196a	apaton_023	瑞弗金教授輕輕碰了你一下。「酋長可清楚得很我是誰呢，孩子。」他轉向酋長說道，「對了，偉大的酋長，我接下來會和$P同行一陣子。」\n
 dlg_txt	17:e11a9a1b5c641a2f	apaton_024	「不行。史懷哲必須留在村裡。」\n
 dlg_txt	17:c3a6d8345e17785f	apaton_025	「還是說，你比較希望我把你和你的戰士全都變成樹蟾蜍呢？」\n
 dlg_txt	17:cad4d81aa3ff4657	apaton_026	「命令史懷哲與$P同行。」\n
@@ -1773,7 +1773,7 @@ dlg_txt	46:f64e89c52fc34265	sahree_030	艾拉甜美地插話道：「莎麗最�
 dlg_txt	46:dc53864700462811	sahree_031	「……不過莎麗絕不會把那些闖禍的事說出去的。絕對、絕對不會。」\n
 dlg_txt	46:d04c15537118bad6	sahree_032	「蟻人是邪惡的蟻蟲怪物，住在庫拉克村莊的西邊。牠們老是襲擊各部族，見人就殺、見人就吃。{kw:艾拉(Aiela)}和莎麗都希望能{kw:團結(unite)}各部族來對抗牠們。」\n
 dlg_txt	46:e0767731f15a2dd6	sahree_033	「莎麗不能把闖禍的事說出來。那是莎麗和{kw:艾拉(Aiela)}之間的秘密。」\n
-dlg_txt	46:fcfe096da725e539	sahree_034	「莎麗聽過這個名字。有位真名叫拉夫金的人，現在擔任約拉魯部落的史懷哲。」\n
+dlg_txt	46:fcfe096da725e539	sahree_034	「莎麗聽過這個名字。有位真名叫瑞弗金的人，現在擔任約拉魯部落的史懷哲。」\n
 dlg_txt	46:549fa7ad8cbe67b8	sahree_035	「各部族單打獨鬥根本擋不住{kw:蟻人(Myrmidex)}，大家必須團結起來。莎麗明白這點，{kw:艾拉(Aiela)}也明白這點。但莎麗和艾拉就是說服不了各自的酋長。」\n
 dlg_txt	46:74ddfacb2ffd296f	sahree_036	\n「傳說過去曾有一位戰士團結了所有部族。$P聽過奧洛羅的傳說嗎？」\n
 dlg_txt	46:62da674af3f094ed	sahree_037	「戰鼓之丘在{kw:納瓦特拉(Nahuatla)}大石城的西北方，是一座小山丘。」\n
@@ -1807,9 +1807,9 @@ dlg_txt	74:5b865c9d75198e99	yolaru_013	「迪斯基基族？愚蠢的部族，�
 dlg_txt	74:8da64ba695daff79	yolaru_014	\n「想找迪斯基基族？先到{kw:納瓦特拉(Nahuatla)}居住的大石城，沿著小路往南走到崖底，再往西走，就能找到迪斯基基族了。」\n
 dlg_txt	74:19d6bfffe5fcae4a	yolaru_015	「{kw:納瓦特拉(Nahuatla)}的戰士，曾是那裡的酋長。聽說他現在和{kw:迪斯基基(Disquiqui)}族住在一起。」\n
 dlg_txt	74:8dd43fa56eb0914c	yolaru_016	「長得像螞蟻的怪物，強壯、兇猛、貪婪又邪惡。約拉魯族最恨的就是蟻人，但我們打不過牠們。每次都是蟻人獲勝。」\n
-dlg_txt	74:05e492dc85f5c6e3	yolaru_017	「拉夫金來到我們部落時，我們抓住了他。他沒有生氣，也沒反抗，反而教我們醫術，還教了我們許多事。」\n
-dlg_txt	74:6ea972d57989043f	yolaru_018	\n「我們說：『你來當我們的薩滿吧。』他說：『不，你們的薩滿很優秀，我就當你們的史懷哲吧。』我們不懂史懷哲是什麼意思，但拉夫金就是我們的{kw:史懷哲(schweitzer)}。」\n
-dlg_txt	74:fb62b4bbb2d1c879	yolaru_019	「你想找我們那位名叫{kw:拉夫金(Rafkin)}的史懷哲說話嗎？」\n
+dlg_txt	74:05e492dc85f5c6e3	yolaru_017	「瑞弗金來到我們部落時，我們抓住了他。他沒有生氣，也沒反抗，反而教我們醫術，還教了我們許多事。」\n
+dlg_txt	74:6ea972d57989043f	yolaru_018	\n「我們說：『你來當我們的薩滿吧。』他說：『不，你們的薩滿很優秀，我就當你們的史懷哲吧。』我們不懂史懷哲是什麼意思，但瑞弗金就是我們的{kw:史懷哲(schweitzer)}。」\n
+dlg_txt	74:fb62b4bbb2d1c879	yolaru_019	「你想找我們那位名叫{kw:瑞弗金(Rafkin)}的史懷哲說話嗎？」\n
 dlg_txt	74:f0a28e36c369068d	yolaru_020	\n「他就在約拉魯村莊裡，去那裡找他吧。」\n
 dlg_txt	74:6f1e275493d4fe3c	yolaru_021	「圖奧馬克斯，做鼓的工匠。迪斯基基族把他趕走了，因為他很古怪。」\n
 dlg_txt	74:28896b7e79c465b1	yolaru_022	\n「想找他嗎？從約拉魯村莊沿小路往南走，靠西邊前進，應該會看到一座小丘。圖奧馬克斯就住在那裡。」\n
@@ -1826,7 +1826,7 @@ dlg_txt	74:ffbdc400730e8641	yolaru_032	「一路平安，小心那些大蜥蜴�
 dlg_txt	74:3c7c64bc3a7eb521	yolaru_033	「這我幫不上忙。」\n
 dlg_txt	74:4637009f45512e3d	yolaru_034	「這我幫不上忙，去問{kw:史懷哲(schweitzer)}吧。」\n
 dlg_txt	74:13990c21db5e13ca	yolaru_035	這名戰士指了指吉米。\n
-dlg_txt	74:e2d497c348a5b99e	yolaru_036	「他就在那裡。」這名約拉魯人恭敬地向拉夫金鞠了一躬。\n
+dlg_txt	74:e2d497c348a5b99e	yolaru_036	「他就在那裡。」這名約拉魯人恭敬地向瑞弗金鞠了一躬。\n
 dlg_txt	74:4557a0c74995bdff	yolaru_037	「你好啊，$N。很高興再次見到你。」\n
 dlg_txt	74:cb1a858d3cddee61	yolaru_038	卡納福
 dlg_txt	74:991c694e4fec229e	yolaru_039	阿波林
@@ -1957,8 +1957,8 @@ dlg_txt	40:6d2fd00a419bd335	moctapotl_053	\n「如果你能剝奪他的護身光
 dlg_txt	40:41df4f559ef743e1	moctapotl_054	吉米一把抽出他的筆記本。「現在咱們連外國政治都插手啦。老大，你真該去政府裡當差才對。不過我都記在我的{kw:筆記本(notebook)}裡了。」\n
 dlg_txt	40:0d35d4e7b1c34615	moctapotl_055	吉米開口說道：「這樣吧，老大。看來咱們前面還有一大堆這類跑腿差事要辦，我來把每位酋長的要求都記下來。」\n
 dlg_txt	40:3b3622b71686efad	moctapotl_056	\n「你隨時想確認咱們接下來得做什麼，儘管問我{kw:筆記本(notebook)}的事。它從來不會忘。」\n
-dlg_txt	44:7a5221be9851d9a4	oaxtepac_001	他瞇起雙眼打量著你。「你不是{kw:納瓦特拉(Nahuatla)}人，也不屬於伊歐頓山谷的其他部族。外鄉人，你找我有何貴幹？」\n
-dlg_txt	44:564bf5e264219e85	oaxtepac_002	他瞇起雙眼打量著你。「你不是{kw:納瓦特拉(Nahuatla)}人，也不屬於伊歐頓山谷的其他部族。既然你砸開了我的牢門，那你肯定不是惠特拉帕克提與齊帕克特里奧特的同夥。」\n
+dlg_txt	44:7a5221be9851d9a4	oaxtepac_001	他瞇起雙眼打量著你。「你不是{kw:納瓦特拉(Nahuatla)}人，也不屬於伊歐登山谷的其他部族。外鄉人，你找我有何貴幹？」\n
+dlg_txt	44:564bf5e264219e85	oaxtepac_002	他瞇起雙眼打量著你。「你不是{kw:納瓦特拉(Nahuatla)}人，也不屬於伊歐登山谷的其他部族。既然你砸開了我的牢門，那你肯定不是惠特拉帕克提與齊帕克特里奧特的同夥。」\n
 dlg_txt	44:b97ef5ec68e6f9ff	oaxtepac_003	\n「你找我有何貴幹？」\n
 dlg_txt	44:0b35cec2d5130ae2	oaxtepac_004	「是我的朋友$P啊！很高興再次見到你。有什麼我能效勞的嗎？」\n
 dlg_txt	44:b52db195dcd00b35	oaxtepac_005	「是我的恩人兼好友$P啊！很高興再見到你。正如你所見，我一直避開城裡的衛兵，至今平安自由。有什麼我能幫你的嗎？」\n
@@ -1966,14 +1966,14 @@ dlg_txt	44:3223ff9b8800e408	oaxtepac_006	「我是奧克斯泰帕克。」他把
 dlg_txt	44:0c64f2b79f1a929b	oaxtepac_007	「如今邪惡法師齊帕克特里奧特已銷聲匿跡，我又重新成為{kw:納瓦特拉(Nahuatla)}族的薩滿，解讀精靈的旨意，輔佐國王。」\n
 dlg_txt	44:c90c51c7ce3fb0b5	oaxtepac_008	「我是……我『曾經』是{kw:納瓦特拉(Nahuatla)}族的薩滿，負責解讀精靈的旨意並傳達給族人。當我的國王{kw:莫克塔波爾(Moctapotl)}遭到放逐時，我也被那個靈術師{kw:齊帕克特里奧特(Zipactriotl)}給罷黜了。」\n
 dlg_txt	44:d5e4ed94a3ac76d6	oaxtepac_009	「這裡的子民名為納瓦特拉，自我們最遙遠的記憶起便是如此。很久以前，我們居住在極為遙遠的異鄉。」\n
-dlg_txt	44:977462aca7b7a218	oaxtepac_010	\n「一群強大的{kw:存在(beings)}將我們帶到伊歐頓山谷，好在他們隱密的{kw:古城(city)}裡充當僕役。後來我們的祖先揭竿起義，殺了主人，並建立了提克提卡特爾。」\n
+dlg_txt	44:977462aca7b7a218	oaxtepac_010	\n「一群強大的{kw:存在(beings)}將我們帶到伊歐登山谷，好在他們隱密的{kw:古城(city)}裡充當僕役。後來我們的祖先揭竿起義，殺了主人，並建立了提克提卡特爾。」\n
 dlg_txt	44:ca9f1e7fbe18fdee	oaxtepac_011	「莫克塔波爾是{kw:納瓦特拉(Nahuatla)}族真正的國王。他雖嚴厲，卻十分公正。」\n
 dlg_txt	44:d779495550e40bb4	oaxtepac_012	「他如今已重新端坐於屬於他的王座之上。」\n
 dlg_txt	44:b98f397b5c7963e6	oaxtepac_013	「他無力抗衡保護著{kw:齊帕克特里奧特(Zipactriotl)}與{kw:惠特拉帕克提(Huitlapacti)}的魔法，或許世上無人能敵。如今他被迫流亡，躲避追捕他的士兵。」\n
-dlg_txt	44:ce63ae6c502237ac	oaxtepac_014	「我們和伊歐頓山谷的其他部族，都是被一群強大的存在帶到這裡來的。關於他們，傳說眾說紛紜。」\n
+dlg_txt	44:ce63ae6c502237ac	oaxtepac_014	「我們和伊歐登山谷的其他部族，都是被一群強大的存在帶到這裡來的。關於他們，傳說眾說紛紜。」\n
 dlg_txt	44:923da2c793db9c7b	oaxtepac_015	\n「有人說他們是山谷的精靈；有人說他們形似薩克拉族，卻充滿智慧；也有人說他們就是山谷裡那些轟隆作響的巨蜥，在遠古時代曾擁有媲美人類的智慧，與遠超凡人的力量。」\n
-dlg_txt	44:a5149ff8a3347448	oaxtepac_016	「我們身處伊歐頓山谷之中。我們永遠無法離開——四周的峭壁實在太過高聳，無人能夠攀越。」\n
-dlg_txt	44:33698fa4ecb3b663	oaxtepac_017	「這裡是提克提卡特爾，{kw:納瓦特拉(Nahuatla)}族的家園。這是伊歐頓山谷唯一以石塊建造的城市，足以證明納瓦特拉族是遠勝山谷中一切蠻荒部族的偉大民族。」\n
+dlg_txt	44:a5149ff8a3347448	oaxtepac_016	「我們身處伊歐登山谷之中。我們永遠無法離開——四周的峭壁實在太過高聳，無人能夠攀越。」\n
+dlg_txt	44:33698fa4ecb3b663	oaxtepac_017	「這裡是提克提卡特爾，{kw:納瓦特拉(Nahuatla)}族的家園。這是伊歐登山谷唯一以石塊建造的城市，足以證明納瓦特拉族是遠勝山谷中一切蠻荒部族的偉大民族。」\n
 dlg_txt	44:25400d040cea850b	oaxtepac_018	「蟻人是邪惡的怪物，宛如長到與人等高的巨蟻。牠們殺害並擄走我們的族人。我們一次又一次迎戰，但牠們總是源源不絕地襲來。」\n
 dlg_txt	44:af8c9c24d464fe96	oaxtepac_019	\n「我認為只要山谷裡的所有人——不論偉大的{kw:納瓦特拉(Nahuatla)}族還是較弱小的部族——能夠{kw:團結(unite)}一致對抗蟻人，我們就能擊敗牠們。但這從未成真過。」\n
 dlg_txt	44:850de991b0cb53c3	oaxtepac_020	「他曾短暫當過{kw:納瓦特拉(Nahuatla)}族的國王。當護衛他的能量光暈消失後，百姓發現他不再是刀槍不入的不死之身，便像一群惡犬般將他撕成了碎片。讚美精靈，他再也無法折磨我們了。」\n
@@ -1991,7 +1991,7 @@ dlg_txt	44:5a79560328c3a72d	oaxtepac_031	「齊帕克特里奧特已經消失了
 dlg_txt	44:2908c38d63e1d7de	oaxtepac_032	「直到不久前，我都是王宮裡的薩滿。但前陣子，那個自稱齊帕克特里奧特的人來了。他渾身籠罩著強大的光暈，無論匕首、長矛或箭矢都無法穿透。」\n
 dlg_txt	44:349b450b6c62e06a	oaxtepac_033	\n「他震懾了貴族與戰士，聲稱精靈派他前來統率眾人。我出言反對他，他便煽動許多見風轉舵的戰士起來反叛我與{kw:莫克塔波爾(Moctapotl)}國王。」\n
 dlg_txt	44:7e07e74c4f41201c	oaxtepac_034	\n「{kw:莫克塔波爾(Moctapotl)}身手矯健，成功逃脫了。我年老體衰、行動遲緩，結果就被俘虜了，正如你所見。」\n
-dlg_txt	44:bbc073202195bdcf	oaxtepac_035	「沒錯。傳說中，將納瓦特拉族帶入伊歐頓山谷的強大存在，在平頂山一帶建有一座隱藏之城。他們把我們帶去那裡當僕人。」\n
+dlg_txt	44:bbc073202195bdcf	oaxtepac_035	「沒錯。傳說中，將納瓦特拉族帶入伊歐登山谷的強大存在，在平頂山一帶建有一座隱藏之城。他們把我們帶去那裡當僕人。」\n
 dlg_txt	44:fc6585f0d3332bf4	oaxtepac_036	\n「後來納瓦特拉人起義離開了那座城。失去僕役後，那些強大的存在最終決定棄城而去。他們離開時封閉了城門，卻留下了一把鑰匙，以防將來某天想重新進駐。」\n
 dlg_txt	44:2451d6d67908b46f	oaxtepac_037	\n「你想聽聽傳說中該如何尋找那座古城嗎？」\n
 dlg_txt	44:dcefa131c9c879f1	oaxtepac_038	「你說的是那尊黃金人像的頭顱，對吧？我記得那是從一名{kw:巴拉布(Barrab)}族人身上搜出來的。我保管了它許多年……直到齊帕克特里奧特到來。」\n
@@ -2062,18 +2062,18 @@ dlg_txt	49:5360081aabe7db58	tlapatla_046	「只要{kw:惠特拉帕克提(Huitlap
 dlg_txt	49:df3f50f0cd757d82	tlapatla_047	「那是一條古怪的腰帶，由某種我從未見過的金屬製成。」\n
 dlg_txt	49:5e5e9ddb44519860	tlapatla_048	「你說的是你現在身處的{kw:提克提卡特爾(Tichticatl)}，還是傳說中的{kw:隱藏(Hidden)}之城？」\n
 dlg_txt	49:1dbfa7a38d534fb2	tlapatla_049	「烏拉里族是一群臭氣薰天的野蠻人，從東北方入侵我們的城市。他們直到最近換了個名叫達登的新王，才開始四處劫掠。」\n
-dlg_txt	49:de0bb61c9ff49744	tlapatla_050	「我想，只要伊歐頓山谷裡的所有部族——包括我們納瓦特拉族和那些臭烘烘的部族——能夠{kw:團結(unite)}一致，或許就真的能消滅牠們。」\n
+dlg_txt	49:de0bb61c9ff49744	tlapatla_050	「我想，只要伊歐登山谷裡的所有部族——包括我們納瓦特拉族和那些臭烘烘的部族——能夠{kw:團結(unite)}一致，或許就真的能消滅牠們。」\n
 dlg_txt	49:153ee3eb65d50bfb	tlapatla_051	「想讓各部族團結起來幾乎是不可能的任務，非得讓每一位酋長都點頭答應幫忙才行。」\n
 dlg_txt	49:f627c44306470eeb	tlapatla_052	「{kw:齊帕克特里奧特(Zipactriotl)}宣稱他的魔力來自一座古老的隱藏之城。薩滿{kw:奧克斯泰帕克(Oaxtepac)}懂許多傳說故事，或許他知道這個傳說。」\n
 dlg_txt	49:c75e48111ffa07d9	tlapatla_053	「這裡就是納瓦特拉族的家園——提克提卡特爾，也就是你現在所在的地方。」\n
-dlg_txt	49:bb8af7a1065bfc41	tlapatla_054	「納瓦特拉族是整個伊歐頓山谷裡最有教養、最具智慧的民族……也是身上最不臭的。」\n
+dlg_txt	49:bb8af7a1065bfc41	tlapatla_054	「納瓦特拉族是整個伊歐登山谷裡最有教養、最具智慧的民族……也是身上最不臭的。」\n
 dlg_txt	49:6266431b25bf57c2	tlapatla_055	「喔，拜託別再談臭烘烘的話題了。」她急忙拿出一塊薰香手帕在鼻前猛搧。「話說回來，野蠻人，你有多久沒跳進河裡洗個澡了？我看肯定太久了吧。」\n
 dlg_txt	49:2fa16a10dcc1aaef	tlapatla_056	「好吧，退下吧。」她慵懶地揮了揮手示意你離開。\n
 dlg_txt	49:c0e8f4d7e204d90d	tlapatla_057	「喔，那個話題未免太無聊了。換個話題吧。」\n
-dlg_txt	55:db82da2f756de939	zipactriotl_001	他用字正腔圓的英語對隊伍說道：「拉夫金博士！你究竟是怎麼來到這裡的？」\n
-dlg_txt	55:191feed59f0d4557	zipactriotl_002	拉夫金滿臉震驚地回答：「我想，閣下便是史派克特博士吧……」\n
+dlg_txt	55:db82da2f756de939	zipactriotl_001	他用字正腔圓的英語對隊伍說道：「瑞弗金博士！你究竟是怎麼來到這裡的？」\n
+dlg_txt	55:191feed59f0d4557	zipactriotl_002	瑞弗金滿臉震驚地回答：「我想，閣下便是史派克特博士吧……」\n
 dlg_txt	55:2bbc70819bb0cbec	zipactriotl_003	「沒錯，沒錯，老兄……我當然是！現在快告訴我！你到底是怎麼到這裡來的？」\n
-dlg_txt	55:52443ec02cb05027	zipactriotl_004	拉夫金皺起眉頭，顯然對史派克特博士的怒氣感到不悅。「這個嘛，我原本正在對$P帶來的某塊黑色石頭做一些簡單實驗……」\n
+dlg_txt	55:52443ec02cb05027	zipactriotl_004	瑞弗金皺起眉頭，顯然對史派克特博士的怒氣感到不悅。「這個嘛，我原本正在對$P帶來的某塊黑色石頭做一些簡單實驗……」\n
 dlg_txt	55:9b00ca31195ff5fc	zipactriotl_005	史派克特博士一把抓住你的雙肩猛烈搖晃。
 dlg_txt	55:a405feba0e2d3ee5	zipactriotl_006	他用一口流利的英語對你說道：「天哪——你不是這裡的原住民！你是從外界來的！我也是。」\n
 dlg_txt	55:036d25685b122baa	zipactriotl_007	\n他猛地一把抓住你的肩膀劇烈搖晃起來。
@@ -2117,8 +2117,8 @@ dlg_txt	55:a47eb67cd8e9c98f	zipactriotl_044	他皺著眉頭端詳你。「你不
 dlg_txt	55:a3e5fccd97e0101b	zipactriotl_045	\n「衛兵！把這東西拖出去挖出心臟！」\n
 dlg_txt	55:1784548101e2374f	zipactriotl_046	「科特爾地下城啊，那是……」他瞇起眼冷冷盯著你。\n
 dlg_txt	55:cea7335a3d3dd72d	zipactriotl_047	\n「別白費力氣問我它在哪裡、怎麼找，或它究竟是什麼。那是『我的』祕密，你休想染指。」\n
-dlg_txt	55:84f2d9c9ddd21e6b	zipactriotl_048	「你現在身處{kw:伊歐頓(Eodon)}山谷，提克提卡特爾城的王宮之中。」\n
-dlg_txt	55:8386dccc11259ccc	zipactriotl_049	「對，這座山谷。當地人稱之為伊歐頓。我相信它位於地球某處，但瀰漫山谷的神祕能量干擾了時間的流逝、星象觀測，以及許多其他現象。」\n
+dlg_txt	55:84f2d9c9ddd21e6b	zipactriotl_048	「你現在身處{kw:伊歐登(Eodon)}山谷，提克提卡特爾城的王宮之中。」\n
+dlg_txt	55:8386dccc11259ccc	zipactriotl_049	「對，這座山谷。當地人稱之為伊歐登。我相信它位於地球某處，但瀰漫山谷的神祕能量干擾了時間的流逝、星象觀測，以及許多其他現象。」\n
 dlg_txt	55:3a41d7e7f8148aa3	zipactriotl_050	\n「所以……老實說……我也不知道它究竟在地球上的什麼地方。」\n
 dlg_txt	55:88b3bab862e12403	zipactriotl_051	他不耐煩地揮手示意你退下，隨即將心思轉向其他事務。\n
 dlg_txt	55:6e0b1d659667f21b	zipactriotl_052	「別拿無關緊要的廢話來煩我。」\n
@@ -2500,10 +2500,10 @@ dlg_txt	34:f69b4febb6c841a3	jumu_013	「朱卡里村莊遙遠的東方，是我�
 dlg_txt	34:fd799b53609e6b07	jumu_014	\n「朱卡里族的歷史就保存在那裡，書寫在聖獸皮之上。」\n
 dlg_txt	34:136c313231ed32f8	jumu_015	\n「不久前，洞窟上方的山峰劇烈震動，湧出一條流動的岩石之河。那道{kw:流動岩石(flowing)}阻斷了我們取得神聖{kw:獸皮(hide)}的去路。」\n
 dlg_txt	34:472981c187a1db83	jumu_016	「從震動山峰裡流出的岩石。熾熱無比，夜裡還會發光。我們根本無法跨越。」\n
-dlg_txt	34:fed084a6bae795a9	jumu_017	拉夫金開口道：「孩子，你曉得嗎？我以前認識一個名叫詹姆士·懷爾德曼的人。他常講起一個故事，說有人用滅火器在起火船隻滾燙的甲板上開路通過。」\n
+dlg_txt	34:fed084a6bae795a9	jumu_017	瑞弗金開口道：「孩子，你曉得嗎？我以前認識一個名叫詹姆士·懷爾德曼的人。他常講起一個故事，說有人用滅火器在起火船隻滾燙的甲板上開路通過。」\n
 dlg_txt	34:3ea19d49c4e1b3a1	jumu_018	\n「雖然熔岩的溫度高得多，但這招或許依然行得通。只不過熔岩多半很快又會重新融化就是了。」\n
 dlg_txt	34:855474d007763edf	jumu_019	\n「我的實驗室裡原本有一支滅火器。」\n
-dlg_txt	34:73dafd184c24ef39	jumu_020	「你說呢，我敢打賭老拉夫金肯定懂這種東西……」\n
+dlg_txt	34:73dafd184c24ef39	jumu_020	「你說呢，我敢打賭老瑞弗金肯定懂這種東西……」\n
 dlg_txt	34:da96620550321c82	jumu_021	「我們還沒選出新的{kw:薩滿(shaman)}來保管你替我們尋回的聖獸皮。」\n
 dlg_txt	34:6d9f65378692cba7	jumu_022	「聖獸皮對我們族人極為重要。如今少了{kw:薩滿(shaman)}，朱卡里族更是離不開它。」\n
 dlg_txt	34:0774082aa1db3166	jumu_023	\n「如果$P能找到辦法進入{kw:洞窟(cave)}並帶回聖獸皮，朱穆將會深深感激$P的大恩。」\n
@@ -2819,9 +2819,9 @@ dlg_txt	24:8968a36749143a6e	denys_015	「這麼說來，艾拉並未對丹尼斯
 dlg_txt	24:cde8c804a78738af	denys_016	「不久前達登掌權時，他奪走並藏起了偉大法波茲的雕像——那是烏拉里族最神聖的精靈。」\n
 dlg_txt	24:7e545a9e2f85731b	denys_017	\n「達登命令丹尼斯在懸崖上繪製一幅宏偉的壁畫，要畫出{kw:法波茲(Fabozz)}自願追隨達登的模樣。」\n
 dlg_txt	24:105153f5ef399b0c	denys_018	\n「丹尼斯拒絕了，隨後便不得不逃命，因為達登勃然大怒。」\n
-dlg_txt	24:0c7aba8faa03f68b	denys_019	「烏拉里族一向遠離{kw:伊歐頓(Eodon)}山谷裡其他所有部族的視線。丹尼斯的訪客這麼問，莫非是想打聽烏拉里族的藏身處？」\n
+dlg_txt	24:0c7aba8faa03f68b	denys_019	「烏拉里族一向遠離{kw:伊歐登(Eodon)}山谷裡其他所有部族的視線。丹尼斯的訪客這麼問，莫非是想打聽烏拉里族的藏身處？」\n
 dlg_txt	24:08b92f1d1d1021c3	denys_020	「偉大的法波茲是這片土地上極為強大的精靈。」\n
-dlg_txt	24:d0ef15b6bcdef250	denys_021	「這整片大地、整個世界，就稱為伊歐頓山谷。」\n
+dlg_txt	24:d0ef15b6bcdef250	denys_021	「這整片大地、整個世界，就稱為伊歐登山谷。」\n
 dlg_txt	24:38d43dfce812c71e	denys_022	「一路順風，引人注目的訪客。」\n
 dlg_txt	24:142196baa73e3bc2	denys_023	「丹尼斯對此一無所知。」\n
 dlg_txt	24:be5903e9bc99ec20	denys_024	他畫完了素描，將畫作與本人比對一番後拿給你看。雖然筆法略顯粗拙，但仍能清楚辨認出畫中正是
@@ -2934,7 +2934,7 @@ dlg_txt	35:91614cec3a379148	katalkotl_001	「向來訪者致意，嘶。」這�
 dlg_txt	35:ba6ce0efdac9e534	katalkotl_002	「我很高興能再次歡迎你的到來。」\n
 dlg_txt	35:e3251fc59de9fc12	katalkotl_003	「我是卡塔科特爾。更確切地說，我是卡塔科特爾的一段記憶。關於真正的{kw:卡塔科特爾(Katalkotl)}，我知道得很多。」\n
 dlg_txt	35:57fdb49a774dccc7	katalkotl_004	「我是記憶的講述者。只要向我發問，你便能聽見許多引人入勝的故事。」\n
-dlg_txt	35:98b9248640b02617	katalkotl_005	拉夫金教授伸手想觸碰這名爬蟲人，手掌卻徑直穿了過去。\n
+dlg_txt	35:98b9248640b02617	katalkotl_005	瑞弗金教授伸手想觸碰這名爬蟲人，手掌卻徑直穿了過去。\n
 dlg_txt	35:76da1b02f644d0ab	katalkotl_006	\n「我就覺得它看起來有點半透明……這太驚人了，孩子！這根本不是實體，而是某種投影影像！」\n
 dlg_txt	35:3f5c0b8c5f68848e	katalkotl_007	「沒錯，正如你所見。我是一段記憶，也是往事的講述者。」\n
 dlg_txt	35:f3aa39a3cfe4f491	katalkotl_008	「自從科特爾族離開後，我幾乎沒有機會訴說這些故事。這裡唯一的那位{kw:陌生人(sstranger)}，根本不願聽我說話。」\n
@@ -3102,7 +3102,7 @@ dlg_txt	56:54cef358b7f648e0	kunawo_042	\n狂風漸漸平息，庫納沃也緩緩
 dlg_txt	56:b65e55d87ee191aa	kunawo_043	\n「庫庫茲真是仁慈，」他說道。「曾經重傷倒下的人又再次站起來了。」\n
 dlg_txt	56:221f2a1a6c30bd32	kunawo_044	庫納沃劇烈喘息、渾身顫抖。一股熾熱的狂風迎面撲來。\n
 dlg_txt	56:802808dcd89a83c1	kunawo_045	「庫庫茲之靈啊，$N祈求您降福於$Y！」\n……$Y的傷勢痊癒了！\n
-dlg_txt	56:5614465cbbfb3b78	kunawo_046	「莫塔茲之靈啊，$N祈求您相助，淨化$Y體內的血液！」\n……$Y身上的劇毒解除了！\n
+dlg_txt	56:5614465cbbfb3b78	kunawo_046	「摩塔茲之靈啊，$N祈求您相助，淨化$Y體內的血液！」\n……$Y身上的劇毒解除了！\n
 dlg_txt	56:cc83217a32b2a8af	kunawo_047	這位年邁的薩滿筋疲力盡地喘了口氣，癱坐回席上。「今日精靈格外仁慈，大家都康復了。」\n
 dlg_txt	56:0f2e09c44fd732cd	kunawo_048	「我感覺到你身邊有一位同樣通曉精靈之道的人
 dlg_txt	56:0e89aad1386c6838	kunawo_049	「我絕不與不懂精靈之道的人交易。祭品必須受到應有的敬重。」\n
@@ -3148,8 +3148,8 @@ dlg_txt	26:b5295803bcf7808b	fritz_023	「好吧，既然你想聽。」\n\n
 dlg_txt	26:351374b27d5d0654	fritz_024	「很好。第一次講這故事時就已經夠長了。」\n
 dlg_txt	26:583a6b6419d91ddb	fritz_025	他嘆了口氣。「我當時在瓜地馬拉參與挖掘，找到幾塊焦黑怪異、我從未見過的石頭。很久以後回到德國，我把那些石頭拿給{kw:史派克特(Spector)}博士看。」\n
 dlg_txt	26:5addc24e46d1b026	fritz_026	\n「約翰對它們產生了極大的興趣。他說這些石頭蘊含奇妙的輻射能量，還寫信告訴了不少同僚。」\n
-dlg_txt	26:f05c3ba3936626ee	fritz_027	拉夫金教授輕聲插話：「我可以證實這番話千真萬確，$P。」\n
-dlg_txt	26:1d478a1cd12888d1	fritz_028	「很高興見到你，拉夫金教授。是的，我久仰你的大名。」\n
+dlg_txt	26:f05c3ba3936626ee	fritz_027	瑞弗金教授輕聲插話：「我可以證實這番話千真萬確，$P。」\n
+dlg_txt	26:1d478a1cd12888d1	fritz_028	「很高興見到你，瑞弗金教授。是的，我久仰你的大名。」\n
 dlg_txt	26:99de7376eb98a6a3	fritz_029	「總之，有一天我去拜訪他，他正把那些石頭接在一套古怪的電池裝置上。他想向我展示他現在能用石頭做些什麼，說它們會在時空結構上激起奇異的漣漪。」\n
 dlg_txt	26:032c5fe0a7b7f06a	fritz_030	\n「結果這次連他自己都嚇了一跳。他開始從石頭引導能量，突然間一道漆黑的……大概算是門吧……就這麼降臨在我們身上，把我們帶到了這裡。」他揮手比了比四周，指著整座山谷。\n
 dlg_txt	26:01e9c13309e2bf26	fritz_031	\n「總之……所有苦差事都是我在做，一面打獵找食物，一面提防懷有敵意的{kw:原住民(natives)}，而他則忙著設法逆轉把我們帶來這裡的過程。」\n
@@ -3408,9 +3408,9 @@ dlg_txt	53:02a9c51b4f1878e9	wamap_20	\n他精明地上下打量著你。「還�
 dlg_txt	53:2d1910ac1b39f479	wamap_21	\n「從烏拉里村莊往南走，緊貼著峭壁前進。不久後你會看見一處有衛兵把守的洞口。你的公主就在裡面……就在裡面的某個地方。」\n
 dlg_txt	53:fe56142eec5a0189	wamap_22	「沒錯，就是那尊神像——偉大的{kw:法波茲(Fabozz)}神像。」\n
 dlg_txt	53:363e2fa77400fdc1	wamap_23	\n「你已經替我們把祂救出來了。」\n
-dlg_txt	53:edbea4700e1898a6	wamap_24	「我們是烏拉里族，是伊歐頓山谷所有部族之中最足智多謀的一族。這正是我們選擇棲身於沼澤的原因。」\n
+dlg_txt	53:edbea4700e1898a6	wamap_24	「我們是烏拉里族，是伊歐登山谷所有部族之中最足智多謀的一族。這正是我們選擇棲身於沼澤的原因。」\n
 dlg_txt	53:4e3b1fa4ea68ff88	wamap_25	「沒錯，一個任務。我看你像是個絕不畏懼任務的英雄好漢，我說得沒錯吧？是的。只要完成一個簡單的任務，你就能幫我……以及『全體』烏拉里族一個天大的忙。」\n
-dlg_txt	53:5ef8efcd9a52438a	wamap_26	「一頭比最高茅屋還要高大的威猛巨蜥，鎮守著烏拉里村莊通往外圍沼澤地……以及更遠方伊歐頓山谷的唯一通路。」\n
+dlg_txt	53:5ef8efcd9a52438a	wamap_26	「一頭比最高茅屋還要高大的威猛巨蜥，鎮守著烏拉里村莊通往外圍沼澤地……以及更遠方伊歐登山谷的唯一通路。」\n
 dlg_txt	53:a6eeecb74e1fdd85	wamap_27	「哦，好吧，既然你非走不可。」\n
 dlg_txt	53:c0f12b9175e8647e	wamap_28	\n「當然了，你拯救了偉大的法波茲，也就粉碎了他的權勢。如今我既是薩滿也是酋長，我們再也不必懼怕他了。」\n
 dlg_txt	53:6e6babeebbd67701	wamap_29	「你聽我說……{kw:達登(Darden)}是靠偷走偉大的{kw:法波茲(Fabozz)}{kw:神像(statue)}才當上酋長的。他把神像藏進一座洞窟裡，還派沼澤巨獸在裡面看守。」\n
@@ -3467,7 +3467,7 @@ dlg_txt	73:878427b45d762d09	urali_09	「{kw:達登(Darden)}
 dlg_txt	73:aada2909c0c1e0cf	urali_10	是我們的酋長。」\n
 dlg_txt	73:3815b2915f51eb5f	urali_11	「喔，$P，你並不需要知道我們的秘密小徑。你已經是烏拉里族的朋友，在這裡無須擔憂任何危險。」\n
 dlg_txt	73:c97d62cd48c5519c	urali_12	「我必須先弄清楚：你是巨漢達登的{kw:朋友(friend)}，還是達登的{kw:敵人(enemy)}？」\n
-dlg_txt	73:a0438cfdd2a099c9	urali_13	「偉大的法波茲是伊歐頓山谷的精靈，象徵著如同野獸般純粹的勇氣與力量。」\n
+dlg_txt	73:a0438cfdd2a099c9	urali_13	「偉大的法波茲是伊歐登山谷的精靈，象徵著如同野獸般純粹的勇氣與力量。」\n
 dlg_txt	73:717fc8d61228d4ac	urali_14	\n「正是偉大的法波茲駕馭著守衛烏拉里村莊通路的威猛巨蜥。
 dlg_txt	73:cdb62271552e12b2	urali_15	但我們祭祀法波茲的{kw:神像(statue)}已被巨漢{kw:達登(Darden)}奪走。
 dlg_txt	73:82a4c92c84e56e47	urali_16	」\n
@@ -3541,22 +3541,22 @@ dlg_txt	78:705e5ca40b8b0fc2	wisp_14	「屬於雙足有機單位大集合中的�
 dlg_txt	78:ae124301bada6f26	wisp_15	「正確。我們正身處地球。」
 dlg_txt	78:1f180d7b5728e0e3	wisp_16	「索里尼亞作為不同連續體、位面與次元之間的資訊通道，同時亦保留有助於提升索里尼亞自身的資訊。」\n
 dlg_txt	78:a548e03b3555a1b4	wisp_17	\n「位於『$9』近旁的此一顯現體，正停駐於『這裡—現在』位置以觀測能量{kw:異常(anomalies)}。」\n
-dlg_txt	78:b1af122a6640aadb	wisp_18	「被當地雙足顯現體普遍稱為『山谷』、『伊歐頓』與『這裡』的地理集合體，乃是一處能量應力源頭。」\n
+dlg_txt	78:b1af122a6640aadb	wisp_18	「被當地雙足顯現體普遍稱為『山谷』、『伊歐登』與『這裡』的地理集合體，乃是一處能量應力源頭。」\n
 dlg_txt	78:04f985105eb10b2c	wisp_19	\n「一股相對量級極為龐大的{kw:能量(power)}源，正對此時空區域施加劇烈的扭曲效應。」\n
-dlg_txt	78:97774225a2007dae	wisp_20	\n「情勢分析顯示，在『過去』某個時間節點上，一顆帶有不列顛尼亞發音指稱『月光石』的能量源嵌入了此處鄰近地帶。」\n
-dlg_txt	78:b22fcfe3712b8f48	wisp_21	\n「對該『月光石』能量所施加的{kw:改造(Modification)}，致使名為『這裡—現在』、『伊歐頓』、『山谷』的地理集合體被置於正常時空連續體之外。」\n
+dlg_txt	78:97774225a2007dae	wisp_20	\n「情勢分析顯示，在『過去』某個時間節點上，一顆帶有不列顛尼亞發音指稱『月之石』的能量源嵌入了此處鄰近地帶。」\n
+dlg_txt	78:b22fcfe3712b8f48	wisp_21	\n「對該『月之石』能量所施加的{kw:改造(Modification)}，致使名為『這裡—現在』、『伊歐登』、『山谷』的地理集合體被置於正常時空連續體之外。」\n
 dlg_txt	78:e57023b86699950a	wisp_22	\n「在其他『這裡—現在』位置上無論個體或群體皆已停止顯現的生命單位，已適應此項扭曲，在個體與群體層面上雙雙得以存續。」\n
-dlg_txt	78:1cfee3c0fc35ffc6	wisp_23	\n「受損『月光石』對時空連續體施加的持續應力，導致許多細小卻極不穩定的{kw:扭曲(distortions)}散佈於整個時空連續體之中。」\n
-dlg_txt	78:ba3184eff00fc041	wisp_24	「名為『月光石』之能量源所產生的應力對時空連續體造成巨大衝擊，進而在連續體中形成漣漪與孔洞。」\n
+dlg_txt	78:1cfee3c0fc35ffc6	wisp_23	\n「受損『月之石』對時空連續體施加的持續應力，導致許多細小卻極不穩定的{kw:扭曲(distortions)}散佈於整個時空連續體之中。」\n
+dlg_txt	78:ba3184eff00fc041	wisp_24	「名為『月之石』之能量源所產生的應力對時空連續體造成巨大衝擊，進而在連續體中形成漣漪與孔洞。」\n
 dlg_txt	78:a0ecb477e41df44f	wisp_25	\n「這會在原本理應毫無交集的時空節點——亦即『地點』——之間，製造出暫時性的交會點。」\n
 dlg_txt	78:d063f3d11eba1995	wisp_26	\n「若不加以修正，此狀態將永久扭曲並混合各個時空區域，甚至可能將其{kw:摧毀(destroying)}。」\n
-dlg_txt	78:e626e3e7feb7cd18	wisp_27	「蘊含此扭曲能量的物體，與『不列顛尼亞』次元中被稱為『月光石』之物相近。」\n
+dlg_txt	78:e626e3e7feb7cd18	wisp_27	「蘊含此扭曲能量的物體，與『不列顛尼亞』次元中被稱為『月之石』之物相近。」\n
 dlg_txt	78:a23442aa97b80ca3	wisp_28	\n「然而此物曾遭細微改造，它與同類物體之間的差異，無法以你的語言中任何詞彙描述。」\n
 dlg_txt	78:3e084f396ae66171	wisp_29	\n「以其物理存在狀態轉譯為語音，所得詞彙為『黑色』與『石頭』。」\n
 dlg_txt	78:bfe570e15b9eec5c	wisp_30	\n「依其能量規模推算，亦應附加『大型』或『巨大』等修飾指稱。」\n
-dlg_txt	78:c2c1da40c8eed184	wisp_31	「現有資料顯示，曾有研究能量源『月光石』的生命體對其施加能量作用，使其改造超出了原始範疇。」\n
+dlg_txt	78:c2c1da40c8eed184	wisp_31	「現有資料顯示，曾有研究能量源『月之石』的生命體對其施加能量作用，使其改造超出了原始範疇。」\n
 dlg_txt	78:46e244f2a7f1b7e5	wisp_32	\n「這些改造導致了時空連續體的扭曲。」\n
-dlg_txt	78:9a6eb7fee39543e4	wisp_33	「能量源『月光石』不受控制地釋放能量，可能導致{kw:多重宇宙(multiverse)}中大片區域交融、模糊，最終走向毀滅。」\n
+dlg_txt	78:9a6eb7fee39543e4	wisp_33	「能量源『月之石』不受控制地釋放能量，可能導致{kw:多重宇宙(multiverse)}中大片區域交融、模糊，最終走向毀滅。」\n
 dlg_txt	78:7ad4af3733000ebf	wisp_34	「『多重宇宙』是你們生命體所使用的詞彙指稱，意指所有宇宙中的一切現實。」\n
 dlg_txt	78:7506047c5ea3ffde	wisp_35	「『哪裡』是『你』所使用、用以請求時空座標資料的疑問指稱詞，正確嗎？」\n
 dlg_txt	78:ea1a55e75ae188ff	wisp_36	\n「無法將此顯現體所理解的時空座標，轉譯為生命體『你』所能理解的座標。」\n
@@ -3601,11 +3601,11 @@ ui_h	4:e37b854f6344407d	se_l_awk6_raw	「印坦亞將講述種種事蹟與抉擇
 ui_h	4:f8bfbb6de8d358db	se_l_awk6_cln	「印坦亞將講述種種事蹟與抉擇；你必須回答你會做出的選擇。」
 ui_h	4:17bb795c4f5edadd	se_l_awk7_raw	「不過首先，印坦亞必須知道戰士的名字，因為名字蘊含著強大的力量。\n\n「這位戰士如何稱呼自己？」
 ui_h	4:80a36e118b3a9fe3	se_l_awk7_cln	「不過首先，印坦亞必須知道戰士的名字，因為名字蘊含著強大的力量。\n\n「這位戰士如何稱呼自己？」
-ui_h	4:a94a8715a58e2367	se_l_st01	你連連做著令人不安的夢：遙遠的叢林、陷入危機的公主，以及你上次從不列顛尼亞冒險歸來時帶回的那顆黑色月光石。
-ui_h	4:b1b4b7ea1cd1f38d	se_l_st02	不列顛王的英靈在夢中指示你，務必查明這顆月光石背後的一切秘密。
-ui_h	4:d87bcdd6be1899ca	se_l_st03	於是你帶著它拜訪老友——當地自然歷史博物館館長拉夫金博士，盼望他能解開這樁謎團。
-ui_h	4:648a6bb14e3f5870	se_l_st04	在拉夫金博士的實驗室裡，你遇見了王牌記者兼《終極大冒險》雜誌特派員吉米·馬龍。馬龍愛打聽的性子讓你有些吃不消……
-ui_h	4:db2a958826fa0a43	se_l_st05	……但當一切失控、拉夫金博士對月光石進行的實驗將整座博物館實驗室捲入一道詭異的黑色月之門時，他卻冷靜應變！
+ui_h	4:a94a8715a58e2367	se_l_st01	你連連做著令人不安的夢：遙遠的叢林、陷入危機的公主，以及你上次從不列顛尼亞冒險歸來時帶回的那顆黑色月之石。
+ui_h	4:b1b4b7ea1cd1f38d	se_l_st02	不列顛王的英靈在夢中指示你，務必查明這顆月之石背後的一切秘密。
+ui_h	4:d87bcdd6be1899ca	se_l_st03	於是你帶著它拜訪老友——當地自然歷史博物館館長瑞弗金博士，盼望他能解開這樁謎團。
+ui_h	4:648a6bb14e3f5870	se_l_st04	在瑞弗金博士的實驗室裡，你遇見了王牌記者兼《終極大冒險》雜誌特派員吉米·馬龍。馬龍愛打聽的性子讓你有些吃不消……
+ui_h	4:db2a958826fa0a43	se_l_st05	……但當一切失控、瑞弗金博士對月之石進行的實驗將整座博物館實驗室捲入一道詭異的黑色月之門時，他卻冷靜應變！
 ui_h	4:fa0ba4d20fda9af5	se_l_st06	你震驚地抬起頭，只見四周化作原始叢林，而一頭龐然巨獸正俯衝而下……直撲向——
 ui_h	4:e3901c9f83b16caa	se_l_st07	她！正是你夢中的女子！一名來自時間失落之地的英勇部族女戰士……你與夥伴們從巨型無齒翼龍爪下救了她，並結為好友。
 ui_h	4:26fa47214df4055c	se_l_st08	她自稱艾拉，是庫拉克部落的公主，似乎對你這位奇特的救命恩人頗有好感。
@@ -3613,7 +3613,7 @@ ui_h	4:27d9854fbdabb652	se_l_st09	然而，痛恨你的情敵——烏拉里族�
 ui_h	4:375adaafe6c0add6	se_l_st10	如今你遍體鱗傷、敗陣倒臥，正掙扎著恢復意識……
 ui_h	4:604b68eb5753f184	se_l_one	一%s
 ui_h	4:e2c670529dd076ff	se_l_num	%d %s
-ui_h	4:d56c7fc57ba5f8bd	se_l_end01	各部族的成員齊聚一堂共赴慶典……這是伊歐頓山谷有史以來最盛大、最重要的一場盛宴。
+ui_h	4:d56c7fc57ba5f8bd	se_l_end01	各部族的成員齊聚一堂共赴慶典……這是伊歐登山谷有史以來最盛大、最重要的一場盛宴。
 ui_h	4:75287d80750001bb	se_l_end02	庫拉克與約拉魯並肩而坐，平迪羅與巴拉科毗鄰，哈庫爾與薩克拉比鄰而席，各部族共同立下了和平誓約。
 ui_h	4:80c952d97b17abf0	se_l_end03	你心知這份安寧不屬於你；不久之後，行動的召喚必將再度響起。但至少在今晚，仍有時間享受音樂、舞蹈、友誼與愛情。
 ui_h	4:2b5c06e48d1d4e95	se_l_end04	黎明時分，你的過往追上腳步……未來也在召喚著你。不列顛王的幻影出現在你面前。
@@ -3625,9 +3625,9 @@ ui_h	4:bb35dee50a68f39c	se_l_end09	你向翠絲蒂亞道別。「我必須隨不
 ui_h	4:a25e95360ce869e4	se_l_end10	翠絲蒂亞甜美地笑了起來。「翠絲蒂亞才不在乎呢，」她說。「翠絲蒂亞已經找到新歡了：英俊的波托羅克。波托羅克比你好多了。跟你的酋長走吧，快走吧。」
 ui_h	4:e962bf13cce695cf	se_l_end11	史派克特昔日的助手弗里茨也加入了你們——他走出藏身處參與對抗蟻人的戰役，身上留著戰鬥的傷疤。
 ui_h	4:def5454d608bca0f	se_l_end12	不列顛王的幻影召喚出月之門。吉米、史派克特與弗里茨收拾好行囊……
-ui_h	4:69f0ab3bc0d14ac9	se_l_end13	但拉夫金博士卻沒有動身。「我留下來，我的朋友，」他說道。「總得有人留下。我會待在這裡……盼望未來還有其他科學家到來。珍重。」
-ui_h	4:bb5c03c58cd48be4	se_l_end14	懷著不捨的心情，你隨同伴與盟友步入月之門，離開了伊歐頓山谷。也許有朝一日，你終將重返此地，再見那些留下的摯友。
-ui_h	4:2f109d7f81992b42	se_l_end15	恭喜你！你已完成《創世紀外傳：蠻荒帝國》，耗時 
+ui_h	4:69f0ab3bc0d14ac9	se_l_end13	但瑞弗金博士卻沒有動身。「我留下來，我的朋友，」他說道。「總得有人留下。我會待在這裡……盼望未來還有其他科學家到來。珍重。」
+ui_h	4:bb5c03c58cd48be4	se_l_end14	懷著不捨的心情，你隨同伴與盟友步入月之門，離開了伊歐登山谷。也許有朝一日，你終將重返此地，再見那些留下的摯友。
+ui_h	4:2f109d7f81992b42	se_l_end15	恭喜你！你已完成《創世紀外傳：洪荒帝國》，耗時 
 ui_h	4:f4f692e481daefbe	se_l_end16	請向 Origin 的不列顛王回報你的凱旋佳音！
 ui_h	4:a5c7d1719e284f2c	se_l_month	個月
 ui_h	4:4cb4ea25583c2564	se_l_year	年

@@ -8,9 +8,9 @@ dlg_txt	3:5b819c4ebf13566f	dokray_001	「有什麼事嗎，$P？」\n
 dlg_txt	3:a46e675413725606	dokray_002	「叫多克雷。」（他刻意把尾音念得很重。）\n
 dlg_txt	3:3a9f092bbe406baa	dokray_003	你看見他眼中閃過一絲似曾相識的神色。「你說的這個名字……不知怎的聽起來很耳熟。」\n
 dlg_txt	3:96fb9aa46b820178	dokray_004	「沒錯，名字就叫多克雷。」\n
-dlg_txt	3:7a1cffb7965f7a0e	dokray_005	「多克雷走遍整座{kw:伊歐頓(Eodon)}山谷探險，專門討伐像{kw:蟻人(Myrmidex)}這樣的邪惡東西。」\n
+dlg_txt	3:7a1cffb7965f7a0e	dokray_005	「多克雷走遍整座{kw:伊歐登(Eodon)}山谷探險，專門討伐像{kw:蟻人(Myrmidex)}這樣的邪惡東西。」\n
 dlg_txt	3:ed030898f0738329	dokray_006	「多克雷的家在{kw:平迪羅(Pindiro)}部落，但多克雷也常造訪其他許多部族。」\n
-dlg_txt	3:ea0c61e2ccf54b7e	dokray_007	他揮動雙手，彷彿要將整個世界盡收其中。「這片大地全都是伊歐頓山谷。在$P從山谷之外來到這裡以前，多克雷還以為伊歐頓就是全世界呢。{kw:印坦亞(Intanya)}是這麼說的。」\n
+dlg_txt	3:ea0c61e2ccf54b7e	dokray_007	他揮動雙手，彷彿要將整個世界盡收其中。「這片大地全都是伊歐登山谷。在$P從山谷之外來到這裡以前，多克雷還以為伊歐登就是全世界呢。{kw:印坦亞(Intanya)}是這麼說的。」\n
 dlg_txt	3:e0f233dda6259b3d	dokray_008	他說起話來咬牙切齒。「蟻人長得像螞蟻，卻有成年人那麼高大。牠們是非常兇猛的戰士。」\n
 dlg_txt	3:98cbcb9b8f9a7399	dokray_009	\n「並不是因為牠們有什麼高明戰技；牠們沒有。只是牠們不知恐懼，也不知疼痛。」\n
 dlg_txt	3:28d0a7cbc8a418ea	dokray_010	\n「牠們闖進人類村落大開殺戒，專挑老弱婦孺下手。多克雷恨透了蟻人。但多克雷沒辦法讓各部族{kw:團結(unite)}起來對抗牠們。」\n
@@ -111,7 +111,7 @@ dlg_txt	8:9c3876d061c3dc62	shamuru_001	「有什麼事嗎，朋友$P？」\n
 dlg_txt	8:07df1199469a9839	shamuru_002	「是$P！夏穆魯已經很久沒看見你醒過來了……自從巨漢達登闖進我們營地的那個夜晚以來，過了好久了。」\n
 dlg_txt	8:aeeb05d73c4cb9b7	shamuru_003	「夏穆魯是巴拉科族{kw:賜予(gave)}我的名字。」\n
 dlg_txt	8:0774b10fdce17214	shamuru_004	「夏穆魯是追蹤者，也是獵人，全山谷最出色的那一位。」\n
-dlg_txt	8:814dcbace17119c8	shamuru_005	「夏穆魯喜歡和$P一起在伊歐頓四處遊歷。」\n
+dlg_txt	8:814dcbace17119c8	shamuru_005	「夏穆魯喜歡和$P一起在伊歐登四處遊歷。」\n
 dlg_txt	8:11e7684c5695ea44	shamuru_006	「夏穆魯也喜歡前往未知之地，探索新鮮事物。如果$P希望夏穆魯{kw:加入(join)}同行，儘管開口便是。」\n
 dlg_txt	8:b2270ff51150c2dd	shamuru_007	「夏穆魯是巴拉科部落{kw:收養(adopted)}的戰士。巴拉科族住在北方的山崖岩棚之上。」\n
 dlg_txt	8:4d35c186bea06ed6	shamuru_008	「沒錯。夏穆魯並非生於巴拉科部落。事實上，比起巴拉科族居住的群山，夏穆魯在叢林裡更覺得自在。」\n
@@ -173,7 +173,7 @@ dlg_txt	10:9813e9ddd77a1190	ugyuk_035	\n他又多想了好一會兒。\n
 dlg_txt	10:cfe9c92c0adf4453	ugyuk_036	\n終於開口：「烏古克早就那麼做了。」\n
 dlg_txt	10:9811e78b09e1021b	ugyuk_037	「朱卡里！人類。住在哈庫爾族附近。有很多{kw:亮晶晶(sparklies)}。」\n
 dlg_txt	10:cbf87bb0968ab095	ugyuk_038	「亮晶晶！亮晶晶！」他比手畫腳，假裝把某種小東西往耳朵、鼻子和脖子上比劃……「亮晶晶的石頭。」\n
-dlg_txt	10:10ca2919e5935869	ugyuk_039	拉夫金教授插話道：「孩子，我想他說的應該是鑽石——鑽石首飾。」\n
+dlg_txt	10:10ca2919e5935869	ugyuk_039	瑞弗金教授插話道：「孩子，我想他說的應該是鑽石——鑽石首飾。」\n
 dlg_txt	10:26e8b55951c1d6b6	ugyuk_040	烏古克用力點頭。「對，就是他說的那個。」\n
 dlg_txt	10:f13ac66975d41531	ugyuk_041	這名尼安德塔人聳了聳肩，轉身走開。\n
 dlg_txt	10:71ff60b91c7220bf	ugyuk_042	「烏古克不知道。那個能吃嗎？」\n
@@ -249,7 +249,7 @@ dlg_txt	17:2df2a8c45d2609f8	apaton_003	他冷冷地看了你片刻。「是$P啊
 dlg_txt	17:b1eefe902f3bdaf7	apaton_004	他神色冷淡地朝你點了點頭，靜靜等著。\n
 dlg_txt	17:89e09ee174c814f4	apaton_005	「阿帕頓。」他指了指自己。
 dlg_txt	17:22bfbb4230911d7f	apaton_006	「{kw:約拉魯(Yolaru)}部落的酋長。」\n
-dlg_txt	17:7a83421dd9ca36c2	apaton_007	\n「正如{kw:史懷哲(schweitzer)}所知。」他指了指拉夫金教授。\n
+dlg_txt	17:7a83421dd9ca36c2	apaton_007	\n「正如{kw:史懷哲(schweitzer)}所知。」他指了指瑞弗金教授。\n
 dlg_txt	17:d2398283d73c0779	apaton_008	「日安，偉大的阿帕頓。請善待我的朋友$P，他其實是個非常好的人，儘管他有點邋遢、健忘、粗心，又算不上好學生。」\n
 dlg_txt	17:73c521c2f91de355	apaton_009	酋長面無表情地眨了眨眼，隨即轉回頭看向你。\n
 dlg_txt	17:7a1872a5733654fa	apaton_010	「約拉魯部落。我們少說多做。我們與{kw:蟻人(Myrmidex)}及{kw:庫拉克族(Kuraks)}作戰。」\n
@@ -265,7 +265,7 @@ dlg_txt	17:c42c4053177c6e2f	apaton_019	「長得異常巨大的兇猛螞蟻。�
 dlg_txt	17:63ec7fc54cf04c76	apaton_020	\n「阿帕頓已經承諾協助消滅蟻人。$P為約拉魯族帶來了武器。」\n
 dlg_txt	17:7c0cf0e12fccec5f	apaton_021	\n「阿帕頓已經答應協助消滅蟻人——前提是$P必須帶十把納瓦特拉長劍給約拉魯族。」\n
 dlg_txt	17:51c1cae8720e0bb4	apaton_022	\n「牠們正在摧毀約拉魯族與其他部族，無人能擋。」\n
-dlg_txt	17:5459b37a6b7a196a	apaton_023	拉夫金教授輕輕碰了你一下。「酋長可清楚得很我是誰呢，孩子。」他轉向酋長說道，「對了，偉大的酋長，我接下來會和$P同行一陣子。」\n
+dlg_txt	17:5459b37a6b7a196a	apaton_023	瑞弗金教授輕輕碰了你一下。「酋長可清楚得很我是誰呢，孩子。」他轉向酋長說道，「對了，偉大的酋長，我接下來會和$P同行一陣子。」\n
 dlg_txt	17:e11a9a1b5c641a2f	apaton_024	「不行。史懷哲必須留在村裡。」\n
 dlg_txt	17:c3a6d8345e17785f	apaton_025	「還是說，你比較希望我把你和你的戰士全都變成樹蟾蜍呢？」\n
 dlg_txt	17:cad4d81aa3ff4657	apaton_026	「命令史懷哲與$P同行。」\n
@@ -355,7 +355,7 @@ dlg_txt	46:f64e89c52fc34265	sahree_030	艾拉甜美地插話道：「莎麗最�
 dlg_txt	46:dc53864700462811	sahree_031	「……不過莎麗絕不會把那些闖禍的事說出去的。絕對、絕對不會。」\n
 dlg_txt	46:d04c15537118bad6	sahree_032	「蟻人是邪惡的蟻蟲怪物，住在庫拉克村莊的西邊。牠們老是襲擊各部族，見人就殺、見人就吃。{kw:艾拉(Aiela)}和莎麗都希望能{kw:團結(unite)}各部族來對抗牠們。」\n
 dlg_txt	46:e0767731f15a2dd6	sahree_033	「莎麗不能把闖禍的事說出來。那是莎麗和{kw:艾拉(Aiela)}之間的秘密。」\n
-dlg_txt	46:fcfe096da725e539	sahree_034	「莎麗聽過這個名字。有位真名叫拉夫金的人，現在擔任約拉魯部落的史懷哲。」\n
+dlg_txt	46:fcfe096da725e539	sahree_034	「莎麗聽過這個名字。有位真名叫瑞弗金的人，現在擔任約拉魯部落的史懷哲。」\n
 dlg_txt	46:549fa7ad8cbe67b8	sahree_035	「各部族單打獨鬥根本擋不住{kw:蟻人(Myrmidex)}，大家必須團結起來。莎麗明白這點，{kw:艾拉(Aiela)}也明白這點。但莎麗和艾拉就是說服不了各自的酋長。」\n
 dlg_txt	46:74ddfacb2ffd296f	sahree_036	\n「傳說過去曾有一位戰士團結了所有部族。$P聽過奧洛羅的傳說嗎？」\n
 dlg_txt	46:62da674af3f094ed	sahree_037	「戰鼓之丘在{kw:納瓦特拉(Nahuatla)}大石城的西北方，是一座小山丘。」\n
@@ -391,9 +391,9 @@ dlg_txt	74:5b865c9d75198e99	yolaru_013	「迪斯基基族？愚蠢的部族，�
 dlg_txt	74:8da64ba695daff79	yolaru_014	\n「想找迪斯基基族？先到{kw:納瓦特拉(Nahuatla)}居住的大石城，沿著小路往南走到崖底，再往西走，就能找到迪斯基基族了。」\n
 dlg_txt	74:19d6bfffe5fcae4a	yolaru_015	「{kw:納瓦特拉(Nahuatla)}的戰士，曾是那裡的酋長。聽說他現在和{kw:迪斯基基(Disquiqui)}族住在一起。」\n
 dlg_txt	74:8dd43fa56eb0914c	yolaru_016	「長得像螞蟻的怪物，強壯、兇猛、貪婪又邪惡。約拉魯族最恨的就是蟻人，但我們打不過牠們。每次都是蟻人獲勝。」\n
-dlg_txt	74:05e492dc85f5c6e3	yolaru_017	「拉夫金來到我們部落時，我們抓住了他。他沒有生氣，也沒反抗，反而教我們醫術，還教了我們許多事。」\n
-dlg_txt	74:6ea972d57989043f	yolaru_018	\n「我們說：『你來當我們的薩滿吧。』他說：『不，你們的薩滿很優秀，我就當你們的史懷哲吧。』我們不懂史懷哲是什麼意思，但拉夫金就是我們的{kw:史懷哲(schweitzer)}。」\n
-dlg_txt	74:fb62b4bbb2d1c879	yolaru_019	「你想找我們那位名叫{kw:拉夫金(Rafkin)}的史懷哲說話嗎？」\n
+dlg_txt	74:05e492dc85f5c6e3	yolaru_017	「瑞弗金來到我們部落時，我們抓住了他。他沒有生氣，也沒反抗，反而教我們醫術，還教了我們許多事。」\n
+dlg_txt	74:6ea972d57989043f	yolaru_018	\n「我們說：『你來當我們的薩滿吧。』他說：『不，你們的薩滿很優秀，我就當你們的史懷哲吧。』我們不懂史懷哲是什麼意思，但瑞弗金就是我們的{kw:史懷哲(schweitzer)}。」\n
+dlg_txt	74:fb62b4bbb2d1c879	yolaru_019	「你想找我們那位名叫{kw:瑞弗金(Rafkin)}的史懷哲說話嗎？」\n
 dlg_txt	74:f0a28e36c369068d	yolaru_020	\n「他就在約拉魯村莊裡，去那裡找他吧。」\n
 dlg_txt	74:6f1e275493d4fe3c	yolaru_021	「圖奧馬克斯，做鼓的工匠。迪斯基基族把他趕走了，因為他很古怪。」\n
 dlg_txt	74:28896b7e79c465b1	yolaru_022	\n「想找他嗎？從約拉魯村莊沿小路往南走，靠西邊前進，應該會看到一座小丘。圖奧馬克斯就住在那裡。」\n
@@ -410,7 +410,7 @@ dlg_txt	74:ffbdc400730e8641	yolaru_032	「一路平安，小心那些大蜥蜴�
 dlg_txt	74:3c7c64bc3a7eb521	yolaru_033	「這我幫不上忙。」\n
 dlg_txt	74:4637009f45512e3d	yolaru_034	「這我幫不上忙，去問{kw:史懷哲(schweitzer)}吧。」\n
 dlg_txt	74:13990c21db5e13ca	yolaru_035	這名戰士指了指吉米。\n
-dlg_txt	74:e2d497c348a5b99e	yolaru_036	「他就在那裡。」這名約拉魯人恭敬地向拉夫金鞠了一躬。\n
+dlg_txt	74:e2d497c348a5b99e	yolaru_036	「他就在那裡。」這名約拉魯人恭敬地向瑞弗金鞠了一躬。\n
 dlg_txt	74:4557a0c74995bdff	yolaru_037	「你好啊，$N。很高興再次見到你。」\n
 dlg_txt	74:cb1a858d3cddee61	yolaru_038	卡納福
 dlg_txt	74:991c694e4fec229e	yolaru_039	阿波林

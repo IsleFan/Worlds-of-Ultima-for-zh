@@ -72,14 +72,14 @@
     {
       "id": "common.item.moonstone",
       "en": "moonstone",
-      "zh_tw": "月光石",
+      "zh_tw": "月之石",
       "scope": "common",
       "category": "item",
-      "tier": "T2",
-      "source": "u6-cht / 1992 聖者之書特別版",
-      "aliases_zh": ["月光石", "月石"],
-      "avoid": ["月亮石"],
-      "notes": ""
+      "tier": "T1",
+      "source": "T1 人類裁決 / 台灣 U6–U9 與 1990 軟體世界《洪荒帝國》原版手冊",
+      "aliases_zh": ["月之石", "月光石", "月石"],
+      "avoid": ["月亮石", "月光石"],
+      "notes": "台灣《創世紀》U6–U9 與 1990 軟體世界手冊統一譯名"
     },
     {
       "id": "common.char.wisp",
@@ -373,14 +373,14 @@
     {
       "id": "se.place.eodon",
       "en": "Eodon",
-      "zh_tw": "伊歐頓",
+      "zh_tw": "伊歐登",
       "scope": "se",
       "category": "place",
-      "tier": "T4",
-      "source": "P2 verified",
-      "aliases_zh": ["伊歐頓", "伊歐頓山谷", "山谷"],
-      "avoid": ["伊奧頓", "愛歐頓"],
-      "notes": "Valley of Eodon 統一譯為「伊歐頓山谷」"
+      "tier": "T1",
+      "source": "T1 人類裁決 / 1990 台灣軟體世界《洪荒帝國》原版手冊",
+      "aliases_zh": ["伊歐登", "伊歐登谷地", "伊歐登山谷", "伊歐頓", "山谷"],
+      "avoid": ["伊歐頓", "伊奧頓", "愛歐頓"],
+      "notes": "Valley of Eodon 統一譯為「伊歐登山谷／伊歐登谷地」"
     },
     {
       "id": "se.place.kotl",
@@ -601,14 +601,14 @@
     {
       "id": "se.char.rafkin",
       "en": "Rafkin",
-      "zh_tw": "拉夫金",
+      "zh_tw": "瑞弗金",
       "scope": "se",
       "category": "character",
-      "tier": "T4",
-      "source": "P2 verified (SE NPC 7)",
-      "aliases_zh": ["拉夫金", "拉夫金博士"],
-      "avoid": ["拉夫肯"],
-      "notes": "植物學／化學博士同伴"
+      "tier": "T1",
+      "source": "T1 人類裁決 / 1990 台灣軟體世界《洪荒帝國》原版手冊 (SE NPC 7)",
+      "aliases_zh": ["瑞弗金", "瑞弗金博士", "瑞弗金教授", "拉夫金", "拉夫金博士"],
+      "avoid": ["拉夫金", "拉夫肯"],
+      "notes": "植物學／化學博士（教授）同伴"
     },
     {
       "id": "se.char.shamuru",
@@ -1316,7 +1316,7 @@
       "source": "P2 verified",
       "aliases_zh": ["精靈", "神靈", "靈魂"],
       "avoid": [],
-      "notes": "伊歐頓山谷萬物之靈"
+      "notes": "伊歐登山谷萬物之靈"
     },
     {
       "id": "se.kw.unite",
@@ -1341,6 +1341,54 @@
       "aliases_zh": ["雷鳴火器", "火槍", "雷鳴"],
       "avoid": [],
       "notes": "原住民對火器／步槍之稱呼"
+    },
+    {
+      "id": "se.title.savage_empire",
+      "en": "The Savage Empire",
+      "zh_tw": "洪荒帝國",
+      "scope": "se",
+      "category": "place",
+      "tier": "T1",
+      "source": "T1 人類裁決 / 1990 台灣軟體世界《洪荒帝國》原版手冊",
+      "aliases_zh": ["洪荒帝國", "蠻荒帝國"],
+      "avoid": ["蠻荒帝國"],
+      "notes": "台灣 1990 軟體世界正版譯名"
+    },
+    {
+      "id": "se.magic.heluzz",
+      "en": "Heluzz",
+      "zh_tw": "海路茲",
+      "scope": "se",
+      "category": "concept",
+      "tier": "T1",
+      "source": "T1 人類裁決 / 1990 台灣軟體世界《洪荒帝國》原版手冊",
+      "aliases_zh": ["海路茲", "赫魯茲"],
+      "avoid": ["赫魯茲"],
+      "notes": "知識與想像之靈（人頭骨圖騰）"
+    },
+    {
+      "id": "se.magic.aphazz",
+      "en": "Aphazz",
+      "zh_tw": "阿法茲",
+      "scope": "se",
+      "category": "concept",
+      "tier": "T1",
+      "source": "T1 人類裁決 / 1990 台灣軟體世界《洪荒帝國》原版手冊",
+      "aliases_zh": ["阿法茲"],
+      "avoid": ["阿帕茲"],
+      "notes": "情感與力量之靈（大猩猩頭骨圖騰）"
+    },
+    {
+      "id": "se.magic.motazz",
+      "en": "Motazz",
+      "zh_tw": "摩塔茲",
+      "scope": "se",
+      "category": "concept",
+      "tier": "T1",
+      "source": "T1 人類裁決 / 1990 台灣軟體世界《洪荒帝國》原版手冊",
+      "aliases_zh": ["摩塔茲", "莫塔茲"],
+      "avoid": ["莫塔茲"],
+      "notes": "戰鬥之靈（美洲虎頭骨圖騰）"
     },
 
     {

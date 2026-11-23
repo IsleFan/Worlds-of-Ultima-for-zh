@@ -12,11 +12,11 @@ dlg_txt	33:d1544758414eacc9	intanya_quiz_1	吉米的筆記本是什麼材質的�
 dlg_txt	33:5636b3522fe62161	intanya_quiz_2	你在夢中見到的鳥兒長著什麼樣的眼睛？（手冊第 6 頁）\n提示：{kw:爬蟲類(Reptilian)}：
 dlg_txt	33:e37e5ddfb1a7c231	intanya_quiz_3	你在夢中究竟遺失了什麼？（手冊第 6 頁）\n提示：{kw:記憶(Memory)}：
 dlg_txt	33:1dae3edbf0f4c516	intanya_quiz_4	你在夢中把什麼當成可靠的老朋友？（手冊第 6 頁）\n提示：{kw:小刀(Knife)}：
-dlg_txt	33:1b3cf0dcc3cea0f8	intanya_quiz_5	「拉夫金教授認為這座山谷宛如什麼？」（手冊第 24 頁）\n提示：{kw:時光膠囊(Time Capsule)}：
-dlg_txt	33:b130a51982a24a35	intanya_quiz_6	拉夫金說各部族之間經常發生什麼事？（手冊第 25 頁）\n提示：{kw:衝突(Clashes)}：
+dlg_txt	33:1b3cf0dcc3cea0f8	intanya_quiz_5	「瑞弗金教授認為這座山谷宛如什麼？」（手冊第 24 頁）\n提示：{kw:時光膠囊(Time Capsule)}：
+dlg_txt	33:b130a51982a24a35	intanya_quiz_6	瑞弗金說各部族之間經常發生什麼事？（手冊第 25 頁）\n提示：{kw:衝突(Clashes)}：
 dlg_txt	33:3321a74f903cb66f	intanya_quiz_7	哪一支探險隊歸來了？（手冊第 40 頁）\n提示：{kw:狂野之河(Wild River)}：
 dlg_txt	33:25fd7a27cff01758	intanya_quiz_8	《終極冒險雜誌》封面上畫的是誰？（手冊第 1 頁）\n提示：{kw:科阿特利奎(Coatlicue)}：
-dlg_txt	33:4f3f89d3d586342a	intanya_quiz_9	拉夫金筆記中第一個討論的部族是哪一個？（手冊第 25 頁）\n提示：{kw:納瓦特拉(Nahuatla)}：
+dlg_txt	33:4f3f89d3d586342a	intanya_quiz_9	瑞弗金筆記中第一個討論的部族是哪一個？（手冊第 25 頁）\n提示：{kw:納瓦特拉(Nahuatla)}：
 dlg_txt	33:65c473ab19eb04d1	intanya_quiz_fail_1	薩滿露出了憂傷的神色。「印坦亞看出$P的記憶尚未完全恢復。$P必須回去繼續沉睡療養。」
 dlg_txt	33:9efc308aca4d945f	intanya_quiz_fail_2	\n他朝你搧來燃燒線香的煙霧，黑暗隨即再次籠罩了你。
 
@@ -103,7 +103,7 @@ ui	1:Parrot	se_npc_parrot	鸚鵡
 ui	1:Paxaptamac	se_npc_paxaptamac	帕薩普塔馬克
 ui	1:Pever	se_npc_pever	佩弗
 ui	1:Pindiro	se_npc_pindiro	平迪羅
-ui	1:Rafkin	se_npc_rafkin	拉夫金
+ui	1:Rafkin	se_npc_rafkin	瑞弗金
 ui	1:Sahree	se_npc_sahree	莎麗
 ui	1:Sakkhra	se_npc_sakkhra	薩克拉
 ui	1:Seggalion	se_npc_seggalion	賽加利昂
@@ -224,7 +224,7 @@ obj_name	crystal	se_look_crystal	水晶
 obj_name	crystals	se_look_crystals	水晶
 obj_name	cushion	se_look_cushion	坐墊
 obj_name	dancer	se_look_dancer	舞者
-obj_name	dark moonstone	se_look_dark_moonstone	暗月光石
+obj_name	dark moonstone	se_look_dark_moonstone	暗月之石
 obj_name	darkness	se_look_darkness	黑暗
 obj_name	dead allosaurus	se_look_dead_allosaurus	死亡的異特龍
 obj_name	dead ankylosaurus	se_look_dead_ankylosaurus	死亡的甲龍
@@ -353,7 +353,7 @@ obj_name	metal hammer	se_look_metal_hammer	鐵鎚
 obj_name	metal head	se_look_metal_head	金屬頭顱
 obj_name	modern man	se_look_modern_man	現代男子
 obj_name	modern rifle	se_look_modern_rifle	現代步槍
-obj_name	moonstone	se_look_moonstone	月光石
+obj_name	moonstone	se_look_moonstone	月之石
 obj_name	mortar	se_look_mortar	研缽
 obj_name	myrmidex drone	se_look_myrmidex_drone	蟻人工蟻
 obj_name	neanderthal	se_look_neanderthal	尼安德塔人
@@ -473,8 +473,8 @@ obj_name	tortilla\s	se_look_tortilla_s	玉米餅
 obj_name	tortilla	se_look_tortilla	玉米餅
 obj_name	tortillas	se_look_tortillas	玉米餅
 obj_name	totem of aphazz	se_look_totem_of_aphazz	阿法茲圖騰
-obj_name	totem of heluzz	se_look_totem_of_heluzz	赫魯茲圖騰
-obj_name	totem of motazz	se_look_totem_of_motazz	莫塔茲圖騰
+obj_name	totem of heluzz	se_look_totem_of_heluzz	海路茲圖騰
+obj_name	totem of motazz	se_look_totem_of_motazz	摩塔茲圖騰
 obj_name	trap door	se_look_trap_door	活板門
 obj_name	tree branch\es	se_look_tree_branch_es	樹枝
 obj_name	tree branch	se_look_tree_branch	樹枝

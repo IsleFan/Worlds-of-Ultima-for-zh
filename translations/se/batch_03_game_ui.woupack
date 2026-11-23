@@ -99,10 +99,10 @@ ui_h	3:80a5f444360f122f	se_ui_089	特里奧洛喚出光芒。
 ui_h	3:a598276a718dbb2e	se_ui_090	特里奧洛靈魂出竅，從高空俯瞰隊伍周遭！
 ui_h	3:1cff374f54d9d13a	se_ui_091	無法獲得協助。
 ui_h	3:4137e6f70b45011c	se_ui_092	祝禱呼喚：
-ui_h	3:2a7c13386bf7d64e	se_ui_093	赫魯茲！
+ui_h	3:2a7c13386bf7d64e	se_ui_093	海路茲！
 ui_h	3:437fc0731ce6d162	se_ui_094	阿法茲！
-ui_h	3:bf0bcbb1b990deb4	se_ui_095	莫塔茲！
-ui_h	3:a58b2900efb38407	se_ui_096	莫塔茲只援助
+ui_h	3:bf0bcbb1b990deb4	se_ui_095	摩塔茲！
+ui_h	3:a58b2900efb38407	se_ui_096	摩塔茲只援助
 ui_h	3:851e618078a263ff	se_ui_097	身處生死搏鬥之人。
 ui_h	3:ed733b984677b92f	se_ui_098	獻祭遭到拒絕。
 ui_h	3:057a19d3bf582280	se_ui_099	嗝！
@@ -247,7 +247,7 @@ ui_h	3:bc68c464e20bd204	se_ui_237	%s不需要治療。
 ui_h	3:e57ed9c16ef3aeab	se_ui_238	你將一顆寶石放進機器裡。
 ui_h	3:d87c2453efd8297e	se_ui_239	你身上沒有任何寶石。
 ui_h	3:bccc84e0be3c965b	se_ui_240	這裡空間不足，無法攤開獸皮。
-ui_h	3:9ec060d39c233471	se_ui_241	拉夫金
+ui_h	3:9ec060d39c233471	se_ui_241	瑞弗金
 ui_h	3:24a4d228129f6ea8	se_ui_242	約翰
 ui_h	3:a787f16b38e0fb64	se_ui_243	辨認出其中含有硝酸鉀，
 ui_h	3:4a9197ff17e1cf8a	se_ui_244	於是你從晶體上刮下了一些。

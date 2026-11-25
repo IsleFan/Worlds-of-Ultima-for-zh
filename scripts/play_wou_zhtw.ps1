@@ -49,9 +49,23 @@ param(
     [ValidateSet("", "u7", "classic")]
     [string]$ControlScheme = "",
 
+    [bool]$U7Drag = $true,
+
+    [bool]$U7AutoWalk = $true,
+
+    [bool]$U7DblClick = $true,
+
+    [string]$TitleFontPath = "",
+
     [switch]$DirectGame,
 
     [switch]$BackupSaves,
+
+    [bool]$CheatDebugKeys = $false,
+
+    [bool]$CheatGodMode = $false,
+
+    [bool]$CheatNoClip = $false,
 
     [string]$GameDir = "",
 
@@ -110,39 +124,86 @@ if (Test-Path $UserCfgPath) {
     }
 }
 
+# Resolve per-game settings block from config/user_settings.json (supports v2 per-game and v1 flat)
+$GameCfg = $null
+if ($UserCfg) {
+    if ($UserCfg.PSObject.Properties["games"] -and $UserCfg.games -and $UserCfg.games.PSObject.Properties[$Game]) {
+        $GameCfg = $UserCfg.games.$Game
+    } else {
+        $GameCfg = $UserCfg
+    }
+}
+
 # Apply user_settings.json defaults (explicit CLI parameters always win)
+if (!$PSBoundParameters.ContainsKey("Mode") -and $GameCfg -and $GameCfg.PSObject.Properties["mode"] -and ![string]::IsNullOrWhiteSpace([string]$GameCfg.mode)) {
+    $m = ([string]$GameCfg.mode).ToLowerInvariant()
+    if ($m -eq "zh" -or $m -eq "en") { $Mode = $m }
+}
 if ([string]::IsNullOrWhiteSpace($Scale)) {
-    if ($UserCfg -and $UserCfg.PSObject.Properties["scale"] -and ![string]::IsNullOrWhiteSpace([string]$UserCfg.scale)) {
-        $Scale = [string]$UserCfg.scale
+    if ($GameCfg -and $GameCfg.PSObject.Properties["scale"] -and ![string]::IsNullOrWhiteSpace([string]$GameCfg.scale)) {
+        $Scale = [string]$GameCfg.scale
     } else {
         $Scale = "4x"
     }
 }
-if ($Width -le 0 -and $UserCfg -and $UserCfg.PSObject.Properties["window_width"]) {
-    $Width = [int]$UserCfg.window_width
+if ($Width -le 0 -and $GameCfg -and $GameCfg.PSObject.Properties["window_width"]) {
+    $Width = [int]$GameCfg.window_width
 }
-if ($Height -le 0 -and $UserCfg -and $UserCfg.PSObject.Properties["window_height"]) {
-    $Height = [int]$UserCfg.window_height
+if ($Height -le 0 -and $GameCfg -and $GameCfg.PSObject.Properties["window_height"]) {
+    $Height = [int]$GameCfg.window_height
 }
 $UseFullscreen = [bool]$Fullscreen
-if (!$PSBoundParameters.ContainsKey("Fullscreen") -and $UserCfg -and $UserCfg.PSObject.Properties["fullscreen"]) {
-    $UseFullscreen = [bool]$UserCfg.fullscreen
+if (!$PSBoundParameters.ContainsKey("Fullscreen") -and $GameCfg -and $GameCfg.PSObject.Properties["fullscreen"]) {
+    $UseFullscreen = [bool]$GameCfg.fullscreen
 }
-if (!$PSBoundParameters.ContainsKey("HudLabels") -and $UserCfg -and $UserCfg.PSObject.Properties["hud_labels"]) {
-    $HudLabels = [bool]$UserCfg.hud_labels
+if (!$PSBoundParameters.ContainsKey("HudLabels") -and $GameCfg -and $GameCfg.PSObject.Properties["hud_labels"]) {
+    $HudLabels = [bool]$GameCfg.hud_labels
 }
-if (!$PSBoundParameters.ContainsKey("DisableIme") -and $UserCfg -and $UserCfg.PSObject.Properties["disable_ime_on_start"]) {
-    $DisableIme = [bool]$UserCfg.disable_ime_on_start
+if (!$PSBoundParameters.ContainsKey("DisableIme") -and $GameCfg -and $GameCfg.PSObject.Properties["disable_ime_on_start"]) {
+    $DisableIme = [bool]$GameCfg.disable_ime_on_start
 }
 if ([string]::IsNullOrWhiteSpace($ControlScheme)) {
-    if ($UserCfg -and $UserCfg.PSObject.Properties["control_scheme"] -and ![string]::IsNullOrWhiteSpace([string]$UserCfg.control_scheme)) {
-        $ControlScheme = ([string]$UserCfg.control_scheme).ToLowerInvariant()
+    if ($GameCfg -and $GameCfg.PSObject.Properties["control_scheme"] -and ![string]::IsNullOrWhiteSpace([string]$GameCfg.control_scheme)) {
+        $ControlScheme = ([string]$GameCfg.control_scheme).ToLowerInvariant()
     } else {
         $ControlScheme = "u7"
     }
 }
 if ($ControlScheme -ne "u7" -and $ControlScheme -ne "classic") {
     $ControlScheme = "u7"
+}
+if (!$PSBoundParameters.ContainsKey("U7Drag") -and $GameCfg -and $GameCfg.PSObject.Properties["u7_drag"]) {
+    $U7Drag = [bool]$GameCfg.u7_drag
+}
+if (!$PSBoundParameters.ContainsKey("U7AutoWalk") -and $GameCfg -and $GameCfg.PSObject.Properties["u7_autowalk"]) {
+    $U7AutoWalk = [bool]$GameCfg.u7_autowalk
+}
+if (!$PSBoundParameters.ContainsKey("U7DblClick") -and $GameCfg -and $GameCfg.PSObject.Properties["u7_dblclick"]) {
+    $U7DblClick = [bool]$GameCfg.u7_dblclick
+}
+if (!$PSBoundParameters.ContainsKey("DirectGame") -and $GameCfg -and $GameCfg.PSObject.Properties["direct_game"] -and [bool]$GameCfg.direct_game) {
+    $DirectGame = $true
+}
+if (!$PSBoundParameters.ContainsKey("BackupSaves") -and $GameCfg -and $GameCfg.PSObject.Properties["backup_saves"] -and [bool]$GameCfg.backup_saves) {
+    $BackupSaves = $true
+}
+if (!$PSBoundParameters.ContainsKey("CheatDebugKeys") -and $GameCfg -and $GameCfg.PSObject.Properties["cheat_debug_keys"]) {
+    $CheatDebugKeys = [bool]$GameCfg.cheat_debug_keys
+}
+if (!$PSBoundParameters.ContainsKey("CheatGodMode") -and $GameCfg -and $GameCfg.PSObject.Properties["cheat_god_mode"]) {
+    $CheatGodMode = [bool]$GameCfg.cheat_god_mode
+}
+if (!$PSBoundParameters.ContainsKey("CheatNoClip") -and $GameCfg -and $GameCfg.PSObject.Properties["cheat_noclip"]) {
+    $CheatNoClip = [bool]$GameCfg.cheat_noclip
+}
+if ([string]::IsNullOrWhiteSpace($GameDir) -and $GameCfg -and $GameCfg.PSObject.Properties["game_dir"] -and ![string]::IsNullOrWhiteSpace([string]$GameCfg.game_dir)) {
+    $GameDir = [string]$GameCfg.game_dir
+}
+if ([string]::IsNullOrWhiteSpace($FontPath) -and $GameCfg -and $GameCfg.PSObject.Properties["font_path"] -and ![string]::IsNullOrWhiteSpace([string]$GameCfg.font_path)) {
+    $FontPath = [string]$GameCfg.font_path
+}
+if ([string]::IsNullOrWhiteSpace($TitleFontPath) -and $GameCfg -and $GameCfg.PSObject.Properties["title_font_path"] -and ![string]::IsNullOrWhiteSpace([string]$GameCfg.title_font_path)) {
+    $TitleFontPath = [string]$GameCfg.title_font_path
 }
 
 # 2. Resolve GOG game directory
@@ -161,11 +222,6 @@ if ([string]::IsNullOrWhiteSpace($GameDir)) {
         "C:\GOG Games\Martian Dreams"
     }
     if (Test-Path $DefaultGog) { $GameDir = $DefaultGog }
-}
-if ([string]::IsNullOrWhiteSpace($GameDir) -or !(Test-Path $GameDir)) {
-    Write-Host "[ERROR] GOG directory not found for $($Info.title)." -ForegroundColor Red
-    Write-Host "Copy config\local.example.json to config\local.json and set gog_${Game}_dir, or pass -GameDir."
-    exit 2
 }
 
 # 3. Resolve patched DOSBox-X executable
@@ -207,12 +263,17 @@ if ([string]::IsNullOrWhiteSpace($WorkDir)) {
     $WorkDir = Join-Path $Root "local\play\$Game"
 }
 $WorkSub = Join-Path $WorkDir $Info.subdir
-$SrcSub  = Join-Path $GameDir $Info.subdir
-if (!(Test-Path $SrcSub)) {
-    Write-Host "[ERROR] Missing $($Info.subdir) subfolder in GOG dir: $SrcSub" -ForegroundColor Red
-    exit 2
-}
-if (!(Test-Path $WorkSub)) {
+if (!(Test-Path (Join-Path $WorkSub $Info.game_exe))) {
+    if ([string]::IsNullOrWhiteSpace($GameDir) -or !(Test-Path $GameDir)) {
+        Write-Host "[ERROR] GOG directory not found for $($Info.title)." -ForegroundColor Red
+        Write-Host "Use the Launcher Settings page, or copy config\local.example.json to config\local.json and set gog_${Game}_dir."
+        exit 2
+    }
+    $SrcSub = Join-Path $GameDir $Info.subdir
+    if (!(Test-Path $SrcSub)) {
+        Write-Host "[ERROR] Missing $($Info.subdir) subfolder in GOG dir: $SrcSub" -ForegroundColor Red
+        exit 2
+    }
     Write-Host "[INIT] Creating clean isolated player copy (original GOG dir untouched): $WorkDir" -ForegroundColor Cyan
     New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
     Copy-Item -Path $SrcSub -Destination $WorkSub -Recurse -Force
@@ -314,6 +375,17 @@ $env:WOU_ZH_PACK_MD     = $PackMd
 $env:WOU_ZH_HUD_LABELS     = if ($HudLabels) { "1" } else { "0" }
 $env:WOU_ZH_DISABLE_IME    = if ($DisableIme) { "1" } else { "0" }
 $env:WOU_ZH_CONTROL_SCHEME = $ControlScheme
+$env:WOU_ZH_U7_DRAG          = if ($U7Drag) { "1" } else { "0" }
+$env:WOU_ZH_U7_AUTOWALK      = if ($U7AutoWalk) { "1" } else { "0" }
+$env:WOU_ZH_U7_DBLCLICK      = if ($U7DblClick) { "1" } else { "0" }
+$env:WOU_ZH_CHEAT_DEBUG_KEYS = if ($CheatDebugKeys) { "1" } else { "0" }
+$env:WOU_ZH_CHEAT_GOD_MODE   = if ($CheatGodMode) { "1" } else { "0" }
+$env:WOU_ZH_CHEAT_NOCLIP     = if ($CheatNoClip) { "1" } else { "0" }
+if (![string]::IsNullOrWhiteSpace($TitleFontPath) -and (Test-Path $TitleFontPath)) {
+    $env:WOU_ZH_TITLE_FONT = $TitleFontPath
+} elseif (Test-Path Env:WOU_ZH_TITLE_FONT) {
+    Remove-Item Env:WOU_ZH_TITLE_FONT
+}
 $env:WOU_ZH_LOG            = $WouLogPath
 $env:WOU_ZH_RAW_CAPTURE    = "0"
 

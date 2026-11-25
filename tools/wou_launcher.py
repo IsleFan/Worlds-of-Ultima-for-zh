@@ -1,0 +1,1513 @@
+"""Worlds of Ultima Traditional Chinese Front-Page Launcher & Per-Game Settings UI.
+
+Inspired by the Ultima Underworld Traditional Chinese launcher front page:
+  - Front page with side-by-side cards for The Savage Empire (SE) and Martian Dreams (MD)
+  - Independent Settings page for each game (paths, TTF font with live preview, display,
+    U7 mouse controls, drag, auto-walk, double-click, HUD labels, IME, save backup)
+  - Persists settings to gitignored config/user_settings.json (schema v2, per-game)
+  - Launches games via scripts/play_wou_zhtw.ps1 (0-byte modification to GOG originals)
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import threading
+import webbrowser
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+LOCAL_CFG_PATH = ROOT / "config" / "local.json"
+USER_CFG_PATH = ROOT / "config" / "user_settings.json"
+PLAY_SCRIPT = ROOT / "scripts" / "play_wou_zhtw.ps1"
+README_PATH = ROOT / "README.md"
+
+LAUNCHER_VERSION = "v1.0.0-beta.1"
+ISSUES_URL = "https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/issues"
+
+# Palette matching Ultima Underworld zh-TW front page
+BG = "#15110D"
+PANEL = "#211B15"
+PANEL_HOVER = "#2E261E"
+INPUT_BG = "#1A1510"
+GOLD = "#E2BE6A"
+DIM_GOLD = "#6E5A3A"
+TEXT = "#E8E0D0"
+GREY = "#9A9184"
+OK_GREEN = "#7CC47F"
+WARN_AMBER = "#D08A6A"
+BTN_BG = "#2A221A"
+BTN_PRIMARY_BG = "#7A5B22"
+BTN_PRIMARY_HOVER = "#96722E"
+
+GAME_META: dict[str, dict[str, Any]] = {
+    "se": {
+        "id": "se",
+        "name": "創世紀外傳：洪荒帝國",
+        "subtitle": "Worlds of Ultima: The Savage Empire",
+        "subdir": "SAVAGE",
+        "game_exe": "GAME.EXE",
+        "game_sha256": "19d1b76efdd14b70122d99b74243e37456602a34f8123644a37c2f0ef0ff2122",
+        "launch_exe": "SAVAGE.EXE",
+        "launch_sha256": "764e75a02eb904b5a954706e6fb02c61f29d7f248e8f6dfcc6cbce3be3d5a90e",
+        "local_dir_key": "gog_se_dir",
+        "default_gog": r"C:\GOG Games\The Savage Empire",
+        "badge_color": "#5C4324",
+        "accent_color": "#C99642",
+        "tagline": "失落伊歐登山谷 · 十一原始部族 · 恐龍與科特爾古文明",
+        "preview_sample": "印坦亞說：「聖者，歡迎來到伊歐登山谷！團結各部族對抗蟻人吧。」",
+        "hud_desc": "左下角 9 個石雕指令圖示底緣加上高解析繁中微標籤與快捷鍵提示",
+        "has_title_font": False,
+        "cheat_notes": (
+            "原版官方密技（開啟上方開關後即可直接於遊戲內使用）：\n"
+            "• 找同伴「特里奧洛（Triolo）」對話輸入 cheat → 領任務物品，輸入 Other 開啟秘密作弊選單（生出任意物品／修改旗標）\n"
+            "• Alt+213 顯示時間座標＋俯瞰大範圍地圖　• Alt+214 任意座標傳送　• Alt+215 時間快轉 1 小時\n"
+            "• Alt+222 切換穿牆模式　• Alt+224 傳送至指定 NPC 身旁　• Alt+242 檢視／修改對話旗標"
+        ),
+    },
+    "md": {
+        "id": "md",
+        "name": "創世紀外傳 2：火星之旅",
+        "subtitle": "Worlds of Ultima: Martian Dreams",
+        "subdir": "MARTIAN",
+        "game_exe": "GAME.EXE",
+        "game_sha256": "c96758de1fb64ed223ca818762c82039d9420adca1a9d6a06a95ee9c515df8f3",
+        "launch_exe": "MARTIAN.EXE",
+        "launch_sha256": "15e781a05d2db61cfc72e6ae5c8d84e16767efd6c0300b2bded69d444828c38c",
+        "local_dir_key": "gog_md_dir",
+        "default_gog": r"C:\GOG Games\Martian Dreams",
+        "badge_color": "#4F271E",
+        "accent_color": "#C96A42",
+        "tagline": "1893 維多利亞蒸汽龐克 · 火星運河 · 歷史名流與夢境",
+        "preview_sample": "奈莉·布萊說：「聖者，特斯拉與佛洛伊德都在運河彼端等著我們！」",
+        "hud_desc": "左下角 8 支黃銅拉桿直式英文無縫替換為高解析直式繁體中文與提示",
+        "has_title_font": True,
+        "cheat_notes": (
+            "原版官方密技（開啟上方開關後即可直接於遊戲內按 Alt + 數字鍵盤使用）：\n"
+            "• Alt+213 顯示時間座標＋俯瞰大範圍地圖　• Alt+214 任意座標傳送　• Alt+215 時間快轉 1 小時\n"
+            "• Alt+222 切換穿牆模式　• Alt+223 傳送至指定 NPC 身旁　• Alt+242 檢視／修改對話旗標\n"
+            "• Alt+243 遠端與任意 NPC 交談　• Alt+250 直接生出任意物品　• Alt+251 全隊體力瞬間補滿"
+        ),
+    },
+}
+
+DEFAULT_GAME_SETTINGS: dict[str, Any] = {
+    "game_dir": "",
+    "font_path": "",
+    "title_font_path": "",
+    "mode": "zh",
+    "scale": "4x",
+    "window_width": 0,
+    "window_height": 0,
+    "fullscreen": False,
+    "hud_labels": True,
+    "disable_ime_on_start": True,
+    "control_scheme": "u7",
+    "u7_drag": True,
+    "u7_autowalk": True,
+    "u7_dblclick": True,
+    "direct_game": False,
+    "backup_saves": False,
+    "cheat_debug_keys": False,
+    "cheat_god_mode": False,
+    "cheat_noclip": False,
+}
+
+
+def load_json_file(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def load_settings(
+    user_cfg_path: Path = USER_CFG_PATH,
+    local_cfg_path: Path = LOCAL_CFG_PATH,
+) -> dict[str, dict[str, Any]]:
+    """Load merged per-game settings (v2 schema, backward-compatible with flat v1 & local.json)."""
+    user_raw = load_json_file(user_cfg_path)
+    local_raw = load_json_file(local_cfg_path)
+
+    games_out: dict[str, dict[str, Any]] = {}
+    for gid in ("se", "md"):
+        cfg = copy.deepcopy(DEFAULT_GAME_SETTINGS)
+        if isinstance(user_raw.get("games"), dict):
+            gblock = user_raw["games"].get(gid, {})
+            if isinstance(gblock, dict):
+                for k in cfg:
+                    if k in gblock:
+                        cfg[k] = gblock[k]
+        else:
+            # Backward-compatible flat v1 user_settings.json
+            for k in cfg:
+                if k in user_raw:
+                    cfg[k] = user_raw[k]
+
+        # Fill empty paths from config/local.json defaults for display convenience
+        if not cfg["game_dir"]:
+            lkey = GAME_META[gid]["local_dir_key"]
+            if local_raw.get(lkey):
+                cfg["game_dir"] = str(local_raw[lkey])
+        if not cfg["font_path"]:
+            if local_raw.get("font_path"):
+                cfg["font_path"] = str(local_raw["font_path"])
+            else:
+                bundled = ROOT / "fonts" / "jf-openhuninn-2.1.ttf"
+                if bundled.exists():
+                    cfg["font_path"] = str(bundled)
+
+        if not GAME_META[gid]["has_title_font"]:
+            cfg.pop("title_font_path", None)
+        games_out[gid] = cfg
+    return games_out
+
+
+def save_settings(
+    games_cfg: dict[str, dict[str, Any]],
+    user_cfg_path: Path = USER_CFG_PATH,
+) -> None:
+    """Persist per-game settings in v2 schema to config/user_settings.json."""
+    payload = {
+        "schema_version": 2,
+        "games": {
+            "se": copy.deepcopy(games_cfg["se"]),
+            "md": copy.deepcopy(games_cfg["md"]),
+        },
+    }
+    user_cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    user_cfg_path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest().lower()
+
+
+def probe_game_dir(gid: str, game_dir: str) -> tuple[bool, str, str]:
+    """Validate a GOG game directory (or existing isolated play copy).
+
+    Returns (is_ready, status_text, resolved_path_display).
+    """
+    meta = GAME_META[gid]
+    candidates: list[Path] = []
+    if game_dir:
+        p = Path(game_dir)
+        candidates.append(p)
+        if p.name.upper() == meta["subdir"]:
+            candidates.append(p.parent)
+
+    for base in candidates:
+        sub = base / meta["subdir"]
+        exe = sub / meta["game_exe"]
+        if exe.exists():
+            actual = sha256_file(exe)
+            if actual == meta["game_sha256"]:
+                return True, "GOG 原版已驗證（SHA-256 吻合）", str(base)
+            return True, "已找到遊戲（非 GOG 標準雜湊，將回退英文）", str(base)
+
+    # Check if an already-initialized isolated player copy exists under local/play/{gid}
+    work_sub = ROOT / "local" / "play" / gid / meta["subdir"]
+    work_exe = work_sub / meta["game_exe"]
+    if work_exe.exists():
+        actual = sha256_file(work_exe)
+        if actual == meta["game_sha256"]:
+            return True, "已就緒（本機隔離工作副本已驗證）", str(work_sub.parent)
+
+    if game_dir:
+        return False, f"找不到 {meta['subdir']}\\{meta['game_exe']}，請點「設定」重新指定", game_dir
+    return False, "尚未設定遊戲資料夾：請點「設定」選擇 GOG 安裝目錄", ""
+
+
+def summarize_game_cfg(cfg: dict[str, Any]) -> str:
+    mode_s = "繁體中文" if cfg.get("mode", "zh") == "zh" else "原版英文"
+    scale_s = "全螢幕" if cfg.get("fullscreen") else str(cfg.get("scale", "4x"))
+    if cfg.get("control_scheme", "u7") == "u7":
+        sub = []
+        if cfg.get("u7_drag", True):
+            sub.append("拖曳")
+        if cfg.get("u7_autowalk", True):
+            sub.append("自動走近")
+        if cfg.get("u7_dblclick", True):
+            sub.append("雙擊")
+        ctrl_s = "U7滑鼠(" + ("/".join(sub) if sub else "基本") + ")"
+    else:
+        ctrl_s = "經典滑鼠"
+    hud_s = "HUD標籤:開" if cfg.get("hud_labels", True) else "HUD標籤:關"
+    cheats = []
+    if cfg.get("cheat_debug_keys"):
+        cheats.append("官方密技")
+    if cfg.get("cheat_god_mode"):
+        cheats.append("無敵")
+    if cfg.get("cheat_noclip"):
+        cheats.append("穿牆")
+    cheat_s = (" · 密技:" + "/".join(cheats)) if cheats else ""
+    return f"{mode_s} · {scale_s} · {ctrl_s} · {hud_s}{cheat_s}"
+
+
+def build_launch_command(gid: str, cfg: dict[str, Any]) -> list[str]:
+    """Build PowerShell CLI invocation for scripts/play_wou_zhtw.ps1."""
+    cmd = [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(PLAY_SCRIPT),
+        "-Game",
+        gid,
+        "-Mode",
+        str(cfg.get("mode", "zh")),
+        "-Scale",
+        str(cfg.get("scale", "4x")),
+        "-ControlScheme",
+        str(cfg.get("control_scheme", "u7")),
+        f"-HudLabels:${'true' if cfg.get('hud_labels', True) else 'false'}",
+        f"-DisableIme:${'true' if cfg.get('disable_ime_on_start', True) else 'false'}",
+        f"-U7Drag:${'true' if cfg.get('u7_drag', True) else 'false'}",
+        f"-U7AutoWalk:${'true' if cfg.get('u7_autowalk', True) else 'false'}",
+        f"-U7DblClick:${'true' if cfg.get('u7_dblclick', True) else 'false'}",
+        f"-CheatDebugKeys:${'true' if cfg.get('cheat_debug_keys', False) else 'false'}",
+        f"-CheatGodMode:${'true' if cfg.get('cheat_god_mode', False) else 'false'}",
+        f"-CheatNoClip:${'true' if cfg.get('cheat_noclip', False) else 'false'}",
+    ]
+    if cfg.get("fullscreen"):
+        cmd.append("-Fullscreen")
+    if cfg.get("direct_game"):
+        cmd.append("-DirectGame")
+    if cfg.get("backup_saves"):
+        cmd.append("-BackupSaves")
+
+    game_dir = str(cfg.get("game_dir", "")).strip()
+    if game_dir:
+        p = Path(game_dir)
+        if p.name.upper() == GAME_META[gid]["subdir"] and (p / GAME_META[gid]["game_exe"]).exists():
+            game_dir = str(p.parent)
+        cmd.extend(["-GameDir", game_dir])
+
+    font_path = str(cfg.get("font_path", "")).strip()
+    if font_path:
+        cmd.extend(["-FontPath", font_path])
+
+    title_font = str(cfg.get("title_font_path", "")).strip()
+    if title_font and GAME_META[gid]["has_title_font"]:
+        cmd.extend(["-TitleFontPath", title_font])
+
+    return cmd
+
+
+def discover_system_fonts(current_font: str = "") -> list[str]:
+    """Find common Traditional Chinese TTF/OTF/TTC fonts on the local system."""
+    found: list[str] = []
+    seen: set[str] = set()
+
+    def add(p: Path) -> None:
+        if p.exists() and p.is_file():
+            key = str(p.resolve()).lower()
+            if key not in seen:
+                seen.add(key)
+                found.append(str(p))
+
+    if current_font:
+        add(Path(current_font))
+
+    # Project bundled fonts folder
+    fonts_dir = ROOT / "fonts"
+    if fonts_dir.exists():
+        for ext in ("*.ttf", "*.otf", "*.ttc"):
+            for p in sorted(fonts_dir.glob(ext)):
+                add(p)
+
+    # Common Windows Traditional Chinese fonts
+    win_fonts = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "Fonts"
+    if win_fonts.exists():
+        for name in (
+            "NotoSansTC-VF.ttf",
+            "NotoSerifTC-VF.ttf",
+            "msjh.ttc",
+            "msjhbd.ttc",
+            "kaiu.ttf",
+            "mingliu.ttc",
+        ):
+            add(win_fonts / name)
+
+    return found
+
+
+def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+
+    try:
+        from PIL import Image, ImageDraw, ImageFont, ImageTk  # type: ignore
+
+        HAS_PIL = True
+    except ImportError:
+        HAS_PIL = False
+
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            pass
+
+    class WouLauncherApp(tk.Tk):
+        def __init__(self) -> None:
+            super().__init__()
+            self.title("創世紀外傳 繁體中文版 — 啟動器與設定")
+            self.configure(bg=BG)
+            self.minsize(1040, 700)
+            self.geometry("1220x790")
+            if headless_test:
+                self.withdraw()
+
+            self.settings = load_settings()
+            self.selected_game = "se"
+            self.current_page = "home"
+            self.playing = False
+            self._preview_img_ref = None  # keep PhotoImage alive
+            self._card_refs: dict[str, dict[str, Any]] = {}
+
+            self._configure_styles()
+
+            self.container = tk.Frame(self, bg=BG)
+            self.container.pack(fill="both", expand=True)
+
+            self.home_frame = tk.Frame(self.container, bg=BG)
+            self.settings_frames: dict[str, tk.Frame] = {}
+            self.settings_vars: dict[str, dict[str, Any]] = {}
+            self.settings_widgets: dict[str, dict[str, Any]] = {}
+
+            self._build_home_page()
+            for gid in ("se", "md"):
+                self._build_settings_page(gid)
+
+            self.bind("<Escape>", self._on_escape)
+            self.bind("<Left>", lambda _e: self._select_card("se") if self.current_page == "home" else None)
+            self.bind("<Right>", lambda _e: self._select_card("md") if self.current_page == "home" else None)
+            self.bind("<Key-1>", lambda _e: self._select_card("se") if self.current_page == "home" else None)
+            self.bind("<Key-2>", lambda _e: self._select_card("md") if self.current_page == "home" else None)
+            self.bind("<Return>", lambda _e: self._launch_game(self.selected_game) if self.current_page == "home" else None)
+
+            if initial_page in ("se", "md"):
+                self.show_settings(initial_page)
+            else:
+                self.show_home()
+
+        def _configure_styles(self) -> None:
+            style = ttk.Style(self)
+            try:
+                style.theme_use("clam")
+            except Exception:
+                pass
+            style.configure(
+                "Wou.TCombobox",
+                fieldbackground=INPUT_BG,
+                background=BTN_BG,
+                foreground=TEXT,
+                arrowcolor=GOLD,
+                bordercolor=DIM_GOLD,
+                lightcolor=DIM_GOLD,
+                darkcolor=DIM_GOLD,
+            )
+            style.map(
+                "Wou.TCombobox",
+                fieldbackground=[("readonly", INPUT_BG)],
+                foreground=[("readonly", TEXT)],
+            )
+            style.configure(
+                "Wou.Vertical.TScrollbar",
+                background=BTN_BG,
+                troughcolor=BG,
+                bordercolor=DIM_GOLD,
+                arrowcolor=GOLD,
+            )
+
+        # ------------------------------------------------------------------
+        # Front Page (inspired by Ultima Underworld Underworld.exe)
+        # ------------------------------------------------------------------
+        def _build_home_page(self) -> None:
+            header = tk.Frame(self.home_frame, bg=BG)
+            header.pack(fill="x", pady=(26, 10))
+
+            tk.Label(
+                header,
+                text="創世紀外傳 繁體中文版",
+                bg=BG,
+                fg=GOLD,
+                font=("Microsoft JhengHei UI", 26, "bold"),
+            ).pack()
+            tk.Label(
+                header,
+                text=f"Worlds of Ultima: SE ＋ MD　　版本 {LAUNCHER_VERSION}　　選一款遊戲開始或進行個別設定",
+                bg=BG,
+                fg=GREY,
+                font=("Microsoft JhengHei UI", 11),
+            ).pack(pady=(6, 0))
+
+            cards_row = tk.Frame(self.home_frame, bg=BG)
+            cards_row.pack(fill="both", expand=True, padx=36, pady=(14, 10))
+            cards_row.columnconfigure(0, weight=1, uniform="card")
+            cards_row.columnconfigure(1, weight=1, uniform="card")
+            cards_row.rowconfigure(0, weight=1)
+
+            for col, gid in enumerate(("se", "md")):
+                meta = GAME_META[gid]
+                outer = tk.Frame(
+                    cards_row,
+                    bg=DIM_GOLD,
+                    padx=2,
+                    pady=2,
+                    cursor="hand2",
+                )
+                outer.grid(row=0, column=col, sticky="nsew", padx=16, pady=6)
+
+                inner = tk.Frame(outer, bg=PANEL, padx=22, pady=20)
+                inner.pack(fill="both", expand=True)
+
+                # Top emblem banner (auto-sized for High-DPI; never clips tagline text)
+                banner = tk.Frame(
+                    inner,
+                    bg=meta["badge_color"],
+                    highlightthickness=1,
+                    highlightbackground=meta["accent_color"],
+                    padx=14,
+                    pady=18,
+                )
+                banner.pack(fill="x", pady=(0, 14))
+
+                tk.Label(
+                    banner,
+                    text="WORLDS OF ULTIMA",
+                    bg=meta["badge_color"],
+                    fg=GOLD,
+                    font=("Georgia", 11, "bold"),
+                ).pack(pady=(2, 4))
+                tk.Label(
+                    banner,
+                    text=meta["name"],
+                    bg=meta["badge_color"],
+                    fg=TEXT,
+                    font=("Microsoft JhengHei UI", 19, "bold"),
+                ).pack(pady=(2, 4))
+                tk.Label(
+                    banner,
+                    text=meta["subtitle"],
+                    bg=meta["badge_color"],
+                    fg=GOLD,
+                    font=("Georgia", 11, "italic"),
+                ).pack(pady=(0, 8))
+                tagline_lbl = tk.Label(
+                    banner,
+                    text=meta["tagline"],
+                    bg=meta["badge_color"],
+                    fg="#D8CEC0",
+                    font=("Microsoft JhengHei UI", 9),
+                    justify="center",
+                    height=2,
+                    wraplength=460,
+                )
+                tagline_lbl.pack(pady=(2, 2))
+
+                # Status & Path
+                status_lbl = tk.Label(
+                    inner,
+                    text="",
+                    bg=PANEL,
+                    fg=OK_GREEN,
+                    font=("Microsoft JhengHei UI", 10, "bold"),
+                    anchor="w",
+                )
+                status_lbl.pack(fill="x", pady=(2, 2))
+
+                path_lbl = tk.Label(
+                    inner,
+                    text="",
+                    bg=PANEL,
+                    fg=GREY,
+                    font=("Consolas", 9),
+                    anchor="w",
+                    wraplength=460,
+                    justify="left",
+                )
+                path_lbl.pack(fill="x", pady=(0, 8))
+
+                summary_lbl = tk.Label(
+                    inner,
+                    text="",
+                    bg=INPUT_BG,
+                    fg=TEXT,
+                    font=("Microsoft JhengHei UI", 9),
+                    padx=10,
+                    pady=7,
+                    anchor="w",
+                    justify="left",
+                    wraplength=440,
+                    highlightthickness=1,
+                    highlightbackground="#3A2F24",
+                )
+                summary_lbl.pack(fill="x", pady=(2, 16))
+
+                def _sync_card_wrap(e: Any, tl: Any = tagline_lbl, pl: Any = path_lbl, sl: Any = summary_lbl) -> None:
+                    avail = max(240, e.width - 48)
+                    tl.configure(wraplength=max(220, avail - 24))
+                    pl.configure(wraplength=avail)
+                    sl.configure(wraplength=max(220, avail - 20))
+
+                inner.bind("<Configure>", _sync_card_wrap)
+
+                # Buttons row
+                btn_row = tk.Frame(inner, bg=PANEL)
+                btn_row.pack(fill="x", side="bottom")
+                btn_row.columnconfigure(0, weight=3)
+                btn_row.columnconfigure(1, weight=2)
+
+                play_btn = tk.Button(
+                    btn_row,
+                    text="▶  開始遊戲",
+                    bg=BTN_PRIMARY_BG,
+                    fg="#FFF8E8",
+                    activebackground=BTN_PRIMARY_HOVER,
+                    activeforeground="#FFFFFF",
+                    font=("Microsoft JhengHei UI", 12, "bold"),
+                    relief="flat",
+                    bd=0,
+                    pady=10,
+                    cursor="hand2",
+                    command=lambda g=gid: self._launch_game(g),
+                )
+                play_btn.grid(row=0, column=0, sticky="ew", padx=(0, 8))
+
+                cfg_btn = tk.Button(
+                    btn_row,
+                    text="⚙  遊戲設定",
+                    bg=BTN_BG,
+                    fg=GOLD,
+                    activebackground=PANEL_HOVER,
+                    activeforeground=GOLD,
+                    font=("Microsoft JhengHei UI", 11, "bold"),
+                    relief="flat",
+                    bd=0,
+                    pady=10,
+                    highlightthickness=1,
+                    highlightbackground=DIM_GOLD,
+                    cursor="hand2",
+                    command=lambda g=gid: self.show_settings(g),
+                )
+                cfg_btn.grid(row=0, column=1, sticky="ew")
+
+                # Click/hover selection
+                for widget in (outer, inner, banner, status_lbl, path_lbl, summary_lbl):
+                    widget.bind("<Button-1>", lambda _e, g=gid: self._select_card(g))
+                    widget.bind("<Double-Button-1>", lambda _e, g=gid: self._launch_game(g))
+
+                self._card_refs[gid] = {
+                    "outer": outer,
+                    "status_lbl": status_lbl,
+                    "path_lbl": path_lbl,
+                    "summary_lbl": summary_lbl,
+                    "play_btn": play_btn,
+                }
+
+            # Hint & Footer buttons (matching Underworld.exe)
+            tk.Label(
+                self.home_frame,
+                text="滑鼠點選或用 ← → 選擇遊戲，Enter 開始，Esc 結束（兩款遊戲設定各自獨立保存）",
+                bg=BG,
+                fg=GREY,
+                font=("Microsoft JhengHei UI", 9),
+            ).pack(pady=(2, 8))
+
+            footer = tk.Frame(self.home_frame, bg=BG)
+            footer.pack(pady=(0, 22))
+
+            for label, cmd in (
+                ("說明文件", self._open_readme),
+                ("回報問題", lambda: webbrowser.open(ISSUES_URL)),
+                ("結束", self.destroy),
+            ):
+                tk.Button(
+                    footer,
+                    text=label,
+                    bg=BTN_BG,
+                    fg=TEXT,
+                    activebackground=PANEL_HOVER,
+                    activeforeground=GOLD,
+                    font=("Microsoft JhengHei UI", 11),
+                    relief="flat",
+                    width=14,
+                    pady=7,
+                    highlightthickness=1,
+                    highlightbackground=DIM_GOLD,
+                    cursor="hand2",
+                    command=cmd,
+                ).pack(side="left", padx=10)
+
+        def _select_card(self, gid: str) -> None:
+            self.selected_game = gid
+            for k, refs in self._card_refs.items():
+                refs["outer"].configure(bg=GOLD if k == gid else DIM_GOLD)
+
+        def _refresh_home_cards(self) -> None:
+            for gid in ("se", "md"):
+                cfg = self.settings[gid]
+                ready, st_text, resolved = probe_game_dir(gid, str(cfg.get("game_dir", "")))
+                refs = self._card_refs[gid]
+                refs["status_lbl"].configure(
+                    text=("● " + st_text),
+                    fg=OK_GREEN if ready else WARN_AMBER,
+                )
+                disp_path = resolved.replace("\\", "/") if resolved else "尚未指定"
+                refs["path_lbl"].configure(text=f"遊戲位置：{disp_path}")
+                refs["summary_lbl"].configure(text=summarize_game_cfg(cfg))
+            self._select_card(self.selected_game)
+
+        # ------------------------------------------------------------------
+        # Per-Game Settings Page (SE & MD independent pages)
+        # ------------------------------------------------------------------
+        def _build_settings_page(self, gid: str) -> None:
+            meta = GAME_META[gid]
+            other = "md" if gid == "se" else "se"
+            other_short = "火星之旅 (MD)" if other == "md" else "洪荒帝國 (SE)"
+
+            page = tk.Frame(self.container, bg=BG)
+            self.settings_frames[gid] = page
+
+            # Top bar
+            topbar = tk.Frame(page, bg=PANEL, padx=20, pady=12)
+            topbar.pack(fill="x")
+
+            tk.Button(
+                topbar,
+                text="← 返回首頁",
+                bg=BTN_BG,
+                fg=TEXT,
+                activebackground=PANEL_HOVER,
+                activeforeground=GOLD,
+                font=("Microsoft JhengHei UI", 10, "bold"),
+                relief="flat",
+                padx=12,
+                pady=5,
+                highlightthickness=1,
+                highlightbackground=DIM_GOLD,
+                cursor="hand2",
+                command=self.show_home,
+            ).pack(side="left")
+
+            tk.Label(
+                topbar,
+                text=f"⚙  {meta['name']} — 遊戲設定",
+                bg=PANEL,
+                fg=GOLD,
+                font=("Microsoft JhengHei UI", 15, "bold"),
+            ).pack(side="left", padx=18)
+
+            tk.Button(
+                topbar,
+                text=f"切換至 {other_short} 設定 ⇄",
+                bg=BTN_BG,
+                fg=GOLD,
+                activebackground=PANEL_HOVER,
+                activeforeground=GOLD,
+                font=("Microsoft JhengHei UI", 10),
+                relief="flat",
+                padx=12,
+                pady=5,
+                highlightthickness=1,
+                highlightbackground=DIM_GOLD,
+                cursor="hand2",
+                command=lambda o=other: self.show_settings(o),
+            ).pack(side="right")
+
+            # Scrollable body
+            body_wrap = tk.Frame(page, bg=BG)
+            body_wrap.pack(fill="both", expand=True, padx=24, pady=(12, 8))
+
+            canvas = tk.Canvas(body_wrap, bg=BG, highlightthickness=0)
+            vscroll = ttk.Scrollbar(
+                body_wrap,
+                orient="vertical",
+                command=canvas.yview,
+                style="Wou.Vertical.TScrollbar",
+            )
+            inner = tk.Frame(canvas, bg=BG)
+            inner_id = canvas.create_window((0, 0), window=inner, anchor="nw")
+
+            def _on_inner_cfg(_e: Any) -> None:
+                canvas.configure(scrollregion=canvas.bbox("all"))
+
+            def _on_canvas_cfg(e: Any) -> None:
+                canvas.itemconfigure(inner_id, width=e.width)
+
+            inner.bind("<Configure>", _on_inner_cfg)
+            canvas.bind("<Configure>", _on_canvas_cfg)
+            canvas.configure(yscrollcommand=vscroll.set)
+
+            canvas.pack(side="left", fill="both", expand=True)
+            vscroll.pack(side="right", fill="y")
+
+            # Mousewheel scrolling inside settings page
+            def _on_wheel(e: Any) -> None:
+                if self.current_page == gid:
+                    canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+
+            canvas.bind_all("<MouseWheel>", _on_wheel, add="+")
+
+            # Variables
+            v: dict[str, Any] = {
+                "game_dir": tk.StringVar(),
+                "font_path": tk.StringVar(),
+                "title_font_path": tk.StringVar(),
+                "mode": tk.StringVar(),
+                "scale": tk.StringVar(),
+                "fullscreen": tk.BooleanVar(),
+                "hud_labels": tk.BooleanVar(),
+                "control_scheme": tk.StringVar(),
+                "u7_drag": tk.BooleanVar(),
+                "u7_autowalk": tk.BooleanVar(),
+                "u7_dblclick": tk.BooleanVar(),
+                "disable_ime_on_start": tk.BooleanVar(),
+                "direct_game": tk.BooleanVar(),
+                "backup_saves": tk.BooleanVar(),
+                "cheat_debug_keys": tk.BooleanVar(),
+                "cheat_god_mode": tk.BooleanVar(),
+                "cheat_noclip": tk.BooleanVar(),
+            }
+            self.settings_vars[gid] = v
+            widgets: dict[str, Any] = {}
+            self.settings_widgets[gid] = widgets
+
+            # Helper to create a styled section card
+            def make_section(title: str) -> tk.Frame:
+                sec = tk.Frame(
+                    inner,
+                    bg=PANEL,
+                    padx=18,
+                    pady=14,
+                    highlightthickness=1,
+                    highlightbackground=DIM_GOLD,
+                )
+                sec.pack(fill="x", pady=(0, 12))
+                tk.Label(
+                    sec,
+                    text=title,
+                    bg=PANEL,
+                    fg=GOLD,
+                    font=("Microsoft JhengHei UI", 12, "bold"),
+                    anchor="w",
+                ).pack(fill="x", pady=(0, 10))
+                return sec
+
+            # ---- Section 1: Paths & Fonts ----
+            s1 = make_section("一、遊戲路徑與中文字型")
+
+            # Game dir row
+            r_dir = tk.Frame(s1, bg=PANEL)
+            r_dir.pack(fill="x", pady=4)
+            tk.Label(
+                r_dir,
+                text="GOG 原版遊戲資料夾：",
+                bg=PANEL,
+                fg=TEXT,
+                font=("Microsoft JhengHei UI", 10),
+                width=22,
+                anchor="w",
+            ).pack(side="left")
+            tk.Entry(
+                r_dir,
+                textvariable=v["game_dir"],
+                bg=INPUT_BG,
+                fg=TEXT,
+                insertbackground=GOLD,
+                relief="flat",
+                highlightthickness=1,
+                highlightbackground=DIM_GOLD,
+                font=("Consolas", 10),
+            ).pack(side="left", fill="x", expand=True, ipady=4, padx=(0, 8))
+            tk.Button(
+                r_dir,
+                text="瀏覽…",
+                bg=BTN_BG,
+                fg=GOLD,
+                activebackground=PANEL_HOVER,
+                relief="flat",
+                padx=12,
+                pady=4,
+                highlightthickness=1,
+                highlightbackground=DIM_GOLD,
+                cursor="hand2",
+                command=lambda g=gid: self._browse_game_dir(g),
+            ).pack(side="left")
+
+            dir_status = tk.Label(
+                s1,
+                text="",
+                bg=PANEL,
+                fg=GREY,
+                font=("Microsoft JhengHei UI", 9),
+                anchor="w",
+            )
+            dir_status.pack(fill="x", padx=(186, 0), pady=(2, 8))
+            widgets["dir_status"] = dir_status
+            v["game_dir"].trace_add("write", lambda *_a, g=gid: self._update_dir_status(g))
+
+            # Font row
+            r_font = tk.Frame(s1, bg=PANEL)
+            r_font.pack(fill="x", pady=4)
+            tk.Label(
+                r_font,
+                text="中文字型（TTF/OTF）：",
+                bg=PANEL,
+                fg=TEXT,
+                font=("Microsoft JhengHei UI", 10),
+                width=22,
+                anchor="w",
+            ).pack(side="left")
+            font_combo = ttk.Combobox(
+                r_font,
+                textvariable=v["font_path"],
+                values=discover_system_fonts(self.settings[gid].get("font_path", "")),
+                style="Wou.TCombobox",
+                font=("Consolas", 10),
+            )
+            font_combo.pack(side="left", fill="x", expand=True, ipady=2, padx=(0, 8))
+            widgets["font_combo"] = font_combo
+            tk.Button(
+                r_font,
+                text="選擇字型…",
+                bg=BTN_BG,
+                fg=GOLD,
+                activebackground=PANEL_HOVER,
+                relief="flat",
+                padx=12,
+                pady=4,
+                highlightthickness=1,
+                highlightbackground=DIM_GOLD,
+                cursor="hand2",
+                command=lambda g=gid, key="font_path": self._browse_font(g, key),
+            ).pack(side="left")
+
+            # Live TTF font preview box
+            prev_box = tk.Frame(
+                s1,
+                bg="#120E0A",
+                highlightthickness=1,
+                highlightbackground="#3A2F24",
+                padx=12,
+                pady=8,
+            )
+            prev_box.pack(fill="x", padx=(186, 0), pady=(6, 6))
+            prev_lbl = tk.Label(
+                prev_box,
+                text=meta["preview_sample"],
+                bg="#120E0A",
+                fg=TEXT,
+                anchor="w",
+                justify="left",
+            )
+            prev_lbl.pack(fill="x")
+            widgets["font_preview"] = prev_lbl
+            v["font_path"].trace_add("write", lambda *_a, g=gid: self._update_font_preview(g))
+
+            # Optional MD title card font
+            if meta["has_title_font"]:
+                r_tf = tk.Frame(s1, bg=PANEL)
+                r_tf.pack(fill="x", pady=(6, 2))
+                tk.Label(
+                    r_tf,
+                    text="開場字幕卡字型（選填）：",
+                    bg=PANEL,
+                    fg=TEXT,
+                    font=("Microsoft JhengHei UI", 10),
+                    width=22,
+                    anchor="w",
+                ).pack(side="left")
+                tk.Entry(
+                    r_tf,
+                    textvariable=v["title_font_path"],
+                    bg=INPUT_BG,
+                    fg=TEXT,
+                    insertbackground=GOLD,
+                    relief="flat",
+                    highlightthickness=1,
+                    highlightbackground=DIM_GOLD,
+                    font=("Consolas", 10),
+                ).pack(side="left", fill="x", expand=True, ipady=4, padx=(0, 8))
+                tk.Button(
+                    r_tf,
+                    text="選擇字型…",
+                    bg=BTN_BG,
+                    fg=GOLD,
+                    activebackground=PANEL_HOVER,
+                    relief="flat",
+                    padx=12,
+                    pady=4,
+                    highlightthickness=1,
+                    highlightbackground=DIM_GOLD,
+                    cursor="hand2",
+                    command=lambda g=gid, key="title_font_path": self._browse_font(g, key),
+                ).pack(side="left")
+                tk.Label(
+                    s1,
+                    text="留空時自動偵測 Windows 內建 NotoSerifTC-VF（粗體）→ 標楷體 → 細明體，用於 MD 開場 6 張金色默片字幕卡。",
+                    bg=PANEL,
+                    fg=GREY,
+                    font=("Microsoft JhengHei UI", 9),
+                    anchor="w",
+                ).pack(fill="x", padx=(186, 0), pady=(2, 0))
+
+            # ---- Section 2: Display & Language ----
+            s2 = make_section("二、語言與畫面顯示")
+
+            r_lang = tk.Frame(s2, bg=PANEL)
+            r_lang.pack(fill="x", pady=4)
+            tk.Label(
+                r_lang,
+                text="語言模式：",
+                bg=PANEL,
+                fg=TEXT,
+                font=("Microsoft JhengHei UI", 10),
+                width=18,
+                anchor="w",
+            ).pack(side="left")
+            for text_lbl, val in (("繁體中文（高解析字層）", "zh"), ("原版英文（純英文回退）", "en")):
+                tk.Radiobutton(
+                    r_lang,
+                    text=text_lbl,
+                    variable=v["mode"],
+                    value=val,
+                    bg=PANEL,
+                    fg=TEXT,
+                    selectcolor=INPUT_BG,
+                    activebackground=PANEL,
+                    activeforeground=GOLD,
+                    font=("Microsoft JhengHei UI", 10),
+                ).pack(side="left", padx=(0, 20))
+
+            r_scale = tk.Frame(s2, bg=PANEL)
+            r_scale.pack(fill="x", pady=4)
+            tk.Label(
+                r_scale,
+                text="視窗倍率：",
+                bg=PANEL,
+                fg=TEXT,
+                font=("Microsoft JhengHei UI", 10),
+                width=18,
+                anchor="w",
+            ).pack(side="left")
+            for text_lbl, val in (
+                ("2x (640×400)", "2x"),
+                ("3x (960×600)", "3x"),
+                ("4x (1280×800，推薦)", "4x"),
+                ("5x (1600×1000)", "5x"),
+            ):
+                tk.Radiobutton(
+                    r_scale,
+                    text=text_lbl,
+                    variable=v["scale"],
+                    value=val,
+                    bg=PANEL,
+                    fg=TEXT,
+                    selectcolor=INPUT_BG,
+                    activebackground=PANEL,
+                    activeforeground=GOLD,
+                    font=("Microsoft JhengHei UI", 10),
+                ).pack(side="left", padx=(0, 14))
+
+            self._add_checkbox(
+                s2,
+                v["fullscreen"],
+                "全螢幕模式啟動",
+                "以桌面原生解析度全螢幕執行（視窗倍率設定將自動切換為全螢幕等比縮放）。",
+            )
+            self._add_checkbox(
+                s2,
+                v["hud_labels"],
+                "啟用高解析 HUD 中文指令標籤浮層",
+                meta["hud_desc"],
+            )
+
+            # ---- Section 3: Controls & QoL Enhancements ----
+            s3 = make_section("三、滑鼠操作與現代化便利功能")
+
+            r_ctrl = tk.Frame(s3, bg=PANEL)
+            r_ctrl.pack(fill="x", pady=(0, 6))
+            tk.Label(
+                r_ctrl,
+                text="滑鼠操作模式：",
+                bg=PANEL,
+                fg=TEXT,
+                font=("Microsoft JhengHei UI", 10),
+                width=18,
+                anchor="w",
+            ).pack(side="left")
+            for text_lbl, val in (
+                ("Ultima VII 現代滑鼠（右鍵移動/取消、左鍵察看/互動）", "u7"),
+                ("經典 1990 原版滑鼠", "classic"),
+            ):
+                tk.Radiobutton(
+                    r_ctrl,
+                    text=text_lbl,
+                    variable=v["control_scheme"],
+                    value=val,
+                    bg=PANEL,
+                    fg=TEXT,
+                    selectcolor=INPUT_BG,
+                    activebackground=PANEL,
+                    activeforeground=GOLD,
+                    font=("Microsoft JhengHei UI", 10),
+                    command=lambda g=gid: self._sync_u7_sub_state(g),
+                ).pack(side="left", padx=(0, 18))
+
+            u7_sub = tk.Frame(s3, bg=INPUT_BG, padx=14, pady=10, highlightthickness=1, highlightbackground="#3A2F24")
+            u7_sub.pack(fill="x", padx=(12, 0), pady=(2, 8))
+            cb_drag = self._add_checkbox(
+                u7_sub,
+                v["u7_drag"],
+                "滑鼠左鍵拖曳物件（拾取 / 移動 / 交給夥伴 / 丟棄）",
+                "地圖拖曳到角色或右側欄即拾取、拖曳到空地即移動、背包拖曳到地面即丟棄並附高解析虛線標籤。",
+                bg_color=INPUT_BG,
+            )
+            cb_walk = self._add_checkbox(
+                u7_sub,
+                v["u7_autowalk"],
+                "自動走近開門與互動（Auto-Walk）",
+                "非戰鬥狀態下，對遠距離的門、拉桿、物件或友善 NPC 雙擊／拖曳拾取時，自動走到目標旁再執行動作（點擊或 Esc 隨時取消）。",
+                bg_color=INPUT_BG,
+            )
+            cb_dbl = self._add_checkbox(
+                u7_sub,
+                v["u7_dblclick"],
+                "左鍵雙擊智慧交談 / 開門使用 / 裝備",
+                "地圖雙擊友善 NPC 自動交談、雙擊門與物件自動使用（不誤觸攻擊）；背包雙擊食物藥水自動使用、裝備與容器原生穿脫開啟。",
+                bg_color=INPUT_BG,
+            )
+            widgets["u7_sub_checks"] = [cb_drag, cb_walk, cb_dbl]
+
+            self._add_checkbox(
+                s3,
+                v["disable_ime_on_start"],
+                "啟動遊戲時自動切換回英文輸入法（推薦）",
+                "防止注音／倉頡輸入法攔截遊戲快捷鍵；進入 NPC 對話輸入時仍可隨時切換中文輸入法直打關鍵詞。",
+            )
+
+            # ---- Section 4: Launch & Saves ----
+            s4 = make_section("四、啟動流程與存檔管理")
+            self._add_checkbox(
+                s4,
+                v["direct_game"],
+                "略過官方標題主選單，直接載入上次存檔（GAME.EXE）",
+                "開啟後將略過開場動畫與主選單直接進入遊戲（首次建立角色前請先關閉）。",
+            )
+            self._add_checkbox(
+                s4,
+                v["backup_saves"],
+                "每次啟動前自動建立時間戳存檔備份（SAVEGAME_BACKUP）",
+                "原版為單槽存檔，開啟後每次啟動遊戲前自動複製備份至本機隔離資料夾。",
+            )
+
+            r_save_btn = tk.Frame(s4, bg=PANEL)
+            r_save_btn.pack(fill="x", pady=(6, 0))
+            tk.Button(
+                r_save_btn,
+                text="📂 開啟本遊戲隔離存檔資料夾",
+                bg=BTN_BG,
+                fg=TEXT,
+                activebackground=PANEL_HOVER,
+                activeforeground=GOLD,
+                font=("Microsoft JhengHei UI", 10),
+                relief="flat",
+                padx=12,
+                pady=5,
+                highlightthickness=1,
+                highlightbackground=DIM_GOLD,
+                cursor="hand2",
+                command=lambda g=gid: self._open_save_dir(g),
+            ).pack(side="left")
+
+            # ---- Section 5: Cheats (all OFF by default) ----
+            s5 = make_section("五、密技與除錯（預設全部關閉，會影響遊戲難度）")
+            self._add_checkbox(
+                s5,
+                v["cheat_debug_keys"],
+                "啟用原版官方密技模式（解鎖 Alt+數字鍵盤 2xx 指令"
+                + ("與特里奧洛 cheat 選單）" if gid == "se" else "）"),
+                "自動於記憶體開啟原版官方除錯旗標（TalkFlags[1] bit 6），不修改原版執行檔。關閉後會自動清除該旗標。",
+            )
+            self._add_checkbox(
+                s5,
+                v["cheat_god_mode"],
+                "全隊無敵（不扣血、免疫中毒與麻痺）",
+                "持續將存活中的隊伍成員體力維持於上限（含 MD 夢境世界），並自動解除中毒與麻痺狀態，不影響任務與劇情進度。",
+            )
+            self._add_checkbox(
+                s5,
+                v["cheat_noclip"],
+                "穿牆模式（自由穿越地形與牆壁，卡點救援用）",
+                "讓目前操控角色可穿越牆壁與障礙物；建議僅於卡關或快速探索時開啟，正常遊玩請關閉。",
+            )
+            tk.Label(
+                s5,
+                text=meta["cheat_notes"],
+                bg=INPUT_BG,
+                fg="#CFC4B2",
+                font=("Microsoft JhengHei UI", 9),
+                justify="left",
+                anchor="w",
+                padx=12,
+                pady=8,
+                highlightthickness=1,
+                highlightbackground="#3A2F24",
+            ).pack(fill="x", pady=(8, 0))
+
+            # Bottom action bar
+            bot = tk.Frame(page, bg=PANEL, padx=24, pady=12)
+            bot.pack(fill="x")
+
+            tk.Button(
+                bot,
+                text="恢復此遊戲預設值",
+                bg=BTN_BG,
+                fg=WARN_AMBER,
+                activebackground=PANEL_HOVER,
+                font=("Microsoft JhengHei UI", 10),
+                relief="flat",
+                padx=14,
+                pady=7,
+                highlightthickness=1,
+                highlightbackground=DIM_GOLD,
+                cursor="hand2",
+                command=lambda g=gid: self._reset_game_settings(g),
+            ).pack(side="left")
+
+            tk.Button(
+                bot,
+                text="▶  儲存並開始遊戲",
+                bg=BTN_PRIMARY_BG,
+                fg="#FFF8E8",
+                activebackground=BTN_PRIMARY_HOVER,
+                font=("Microsoft JhengHei UI", 11, "bold"),
+                relief="flat",
+                padx=18,
+                pady=7,
+                cursor="hand2",
+                command=lambda g=gid: self._save_and_launch(g),
+            ).pack(side="right", padx=(10, 0))
+
+            tk.Button(
+                bot,
+                text="💾 儲存設定",
+                bg=BTN_BG,
+                fg=GOLD,
+                activebackground=PANEL_HOVER,
+                font=("Microsoft JhengHei UI", 11, "bold"),
+                relief="flat",
+                padx=18,
+                pady=7,
+                highlightthickness=1,
+                highlightbackground=GOLD,
+                cursor="hand2",
+                command=lambda g=gid: self._save_from_ui(g, show_toast=True),
+            ).pack(side="right")
+
+        def _add_checkbox(
+            self,
+            parent: tk.Frame,
+            var: tk.BooleanVar,
+            title: str,
+            desc: str,
+            bg_color: str = PANEL,
+        ) -> tk.Checkbutton:
+            row = tk.Frame(parent, bg=bg_color)
+            row.pack(fill="x", pady=3)
+            cb = tk.Checkbutton(
+                row,
+                text=title,
+                variable=var,
+                bg=bg_color,
+                fg=TEXT,
+                selectcolor=INPUT_BG,
+                activebackground=bg_color,
+                activeforeground=GOLD,
+                disabledforeground="#665E54",
+                font=("Microsoft JhengHei UI", 10, "bold"),
+                anchor="w",
+            )
+            cb.pack(fill="x")
+            tk.Label(
+                row,
+                text=desc,
+                bg=bg_color,
+                fg=GREY,
+                font=("Microsoft JhengHei UI", 9),
+                anchor="w",
+                wraplength=860,
+                justify="left",
+            ).pack(fill="x", padx=(26, 0))
+            return cb
+
+        def _load_into_ui(self, gid: str) -> None:
+            cfg = self.settings[gid]
+            v = self.settings_vars[gid]
+            v["game_dir"].set(str(cfg.get("game_dir", "")))
+            v["font_path"].set(str(cfg.get("font_path", "")))
+            if GAME_META[gid]["has_title_font"]:
+                v["title_font_path"].set(str(cfg.get("title_font_path", "")))
+            v["mode"].set(str(cfg.get("mode", "zh")))
+            v["scale"].set(str(cfg.get("scale", "4x")))
+            v["fullscreen"].set(bool(cfg.get("fullscreen", False)))
+            v["hud_labels"].set(bool(cfg.get("hud_labels", True)))
+            v["control_scheme"].set(str(cfg.get("control_scheme", "u7")))
+            v["u7_drag"].set(bool(cfg.get("u7_drag", True)))
+            v["u7_autowalk"].set(bool(cfg.get("u7_autowalk", True)))
+            v["u7_dblclick"].set(bool(cfg.get("u7_dblclick", True)))
+            v["disable_ime_on_start"].set(bool(cfg.get("disable_ime_on_start", True)))
+            v["direct_game"].set(bool(cfg.get("direct_game", False)))
+            v["backup_saves"].set(bool(cfg.get("backup_saves", False)))
+            v["cheat_debug_keys"].set(bool(cfg.get("cheat_debug_keys", False)))
+            v["cheat_god_mode"].set(bool(cfg.get("cheat_god_mode", False)))
+            v["cheat_noclip"].set(bool(cfg.get("cheat_noclip", False)))
+            self._sync_u7_sub_state(gid)
+            self._update_dir_status(gid)
+            self._update_font_preview(gid)
+
+        def _collect_from_ui(self, gid: str) -> dict[str, Any]:
+            v = self.settings_vars[gid]
+            out: dict[str, Any] = {
+                "game_dir": v["game_dir"].get().strip(),
+                "font_path": v["font_path"].get().strip(),
+                "mode": v["mode"].get() or "zh",
+                "scale": v["scale"].get() or "4x",
+                "window_width": 0,
+                "window_height": 0,
+                "fullscreen": bool(v["fullscreen"].get()),
+                "hud_labels": bool(v["hud_labels"].get()),
+                "disable_ime_on_start": bool(v["disable_ime_on_start"].get()),
+                "control_scheme": v["control_scheme"].get() or "u7",
+                "u7_drag": bool(v["u7_drag"].get()),
+                "u7_autowalk": bool(v["u7_autowalk"].get()),
+                "u7_dblclick": bool(v["u7_dblclick"].get()),
+                "direct_game": bool(v["direct_game"].get()),
+                "backup_saves": bool(v["backup_saves"].get()),
+                "cheat_debug_keys": bool(v["cheat_debug_keys"].get()),
+                "cheat_god_mode": bool(v["cheat_god_mode"].get()),
+                "cheat_noclip": bool(v["cheat_noclip"].get()),
+            }
+            if GAME_META[gid]["has_title_font"]:
+                out["title_font_path"] = v["title_font_path"].get().strip()
+            return out
+
+        def _sync_u7_sub_state(self, gid: str) -> None:
+            is_u7 = self.settings_vars[gid]["control_scheme"].get() == "u7"
+            state = "normal" if is_u7 else "disabled"
+            for cb in self.settings_widgets[gid]["u7_sub_checks"]:
+                cb.configure(state=state)
+
+        def _update_dir_status(self, gid: str) -> None:
+            gdir = self.settings_vars[gid]["game_dir"].get().strip()
+            ready, text, _ = probe_game_dir(gid, gdir)
+            lbl = self.settings_widgets[gid]["dir_status"]
+            lbl.configure(text=("✓ " + text) if ready else ("⚠ " + text), fg=OK_GREEN if ready else WARN_AMBER)
+
+        def _update_font_preview(self, gid: str) -> None:
+            fpath = self.settings_vars[gid]["font_path"].get().strip()
+            lbl = self.settings_widgets[gid]["font_preview"]
+            sample = GAME_META[gid]["preview_sample"]
+            if HAS_PIL and fpath and Path(fpath).is_file():
+                try:
+                    font = ImageFont.truetype(fpath, 20)
+                    img = Image.new("RGB", (780, 38), (18, 14, 10))
+                    draw = ImageDraw.Draw(img)
+                    draw.text((4, 6), sample, font=font, fill=(232, 224, 208))
+                    photo = ImageTk.PhotoImage(img)
+                    lbl.configure(image=photo, text="")
+                    lbl._photo_ref = photo  # type: ignore[attr-defined]
+                    return
+                except Exception:
+                    pass
+            lbl.configure(
+                image="",
+                text=(sample + ("（字型檔未找到，將使用預設顯示）" if fpath and not Path(fpath).is_file() else "")),
+                fg=TEXT if (not fpath or Path(fpath).is_file()) else WARN_AMBER,
+                font=("Microsoft JhengHei UI", 11),
+            )
+
+        def _browse_game_dir(self, gid: str) -> None:
+            cur = self.settings_vars[gid]["game_dir"].get().strip()
+            init_dir = cur if cur and Path(cur).exists() else str(ROOT)
+            chosen = filedialog.askdirectory(
+                parent=self,
+                title=f"選擇 {GAME_META[gid]['name']} GOG 安裝資料夾",
+                initialdir=init_dir,
+            )
+            if chosen:
+                self.settings_vars[gid]["game_dir"].set(chosen)
+
+        def _browse_font(self, gid: str, var_key: str) -> None:
+            cur = self.settings_vars[gid][var_key].get().strip()
+            init_dir = str(Path(cur).parent) if cur and Path(cur).parent.exists() else str(ROOT)
+            chosen = filedialog.askopenfilename(
+                parent=self,
+                title="選擇繁體中文字型檔（TTF / OTF / TTC）",
+                initialdir=init_dir,
+                filetypes=[("TrueType / OpenType 字型", "*.ttf *.otf *.ttc"), ("所有檔案", "*.*")],
+            )
+            if chosen:
+                self.settings_vars[gid][var_key].set(chosen)
+
+        def _open_save_dir(self, gid: str) -> None:
+            save_dir = ROOT / "local" / "play" / gid / GAME_META[gid]["subdir"] / "SAVEGAME"
+            target = save_dir if save_dir.exists() else (ROOT / "local" / "play" / gid)
+            target.mkdir(parents=True, exist_ok=True)
+            if sys.platform == "win32":
+                os.startfile(str(target))  # type: ignore[attr-defined]
+
+        def _reset_game_settings(self, gid: str) -> None:
+            cur_dir = self.settings_vars[gid]["game_dir"].get().strip()
+            cur_font = self.settings_vars[gid]["font_path"].get().strip()
+            fresh = copy.deepcopy(DEFAULT_GAME_SETTINGS)
+            fresh["game_dir"] = cur_dir
+            fresh["font_path"] = cur_font
+            if not GAME_META[gid]["has_title_font"]:
+                fresh.pop("title_font_path", None)
+            self.settings[gid] = fresh
+            self._load_into_ui(gid)
+
+        def _save_from_ui(self, gid: str, show_toast: bool = False) -> None:
+            self.settings[gid] = self._collect_from_ui(gid)
+            save_settings(self.settings)
+            if show_toast and not headless_test:
+                messagebox.showinfo("設定已儲存", f"已儲存《{GAME_META[gid]['name']}》設定至 config/user_settings.json。", parent=self)
+
+        def _save_and_launch(self, gid: str) -> None:
+            self._save_from_ui(gid, show_toast=False)
+            self.show_home()
+            self._launch_game(gid)
+
+        # ------------------------------------------------------------------
+        # Navigation & Launch
+        # ------------------------------------------------------------------
+        def show_home(self) -> None:
+            for f in self.settings_frames.values():
+                f.pack_forget()
+            self.current_page = "home"
+            self._refresh_home_cards()
+            self.home_frame.pack(fill="both", expand=True)
+
+        def show_settings(self, gid: str) -> None:
+            if self.current_page in ("se", "md"):
+                # Keep unsaved edits in memory while switching between SE/MD pages
+                self.settings[self.current_page] = self._collect_from_ui(self.current_page)
+            self.home_frame.pack_forget()
+            for f in self.settings_frames.values():
+                f.pack_forget()
+            self.current_page = gid
+            self._load_into_ui(gid)
+            self.settings_frames[gid].pack(fill="both", expand=True)
+
+        def _on_escape(self, _e: Any) -> None:
+            if self.current_page != "home":
+                self.show_home()
+            else:
+                self.destroy()
+
+        def _open_readme(self) -> None:
+            if README_PATH.exists():
+                if sys.platform == "win32":
+                    os.startfile(str(README_PATH))  # type: ignore[attr-defined]
+                else:
+                    webbrowser.open(README_PATH.as_uri())
+
+        def _launch_game(self, gid: str) -> None:
+            if self.playing:
+                return
+            cfg = self.settings[gid]
+            ready, msg, _ = probe_game_dir(gid, str(cfg.get("game_dir", "")))
+            if not ready:
+                if messagebox.askyesno(
+                    "尚未找到遊戲資料夾",
+                    f"{msg}\n\n要現在開啟《{GAME_META[gid]['name']}》設定頁面指定遊戲位置嗎？",
+                    parent=self,
+                ):
+                    self.show_settings(gid)
+                return
+
+            cmd = build_launch_command(gid, cfg)
+            self.playing = True
+            self.withdraw()
+
+            def _worker() -> None:
+                err_text = ""
+                rc = 0
+                try:
+                    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
+                    rc = proc.returncode
+                    if rc != 0:
+                        err_text = (proc.stderr or proc.stdout or "").strip()
+                except Exception as exc:
+                    rc = -1
+                    err_text = str(exc)
+
+                def _on_done() -> None:
+                    self.playing = False
+                    self.deiconify()
+                    self.lift()
+                    self._refresh_home_cards()
+                    if rc != 0 and err_text:
+                        messagebox.showerror(
+                            f"{GAME_META[gid]['name']} 啟動失敗 (code={rc})",
+                            err_text[-1200:],
+                            parent=self,
+                        )
+
+                self.after(0, _on_done)
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+    app = WouLauncherApp()
+    if headless_test:
+        app.update_idletasks()
+        app.show_settings("se")
+        app.update_idletasks()
+        app.show_settings("md")
+        app.update_idletasks()
+        app.show_home()
+        app.update_idletasks()
+        app.destroy()
+        return 0
+    app.mainloop()
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = argv if argv is not None else sys.argv[1:]
+    initial = "home"
+    headless = False
+    for a in args:
+        if a == "--settings-se":
+            initial = "se"
+        elif a == "--settings-md":
+            initial = "md"
+        elif a == "--headless-smoke":
+            headless = True
+    return run_gui(initial_page=initial, headless_test=headless)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -2314,6 +2314,18 @@
       "aliases_zh": ["瘟疫", "疫病"],
       "avoid": [],
       "notes": ""
+    },
+    {
+      "id": "md.title.martian_dreams",
+      "en": "Martian Dreams",
+      "zh_tw": "火星之旅",
+      "scope": "md",
+      "category": "place",
+      "tier": "T1",
+      "source": "T1 人類裁決 / 1991 台灣軟體世界《創世紀外傳 2：火星之旅》原版手冊",
+      "aliases_zh": ["火星之旅", "火星歷險"],
+      "avoid": ["火星歷險"],
+      "notes": "台灣 1991 軟體世界正版譯名（與《洪荒帝國》成對）"
     }
   ]
 }

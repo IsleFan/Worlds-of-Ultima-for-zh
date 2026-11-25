@@ -1,9 +1,46 @@
 {
-  "scale": "4x",
-  "window_width": 1280,
-  "window_height": 800,
-  "fullscreen": false,
-  "hud_labels": true,
-  "disable_ime_on_start": true,
-  "control_scheme": "u7"
+  "schema_version": 2,
+  "games": {
+    "se": {
+      "game_dir": "",
+      "font_path": "",
+      "mode": "zh",
+      "scale": "4x",
+      "window_width": 0,
+      "window_height": 0,
+      "fullscreen": false,
+      "hud_labels": true,
+      "disable_ime_on_start": true,
+      "control_scheme": "u7",
+      "u7_drag": true,
+      "u7_autowalk": true,
+      "u7_dblclick": true,
+      "direct_game": false,
+      "backup_saves": false,
+      "cheat_debug_keys": false,
+      "cheat_god_mode": false,
+      "cheat_noclip": false
+    },
+    "md": {
+      "game_dir": "",
+      "font_path": "",
+      "title_font_path": "",
+      "mode": "zh",
+      "scale": "4x",
+      "window_width": 0,
+      "window_height": 0,
+      "fullscreen": false,
+      "hud_labels": true,
+      "disable_ime_on_start": true,
+      "control_scheme": "u7",
+      "u7_drag": true,
+      "u7_autowalk": true,
+      "u7_dblclick": true,
+      "direct_game": false,
+      "backup_saves": false,
+      "cheat_debug_keys": false,
+      "cheat_god_mode": false,
+      "cheat_noclip": false
+    }
+  }
 }

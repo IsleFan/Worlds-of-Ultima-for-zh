@@ -1,7 +1,8 @@
 # Worlds of Ultima 繁體中文化專案 — 換機與跨階段交接文件（Handoff）
 
-> **更新日期**：2026-11-22  
-> **版本階段**：`P5 (v1.0.0-beta.1)` — 持續實機測試與操作／畫面精修中  
+> **更新日期**：2026-11-24  
+> **版本階段**：`P5 (v1.0.0-beta.1)` — 持續實機測試、台灣原版手冊權威校對與啟動器／設定頁建置中  
+> **最新 Commit**：`eb8ed14`（另有未提交工作樹變更：統一啟動頁與雙作獨立設定介面，待重啟實測後 Commit）  
 > **架構原則（已鎖定 Route A）**：GOG 原版 4 支 DOS 執行檔（`SAVAGE.EXE`、`SE/GAME.EXE`、`MARTIAN.EXE`、`MD/GAME.EXE`）**0 位元組修改**，完全透過已修補之 DOSBox-X 原生語意掛鉤（`runtime/dosboxx/wou_zh_dosbox.cpp`）與 FreeType 高解析度字層合成顯示。
 
 ---
@@ -32,7 +33,7 @@
   - 新增 `CON_EchoChar` 即時數字與 Backspace 回顯及閃爍游標。
 - **隊伍清單排版**：所有隊伍成員（含玩家自訂名稱）改為高解析字型統一靠左對齊，並與右側 HP 數字對齊同一水平列。
 
-### C. MD《火星夢境》實機打磨
+### C. MD《火星之旅》實機打磨
 - **Intro 開場 6 張金色默片字幕卡（`CREDITS.LZC[0..5]`）中文化**：
   - 掛鉤 `MARTIAN.EXE` 的 `LoadLzc`（`0x04FE:0x0197`），只覆蓋文字區純黑背景、完整保留復古棕褐相框插畫。
   - 自動載入系統復古襯線中文字型（Windows 依序探測 `%SystemRoot%\Fonts\NotoSerifTC-VF.ttf` 粗體 `wght=700` → `kaiu.ttf` → `mingliu.ttc`，無則回退主字型，亦可由環境變數 `WOU_ZH_TITLE_FONT` 指定），搭配暖金漸層＋深棕立體陰影。
@@ -45,9 +46,23 @@
   - 黃銅拉桿中文標籤後加入 8 連通軟體游標還原，確保放大鏡／準星游標永遠浮在中文標籤最上層且不露底層英文字。
   - 隊伍清單人名（含玩家名稱）統一靠左對齊且與右側 HP 數字排在同一水平列；角色狀態／背包標題列精準置中。
 
-### D. 啟動器與測試工具
-- `scripts/play_wou_zhtw.ps1` 維持純 ASCII（CP950 安全），改以 `Start-Process -Wait -PassThru` 啟動 `dosbox-x.exe`（修正 PowerShell 5.1 `Set-StrictMode` 下 `$LASTEXITCODE` 未定義錯誤）。
-- 提供一鍵批次檔 `scripts/play_se_zhtw.bat` 與 `scripts/play_md_zhtw.bat`（內建 `-ExecutionPolicy Bypass`）。
+### D. 統一啟動頁面、雙作獨立設定頁與測試工具（2026-11-23/24 新增，工作樹待重啟實測後 Commit）
+- **統一啟動器 GUI（`tools/wou_launcher.py` + `scripts/launch_wou_zhtw.bat`）**：
+  - 參考《地下創世紀》繁中版黑金雙卡首頁風格，並排顯示《創世紀外傳：洪荒帝國》（SE）與《創世紀外傳 2：火星之旅》（MD），顯示 SHA-256 驗證狀態、設定摘要與一鍵啟動（遊玩時自動隱藏、結束自動返回）。
+  - **SE / MD 各自獨立設定頁**（持久化於 gitignored `config/user_settings.json` schema v2，向下相容 v1）：
+    - 遊戲路徑瀏覽與即時 SHA-256 驗證、TTF/OTF/TTC 字型選擇＋**即時中文預覽**（MD 另含開場金色字幕卡字型）。
+    - 語言模式（繁中／原版英文）、視窗倍率（2×–5×）、全螢幕、高解析 HUD 中文標籤開關。
+    - 滑鼠模式（U7 現代／經典 1990）與細粒度功能開關：**滑鼠左鍵拖曳物件**（`WOU_ZH_U7_DRAG`）、**自動走近開門與互動**（`WOU_ZH_U7_AUTOWALK`）、**左鍵雙擊智慧交談／使用／裝備**（`WOU_ZH_U7_DBLCLICK`）、啟動自動關閉中文輸入法（`WOU_ZH_DISABLE_IME`）。
+    - 略過官方主選單（`-DirectGame`）、啟動前自動備份存檔（`-BackupSaves`）、一鍵開啟存檔資料夾。
+    - **密技與除錯（預設全部關閉）**：原版官方密技模式（`WOU_ZH_CHEAT_DEBUG_KEYS`，自動設 `TalkFlags[1] |= 0x40` 解鎖 `Alt+2xx` 與 SE 特里奧洛 `cheat` 選單）、全隊無敵（`WOU_ZH_CHEAT_GOD_MODE`）、穿牆模式（`WOU_ZH_CHEAT_NOCLIP`），並附該作專屬熱鍵速查表。
+  - 已同步 `runtime/dosboxx/wou_zh_dosbox.cpp` 至 `build/dosbox-x-wou` 並以 MSBuild Release x64 重編 `dosbox-x.exe`（Exit 0）。
+- **1990/1991 台灣軟體世界原版手冊權威校對**：
+  - SE（`eb8ed14`）：`The Savage Empire` → **洪荒帝國**、`moonstone` → **月之石**（U6–U9 統一）、`Eodon` → **伊歐登**、`Dr. Rafkin` → **瑞弗金**、三大圖騰 → **海路茲 / 阿法茲 / 摩塔茲**；`Shaman` 維持「薩滿」。
+  - MD：`Martian Dreams` → **火星之旅**；歷史人物、天文地名與科幻核心詞維持現行 T3/T4 標準。
+  - 舊譯名均已加入 `authority_glossary.json` 的 `avoid` 清單（防混用）與 `aliases_zh`（支援新舊中文輸入）。
+- **腳本與單元測試**：
+  - `scripts/play_wou_zhtw.ps1` 維持純 ASCII（CP950 安全），支援 v2 雙作獨立設定、新 U7 細粒度環境變數，以及本機已驗證隔離工作副本離線啟動（G 槽未掛載亦可直接啟動）。
+  - 新增 `tests/test_wou_launcher.py`；目前 Python 單元測試 **14 / 14 PASS**、無頭啟動器測試與 `audit-tracked` 全數通過。
 
 ---
 
@@ -100,17 +115,20 @@ python tools/baseline_audit.py audit-tracked
 
 ---
 
-## 3. 下一步待驗證與待辦清單（新電腦接續重點）
+## 3. 下一步待驗證與待辦清單（重啟電腦後接續重點）
 
-1. **立即實測最新 commit（`dac13ce`）**：
-   - 啟動 `.\scripts\play_md_zhtw.bat` 完整觀看 Intro 開場 6 張金色字幕卡，確認是否已消除 1 秒延遲（第一幀即出現中文、無先露英文或轉場殘影）。
-   - 檢查 SE 與 MD 兩作右上角隊伍清單：人名左對齊與右側 HP 數字同列顯示效果；並留意 MD 食用火星莓果獲得心靈天賦圖示時（`x=208..239`）是否會與左對齊人名重疊（若有，需在 `CompositeAllOverlays32` 針對該列動態避開天賦圖示）。
-2. **繼續《火星夢境》（MD）實機流程測試**：
+1. **優先試用並確認統一啟動器與設定頁（目前尚未 Commit）**：
+   - 雙擊 `.\scripts\launch_wou_zhtw.bat` 檢查首頁排版、SE／MD 獨立設定頁、TTF 字型即時預覽與各項開關（拖曳、自動走近、雙擊、HUD 標籤、全螢幕／倍率）。
+   - 確認無誤後，將未提交的 7 個檔案（`tools/wou_launcher.py`、`scripts/launch_wou_zhtw.bat`、`scripts/play_wou_zhtw.ps1`、`runtime/dosboxx/wou_zh_dosbox.cpp`、`config/user_settings.example.json`、`tests/test_wou_launcher.py`、`README.md` 與本交接文件）提交為新 Commit。
+2. **實機目視覆核最新畫面修正**：
+   - 透過啟動器進入 SE 確認啟動主選單已顯示「關於《洪荒帝國》」及遊戲內《洪荒帝國》／伊歐登／月之石／瑞弗金譯名。
+   - 透過啟動器進入 MD 觀看 Intro 開場 6 張金色字幕卡（`dac13ce` 消除 1 秒延遲），以及 SE／MD 右上角隊伍清單排版（留意 MD 火星莓果心靈天賦圖示是否與左對齊人名重疊）。
+3. **繼續《火星之旅》（MD）與《洪荒帝國》（SE）實機流程測試**：
    - 太空艙內對話、撬開艙門、裝備防寒衣物、氧氣／燃料道具操作、背包雙擊「使用」與拖曳交換、書籍閱讀（`MDTEXT.LZC`）與夢境世界流程。
    - 記錄任何未翻 UI 字串、排版裁切、U7 滑鼠互動異常或名詞潤飾建議。
-3. **可選翻譯微調（等待人類確認）**：
+4. **可選翻譯微調（等待人類確認）**：
    - SE 具名／部族男性 NPC 偏柔字元候補：`Larrifin`（拉里芬，出現 32 次）、`Wamap`（瓦瑪普，11 次）、`Mawalan`（馬瓦蘭）— 目前維持原譯，待實玩決定是否微調。
-4. **收尾與發版**：
+5. **收尾與發版**：
    - 兩作實機測試穩定後，重新執行 `tools/p2_verify.py`、`tools/p2_regression_test.py`、`tools/package_release.py` 更新正式版發佈封包與 `docs/RELEASE_CHECKLIST.md`。
 
 ---

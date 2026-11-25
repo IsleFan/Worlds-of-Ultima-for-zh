@@ -264,6 +264,13 @@ struct GameAdapterProfile {
     uint16_t ds_ColorRed = 0;
     uint16_t ds_ColorText = 0;
     uint16_t ds_ColorPrompt = 0;
+    /* Verified cheat/debug DGROUP offsets (SE/MD decompiled BSS.ASM & gamestat.c) */
+    uint16_t ds_TalkFlags = 0;
+    uint16_t ds_AvatarNotSolid = 0;
+    uint16_t ds_HitPoints = 0;
+    uint16_t ds_STREN = 0;
+    uint16_t ds_Level = 0;
+    uint16_t ds_GameFlags = 0; /* MD only: bit 0x10 = in dream */
 };
 
 GameAdapterProfile MakeSeProfile() {
@@ -327,6 +334,12 @@ GameAdapterProfile MakeSeProfile() {
     p.ds_ColorRed = 0x24D8;
     p.ds_ColorText = 0x24E6;
     p.ds_ColorPrompt = 0x24F0;
+    p.ds_TalkFlags = 0x6EFC;      /* D_6EFC: TalkFlags[256] */
+    p.ds_AvatarNotSolid = 0x2846; /* SpeakGargish (int16): 1 = walk through walls */
+    p.ds_HitPoints = 0x6DF4;      /* D_6DF4: HitPoints[256] */
+    p.ds_STREN = 0x53E8;          /* D_53E8: STREN[256] */
+    p.ds_Level = 0x4EEC;          /* D_4EEC: unsigned char far *Level */
+    p.ds_GameFlags = 0;
     return p;
 }
 
@@ -391,6 +404,12 @@ GameAdapterProfile MakeMdProfile() {
     p.ds_ColorRed = 0x0810;
     p.ds_ColorText = 0x081E;
     p.ds_ColorPrompt = 0x081E;
+    p.ds_TalkFlags = 0x6EC6;      /* TalkFlags[256] */
+    p.ds_AvatarNotSolid = 0x1689; /* AvatarNotSolid (int16): 1 = walk through walls */
+    p.ds_HitPoints = 0x6DBE;      /* HitPoints[256] */
+    p.ds_STREN = 0x53B2;          /* STREN[256] */
+    p.ds_Level = 0x4EB6;          /* unsigned char far *Level */
+    p.ds_GameFlags = 0x16AA;      /* int32 GameFlags: bit 0x10 = in dream */
     return p;
 }
 
@@ -456,6 +475,16 @@ struct RuntimeState {
     bool hud_labels_enabled = true;
     bool disable_ime_on_start = true;
     bool u7_mouse_enabled = true;
+    bool u7_drag_enabled = true;
+    bool u7_autowalk_enabled = true;
+    bool u7_dblclick_enabled = true;
+    /* Optional Cheats (all OFF by default) */
+    bool cheat_debug_keys = false;
+    bool cheat_debug_keys_explicit_off = false;
+    bool cheat_god_mode = false;
+    bool cheat_noclip = false;
+    bool cheat_noclip_explicit_off = false;
+    bool cheat_noclip_reset_done = false;
     std::string font_path;
     std::string pack_se_path;
     std::string pack_md_path;
@@ -2377,6 +2406,75 @@ void WOU_ZH_TickAndDrawU7Mouse32(
     double sx, double sy, int scale_factor,
     unsigned int rs, unsigned int gs, unsigned int bs);
 
+void WOU_ZH_TickCheats(void) {
+    if (!g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) return;
+    if (g_rt.prof.ds_PartySize == 0) return;
+    uint8_t party_sz = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize));
+    if (party_sz == 0 || party_sz > 16) return;
+
+    /* 1. Official Alt+2xx debug keys (+ SE Triolo 'cheat' menu): TalkFlags[1] bit 0x40 */
+    if (g_rt.prof.ds_TalkFlags != 0) {
+        PhysPt tf1 = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_TalkFlags + 1));
+        uint8_t v = mem_readb(tf1);
+        if (g_rt.cheat_debug_keys) {
+            if ((v & 0x40) == 0) mem_writeb(tf1, uint8_t(v | 0x40));
+        } else if (g_rt.cheat_debug_keys_explicit_off) {
+            if ((v & 0x40) != 0) mem_writeb(tf1, uint8_t(v & ~0x40));
+        }
+    }
+
+    /* 2. Walk-through-walls / No-clip: SpeakGargish (SE) / AvatarNotSolid (MD) */
+    if (g_rt.prof.ds_AvatarNotSolid != 0) {
+        PhysPt ns_pt = PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_AvatarNotSolid);
+        if (g_rt.cheat_noclip) {
+            if (mem_readw(ns_pt) == 0) mem_writew(ns_pt, 1);
+        } else if (g_rt.cheat_noclip_explicit_off && !g_rt.cheat_noclip_reset_done) {
+            /* Clear once on start if turned OFF in settings (without fighting manual Alt+222) */
+            if (mem_readw(ns_pt) != 0) mem_writew(ns_pt, 0);
+            g_rt.cheat_noclip_reset_done = true;
+        }
+    }
+
+    /* 3. Party God Mode: keep living party members at MaxHP and free of poison/paralysis */
+    if (g_rt.cheat_god_mode && g_rt.prof.ds_HitPoints != 0 &&
+        g_rt.prof.ds_STREN != 0 && g_rt.prof.ds_Level != 0) {
+        uint16_t lvl_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Level));
+        uint16_t lvl_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Level + 2)));
+        bool is_md = (g_rt.prof.game_id == "md");
+
+        auto compute_max_hp = [&](uint8_t npc) -> uint8_t {
+            if (is_md && npc == 6) return 240;
+            int str_val = int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_STREN + npc))));
+            int lvl_val = (lvl_seg != 0) ? int(mem_readb(PhysMake(lvl_seg, uint16_t(lvl_off + npc)))) : 1;
+            int hp = is_md ? (str_val * 2 + lvl_val * 24) : (str_val * 2 + lvl_val * 4);
+            if (hp < 1) hp = 1;
+            if (hp > 255) hp = 255;
+            return uint8_t(hp);
+        };
+
+        auto heal_npc = [&](uint8_t npc, uint8_t target_hp) {
+            PhysPt st_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + npc));
+            uint8_t st = mem_readb(st_pt);
+            if (st & 0x10) return; /* dead */
+            if (st & 0x0A) mem_writeb(st_pt, uint8_t(st & ~0x0A)); /* clear poisoned(0x08) & paralysed(0x02) */
+            PhysPt hp_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_HitPoints + npc));
+            if (mem_readb(hp_pt) < target_hp) mem_writeb(hp_pt, target_hp);
+        };
+
+        for (uint8_t i = 0; i < party_sz; ++i) {
+            uint8_t npc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + i)));
+            heal_npc(npc, compute_max_hp(npc));
+        }
+        /* MD Dream World: NPC 0 is the dreamer (uses Avatar NPC 1's MaxHP) */
+        if (is_md && g_rt.prof.ds_GameFlags != 0) {
+            uint32_t gflags = mem_readd(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_GameFlags));
+            if (gflags & 0x10u) {
+                heal_npc(0, compute_max_hp(1));
+            }
+        }
+    }
+}
+
 void CompositeAllOverlays32(
     uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
     unsigned int rs, unsigned int gs, unsigned int bs,
@@ -2866,6 +2964,9 @@ void CompositeAllOverlays32(
                            vga_src_8bpp, vga_w, vga_h, vga_pitch,
                            vga_pal_rgba, rs, gs, bs);
 
+    /* Optional Cheats (all OFF by default) */
+    WOU_ZH_TickCheats();
+
     /* Ultima VII mouse mode: tick paced action queue & draw drag visual overlay */
     WOU_ZH_TickAndDrawU7Mouse32(out_base, out_w, out_h, out_pitch,
                                 sx, sy, scale_factor, rs, gs, bs);
@@ -2893,6 +2994,22 @@ void WOU_ZH_Init(void) {
         std::string cs = GetEnvStr("WOU_ZH_CONTROL_SCHEME");
         for (char &c : cs) c = char(std::tolower(static_cast<unsigned char>(c)));
         g_rt.u7_mouse_enabled = !(cs == "classic" || cs == "0" || cs == "off");
+        g_rt.u7_drag_enabled = (GetEnvStr("WOU_ZH_U7_DRAG") != "0");
+        g_rt.u7_autowalk_enabled = (GetEnvStr("WOU_ZH_U7_AUTOWALK") != "0");
+        g_rt.u7_dblclick_enabled = (GetEnvStr("WOU_ZH_U7_DBLCLICK") != "0");
+    }
+    {
+        std::string cd = GetEnvStr("WOU_ZH_CHEAT_DEBUG_KEYS");
+        g_rt.cheat_debug_keys = (cd == "1" || cd == "true" || cd == "on");
+        g_rt.cheat_debug_keys_explicit_off = (cd == "0" || cd == "false" || cd == "off");
+
+        std::string cg = GetEnvStr("WOU_ZH_CHEAT_GOD_MODE");
+        g_rt.cheat_god_mode = (cg == "1" || cg == "true" || cg == "on");
+
+        std::string cn = GetEnvStr("WOU_ZH_CHEAT_NOCLIP");
+        g_rt.cheat_noclip = (cn == "1" || cn == "true" || cn == "on");
+        g_rt.cheat_noclip_explicit_off = (cn == "0" || cn == "false" || cn == "off");
+        g_rt.cheat_noclip_reset_done = false;
     }
 
     if (!g_rt.log_path.empty()) {
@@ -3525,7 +3642,9 @@ bool WOU_ZH_IsOverlayVisible(void) {
     if (g_rt.is_launcher) return !g_rt.launcher_captions.empty() || g_rt.md_credit_card >= 0 || g_rt.hud_labels_enabled;
     return g_rt.win[1].active || g_rt.win[2].active || g_rt.win[3].active ||
            g_rt.hud_labels_enabled || g_rt.u7.lmb_dragging ||
-           g_rt.u7.pending_click_active || g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle;
+           g_rt.u7.pending_click_active || g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle ||
+           g_rt.cheat_debug_keys || g_rt.cheat_god_mode || g_rt.cheat_noclip ||
+           g_rt.cheat_debug_keys_explicit_off || (g_rt.cheat_noclip_explicit_off && !g_rt.cheat_noclip_reset_done);
 }
 
 void WOU_ZH_CompositeSurface32(
@@ -3629,7 +3748,7 @@ void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h) {
     if (g_rt.u7.lmb_down) {
         g_rt.u7.drag_cur_vx = vx;
         g_rt.u7.drag_cur_vy = vy;
-        if (!g_rt.u7.lmb_dragging) {
+        if (g_rt.u7_drag_enabled && !g_rt.u7.lmb_dragging) {
             int dx = std::abs(vx - g_rt.u7.drag_start_vx);
             int dy = std::abs(vy - g_rt.u7.drag_start_vy);
             if (dx >= 7 || dy >= 7) {
@@ -3910,8 +4029,9 @@ void U7StartMapGetForMember(int x0, int y0, int member_idx) {
         a.desired_reach = 1;
         a.last_map_x = int(map_x); a.last_map_y = int(map_y);
         a.timeout_frames = 20;
-        a.stage = (dist <= 1 || in_combat != 0) ? RuntimeState::U7ActStage::SendHotkey
-                                                : RuntimeState::U7ActStage::AutoWalk;
+        a.stage = (!g_rt.u7_autowalk_enabled || dist <= 1 || in_combat != 0)
+                      ? RuntimeState::U7ActStage::SendHotkey
+                      : RuntimeState::U7ActStage::AutoWalk;
         return;
     }
 
@@ -3976,8 +4096,8 @@ void U7StartMapActionWithWalk(
     int dy = U7WrappedDelta(twy, int(map_y));
     int dist = std::max(std::abs(dx), std::abs(dy));
 
-    /* If already in reach or in turn-based combat, execute immediately without auto-walking */
-    if (dist <= desired_reach || in_combat != 0) {
+    /* If auto-walk disabled, already in reach, or in turn-based combat, execute immediately */
+    if (!g_rt.u7_autowalk_enabled || dist <= desired_reach || in_combat != 0) {
         U7StartAction(hotkey, x0, y0, has_pos2, x1, y1);
         return;
     }
@@ -4117,7 +4237,9 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                         a.last_map_x = int(mx);
                         a.last_map_y = int(my);
                         a.stuck_frames = 0;
-                        a.stage = RuntimeState::U7ActStage::AutoWalk;
+                        a.stage = g_rt.u7_autowalk_enabled
+                                      ? RuntimeState::U7ActStage::AutoWalk
+                                      : RuntimeState::U7ActStage::SendHotkey;
                         a.wait_frames = 1;
                     } else if (--a.timeout_frames <= 0) {
                         a.stage = RuntimeState::U7ActStage::RestoreCursor;
@@ -4685,7 +4807,8 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
 
         /* Check for double-click (<= 260ms, <= 6 virtual px, same zone) */
         int64_t now_ms = U7NowMs();
-        if (g_rt.u7.pending_click_active &&
+        if (g_rt.u7_dblclick_enabled &&
+            g_rt.u7.pending_click_active &&
             g_rt.u7.pending_click_zone == zone &&
             (now_ms - g_rt.u7.pending_click_ms) <= 260 &&
             std::abs(vx - g_rt.u7.pending_click_vx) <= 6 &&

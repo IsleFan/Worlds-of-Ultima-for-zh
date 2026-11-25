@@ -122,7 +122,8 @@
     "mars": "火星",
     "oxygen": "氧氣",
     "power": "電力",
-    "plague": "瘟疫"
+    "plague": "瘟疫",
+    "martian": "火星之旅"
   },
   "zh_to_en_aliases": {
     "聖者": "avatar",
@@ -310,6 +311,8 @@
     "動力": "power",
     "發電": "power",
     "瘟疫": "plague",
-    "疫病": "plague"
+    "疫病": "plague",
+    "火星之旅": "martian",
+    "火星歷險": "martian"
   }
 }

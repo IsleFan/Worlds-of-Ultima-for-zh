@@ -2,7 +2,7 @@
 
 - **適用作品**：
   - *Worlds of Ultima: The Savage Empire*（《創世紀外傳：洪荒帝國》，簡稱 **SE**）
-  - *Ultima: Worlds of Adventure 2 — Martian Dreams*（《創世紀外傳 2：火星歷險》，簡稱 **MD**）
+  - *Ultima: Worlds of Adventure 2 — Martian Dreams*（《創世紀外傳 2：火星之旅》，簡稱 **MD**）
 - **版本**：`v1.0.0-p3`（P3 基線權威檔，送交人類審核後鎖定為 P4 全量翻譯唯一依據）
 - **機器可讀權威詞庫**：`translations/glossary/authority_glossary.json`（所有 `lint` 自動化詞彙一致性檢查與中英雙向輸入別名皆以該檔為唯一來源 Source of Truth）
 
@@ -76,6 +76,7 @@
 |---|---|---|---|
 | `Avatar` | 聖者 | `T2` | 《創世紀》台灣既有權威譯名（`u6-cht` / 聖者之書） |
 | `The Savage Empire` | 洪荒帝國 | `T1` | 1990 台灣軟體世界原版手冊譯名 |
+| `Martian Dreams` | 火星之旅 | `T1` | 1991 台灣軟體世界原版手冊譯名 |
 | `moonstone` | 月之石 | `T1` | 台灣《創世紀》U6–U9 與 1990 原版手冊統一譯名 |
 | `Eodon` | 伊歐登（伊歐登山谷） | `T1` | 1990 台灣軟體世界原版手冊譯名 |
 | `Myrmidex` | 蟻人（蟻人族） | `T4` | 巨型蟻蟲戰士種族（與 1990 原版手冊一致） |

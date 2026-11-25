@@ -3,7 +3,7 @@
 本專案為 GOG 原版 DOS 經典名作 *Worlds of Ultima* 兩部外傳打造**高解析度繁體中文（zh-TW）**體驗：
 
 - ***Worlds of Ultima: The Savage Empire***（創世紀外傳：洪荒帝國，**SE**）— 可顯示文字覆蓋率 **100.0%（3,676 / 3,676）**
-- ***Worlds of Ultima: Martian Dreams***（創世紀外傳：火星歷險，**MD**）— 可顯示文字覆蓋率 **100.0%（5,491 / 5,491，含全 31 本書籍與 6 段過場）**
+- ***Worlds of Ultima: Martian Dreams***（創世紀外傳 2：火星之旅，**MD**）— 可顯示文字覆蓋率 **100.0%（5,491 / 5,491，含全 31 本書籍與 6 段過場）**
 
 採用 **Route A 架構（原版零修改）**：4 支 GOG 原版執行檔（`SAVAGE.EXE`、`GAME.EXE`、`MARTIAN.EXE`、`GAME.EXE`）**0 位元組修改**，完整保留原版事件、任務、碰撞、戰鬥、MD VROOMM 覆寫段與存讀檔相容性，並透過 DOSBox-X 宿主側原生語意掛鉤與 FreeType 向量字型繪製清晰的高解析繁體中文（640×400 2× 或 1280×800 4×）。
 
@@ -19,9 +19,10 @@
 3. 複製 `config/local.example.json` 為 `config/local.json`，填入您的本機 GOG 遊戲路徑與 `font_path`（或將字型直接放入 `fonts/jf-openhuninn-2.1.ttf`）。
 
 ### 2. 一鍵啟動繁體中文版
-雙擊以下任一腳本即可於**隔離工作副本**啟動遊戲（**絕不會修改您的 GOG 原版資料夾**）：
-- **洪荒帝國（SE）**：雙擊 [scripts/play_se_zhtw.bat](scripts/play_se_zhtw.bat)
-- **火星歷險（MD）**：雙擊 [scripts/play_md_zhtw.bat](scripts/play_md_zhtw.bat)
+雙擊統一啟動頁面即可選擇遊戲，並為兩部作品各自設定遊戲路徑、中文字型、解析度倍率與各項現代化功能開關（**絕不會修改您的 GOG 原版資料夾**）：
+- **統一啟動器與設定介面（推薦）**：雙擊 [scripts/launch_wou_zhtw.bat](scripts/launch_wou_zhtw.bat)（或執行 `python tools/wou_launcher.py`）
+- **洪荒帝國（SE）直接啟動**：雙擊 [scripts/play_se_zhtw.bat](scripts/play_se_zhtw.bat)
+- **火星之旅（MD）直接啟動**：雙擊 [scripts/play_md_zhtw.bat](scripts/play_md_zhtw.bat)
 
 或於 PowerShell 使用進階選項：
 ```powershell

@@ -1,8 +1,8 @@
 # Worlds of Ultima 繁體中文化專案 — 換機與跨階段交接文件（Handoff）
 
-> **更新日期**：2026-11-24  
-> **版本階段**：`P5 (v1.0.0-beta.1)` — 持續實機測試、台灣原版手冊權威校對與啟動器／設定頁建置中  
-> **最新 Commit**：`eb8ed14`（另有未提交工作樹變更：統一啟動頁與雙作獨立設定介面，待重啟實測後 Commit）  
+> **更新日期**：2026-11-27  
+> **版本階段**：`P5 (v1.0.0-beta.1)` — 持續實機通關測試與細節打磨中  
+> **最新 Commit**：`22f441c`（工作樹乾淨；修補版 `dosbox-x.exe` 已同步編譯至最新）  
 > **架構原則（已鎖定 Route A）**：GOG 原版 4 支 DOS 執行檔（`SAVAGE.EXE`、`SE/GAME.EXE`、`MARTIAN.EXE`、`MD/GAME.EXE`）**0 位元組修改**，完全透過已修補之 DOSBox-X 原生語意掛鉤（`runtime/dosboxx/wou_zh_dosbox.cpp`）與 FreeType 高解析度字層合成顯示。
 
 ---
@@ -24,7 +24,7 @@
   - 夥伴或主角背包 → 地圖地面：「丟棄至此」（透過 HUD 丟棄鈕保留夥伴 `StatusMember` 目標）。
   - 背包內／背包間：整理移動（Move）。
 
-### B. SE《蠻荒帝國》實機打磨
+### B. SE《洪荒帝國》實機打磨
 - **翻譯與文本清理**：
   - 全面交叉驗證 `SE/TALK.LZC`、`OBJLIST` 與 `talk.c`/`gfx.c` 全部 68 名具名角色與 59 個部族隨機村民名，修正男性村民偏女性化譯名：`Kolia` → `科力亞`、`Filamai` → `費拉邁`、`Skefon` → `斯凱馮`、`Nimar` → `尼馬爾`、`Fiehn` → `費恩`。
   - 修復察看物品多出 `%d`、補譯 `To `／`Location: `／方向詞、消除英文冠詞（`a`/`an`/`the`/`some`）與搜尋列連接詞（`, ` → `、`、` and ` → `與`）。
@@ -34,6 +34,9 @@
 - **隊伍清單排版**：所有隊伍成員（含玩家自訂名稱）改為高解析字型統一靠左對齊，並與右側 HP 數字對齊同一水平列。
 
 ### C. MD《火星之旅》實機打磨
+- **標題主選單高解析繁中覆層（`MDMENU.LZC`，Commit `a8d31ba` + `22f441c`）**：
+  - 掛鉤 `LoadLzc("mdmenu.lzc", 0)` 與 `FadeOut()`（`0x05C5`），僅覆蓋內側英文文字區（`x=60..258`），**100% 保留原版金色維多利亞雕花括號與上下雙橫線**，顯示 `觀看開場動畫`、`建立新角色`、`繼續冒險`、`關於《火星之旅》`，支援鍵盤與滑鼠點擊及淡入零閃爍。
+  - 修正中斷「關於《火星之旅》」製作人員字幕（`ScrollCredits()`）返回主選單時殘留舊字幕並遮斷中文選單的問題（載入 `mdmenu.lzc` 與場景切換時清空 `launcher_captions`）；另已由 `SRC_S/main.c` 確認 SE《洪荒帝國》無此問題。
 - **Intro 開場 6 張金色默片字幕卡（`CREDITS.LZC[0..5]`）中文化**：
   - 掛鉤 `MARTIAN.EXE` 的 `LoadLzc`（`0x04FE:0x0197`），只覆蓋文字區純黑背景、完整保留復古棕褐相框插畫。
   - 自動載入系統復古襯線中文字型（Windows 依序探測 `%SystemRoot%\Fonts\NotoSerifTC-VF.ttf` 粗體 `wght=700` → `kaiu.ttf` → `mingliu.ttc`，無則回退主字型，亦可由環境變數 `WOU_ZH_TITLE_FONT` 指定），搭配暖金漸層＋深棕立體陰影。
@@ -46,9 +49,9 @@
   - 黃銅拉桿中文標籤後加入 8 連通軟體游標還原，確保放大鏡／準星游標永遠浮在中文標籤最上層且不露底層英文字。
   - 隊伍清單人名（含玩家名稱）統一靠左對齊且與右側 HP 數字排在同一水平列；角色狀態／背包標題列精準置中。
 
-### D. 統一啟動頁面、雙作獨立設定頁與測試工具（2026-11-23/24 新增，工作樹待重啟實測後 Commit）
+### D. 統一啟動頁面、雙作獨立設定頁、密技開關與原版手冊權威校對（Commit `eb8ed14`..`22f441c`，全數已提交）
 - **統一啟動器 GUI（`tools/wou_launcher.py` + `scripts/launch_wou_zhtw.bat`）**：
-  - 參考《地下創世紀》繁中版黑金雙卡首頁風格，並排顯示《創世紀外傳：洪荒帝國》（SE）與《創世紀外傳 2：火星之旅》（MD），顯示 SHA-256 驗證狀態、設定摘要與一鍵啟動（遊玩時自動隱藏、結束自動返回）。
+  - 參考《地下創世紀》繁中版黑金雙卡首頁風格，並排顯示《創世紀外傳：洪荒帝國》（SE）與《創世紀外傳 2：火星之旅》（MD），已修正高 DPI 下橫幅裁切與雙卡片等高對齊，顯示 SHA-256 驗證狀態、設定摘要與一鍵啟動（遊玩時自動隱藏、結束自動返回）。
   - **SE / MD 各自獨立設定頁**（持久化於 gitignored `config/user_settings.json` schema v2，向下相容 v1）：
     - 遊戲路徑瀏覽與即時 SHA-256 驗證、TTF/OTF/TTC 字型選擇＋**即時中文預覽**（MD 另含開場金色字幕卡字型）。
     - 語言模式（繁中／原版英文）、視窗倍率（2×–5×）、全螢幕、高解析 HUD 中文標籤開關。
@@ -58,11 +61,11 @@
   - 已同步 `runtime/dosboxx/wou_zh_dosbox.cpp` 至 `build/dosbox-x-wou` 並以 MSBuild Release x64 重編 `dosbox-x.exe`（Exit 0）。
 - **1990/1991 台灣軟體世界原版手冊權威校對**：
   - SE（`eb8ed14`）：`The Savage Empire` → **洪荒帝國**、`moonstone` → **月之石**（U6–U9 統一）、`Eodon` → **伊歐登**、`Dr. Rafkin` → **瑞弗金**、三大圖騰 → **海路茲 / 阿法茲 / 摩塔茲**；`Shaman` 維持「薩滿」。
-  - MD：`Martian Dreams` → **火星之旅**；歷史人物、天文地名與科幻核心詞維持現行 T3/T4 標準。
+  - MD（`87f02d2`）：`Martian Dreams` → **火星之旅**；歷史人物、天文地名與科幻核心詞維持現行 T3/T4 標準。
   - 舊譯名均已加入 `authority_glossary.json` 的 `avoid` 清單（防混用）與 `aliases_zh`（支援新舊中文輸入）。
 - **腳本與單元測試**：
-  - `scripts/play_wou_zhtw.ps1` 維持純 ASCII（CP950 安全），支援 v2 雙作獨立設定、新 U7 細粒度環境變數，以及本機已驗證隔離工作副本離線啟動（G 槽未掛載亦可直接啟動）。
-  - 新增 `tests/test_wou_launcher.py`；目前 Python 單元測試 **14 / 14 PASS**、無頭啟動器測試與 `audit-tracked` 全數通過。
+  - `scripts/play_wou_zhtw.ps1` 維持純 ASCII（CP950 安全），支援 v2 雙作獨立設定、新 U7 與密技環境變數、本機已驗證隔離工作副本離線啟動，並以 `[object]` + `ConvertTo-WouBool` 修正 PowerShell 5.1 `-File` 布林參數綁定（`1d4b964`）。
+  - 新增 `tests/test_wou_launcher.py`；目前 Python 單元測試 **14 / 14 PASS**、C++ 核心測試 **6 / 6 PASS**、無頭啟動器測試與 `audit-tracked`（87 檔）全數通過。
 
 ---
 
@@ -101,40 +104,39 @@ python -m tools.wou build --game all
 # 2. 翻譯品質與字型缺字檢查（應為 0 errors）
 python -m tools.wou lint --game all
 
-# 3. 單元測試（Python 11/11 + C++ 6/6）
+# 3. 單元測試（Python 14/14 + C++ 6/6）
 python -m unittest discover -s tests -v
 .\build\test_wou_zh_core.exe
 
 # 4. 受版控檔案邊界稽核（每次 commit 前必跑）
 python tools/baseline_audit.py audit-tracked
 
-# 5. 一鍵啟動實測
+# 5. 一鍵啟動實測（統一啟動頁與個別設定）
+.\scripts\launch_wou_zhtw.bat
 .\scripts\play_se_zhtw.bat
 .\scripts\play_md_zhtw.bat
 ```
 
 ---
 
-## 3. 下一步待驗證與待辦清單（重啟電腦後接續重點）
+## 3. 下一步待驗證與待辦清單（新對話 Session 接續重點）
 
-1. **優先試用並確認統一啟動器與設定頁（目前尚未 Commit）**：
-   - 雙擊 `.\scripts\launch_wou_zhtw.bat` 檢查首頁排版、SE／MD 獨立設定頁、TTF 字型即時預覽與各項開關（拖曳、自動走近、雙擊、HUD 標籤、全螢幕／倍率）。
-   - 確認無誤後，將未提交的 7 個檔案（`tools/wou_launcher.py`、`scripts/launch_wou_zhtw.bat`、`scripts/play_wou_zhtw.ps1`、`runtime/dosboxx/wou_zh_dosbox.cpp`、`config/user_settings.example.json`、`tests/test_wou_launcher.py`、`README.md` 與本交接文件）提交為新 Commit。
-2. **實機目視覆核最新畫面修正**：
-   - 透過啟動器進入 SE 確認啟動主選單已顯示「關於《洪荒帝國》」及遊戲內《洪荒帝國》／伊歐登／月之石／瑞弗金譯名。
-   - 透過啟動器進入 MD 觀看 Intro 開場 6 張金色字幕卡（`dac13ce` 消除 1 秒延遲），以及 SE／MD 右上角隊伍清單排版（留意 MD 火星莓果心靈天賦圖示是否與左對齊人名重疊）。
-3. **繼續《火星之旅》（MD）與《洪荒帝國》（SE）實機流程測試**：
-   - 太空艙內對話、撬開艙門、裝備防寒衣物、氧氣／燃料道具操作、背包雙擊「使用」與拖曳交換、書籍閱讀（`MDTEXT.LZC`）與夢境世界流程。
+1. **驗證最新修正與啟動器體驗**：
+   - 透過 `.\scripts\launch_wou_zhtw.bat` 啟動《火星之旅》（MD），確認點進「關於《火星之旅》」並中途按鍵返回後，中文主選單乾淨還原且無製作人員字幕殘留（`22f441c`）。
+   - 實測各項新設定頁開關（特別是密技開關：官方 `Alt+2xx`／SE 特里奧洛 `cheat` 選單、全隊無敵、穿牆，以及 U7 拖曳／自動走近／雙擊開關）。
+2. **繼續《火星之旅》（MD）與《洪荒帝國》（SE）實機連續通關測試**：
+   - MD：Intro 6 張金色字幕卡零延遲效果、太空艙內對話、撬開艙門、裝備防寒衣物、氧氣／燃料操作、背包雙擊「使用」與拖曳交換、書籍閱讀（`MDTEXT.LZC`）、火星莓果心靈天賦圖示與左對齊隊伍清單是否重疊，以及夢境世界流程。
+   - SE：確認啟動主選單「關於《洪荒帝國》」及遊戲內《洪荒帝國》／伊歐登／月之石／瑞弗金／海路茲／阿法茲／摩塔茲新譯名，並持續中後期任務與部族對話測試。
    - 記錄任何未翻 UI 字串、排版裁切、U7 滑鼠互動異常或名詞潤飾建議。
-4. **可選翻譯微調（等待人類確認）**：
+3. **可選翻譯微調（等待人類確認）**：
    - SE 具名／部族男性 NPC 偏柔字元候補：`Larrifin`（拉里芬，出現 32 次）、`Wamap`（瓦瑪普，11 次）、`Mawalan`（馬瓦蘭）— 目前維持原譯，待實玩決定是否微調。
-5. **收尾與發版**：
-   - 兩作實機測試穩定後，重新執行 `tools/p2_verify.py`、`tools/p2_regression_test.py`、`tools/package_release.py` 更新正式版發佈封包與 `docs/RELEASE_CHECKLIST.md`。
+4. **收尾與發版**：
+   - 兩作實機測試穩定後，重新執行 `tools/p2_verify.py`、`tools/p2_regression_test.py`、`tools/package_release.py`（注意納入 `tools/wou_launcher.py` 與 `scripts/launch_wou_zhtw.bat`）更新正式版發佈封包與 `docs/RELEASE_CHECKLIST.md`。
 
 ---
 
 ## 4. 開發踩坑備忘（給下一位 Agent／開發者）
 - **嚴守授權與路徑邊界**：不可在任何 Git 受版控檔案硬編私人絕對路徑，不可將 GOG 原版檔、私本存檔、截圖、反編譯碼（`upstream/`、`private/`、`local/`、`evidence/`、`build/`）提交入庫。
-- **啟動腳本純 ASCII**：`scripts/play_wou_zhtw.ps1` 不可包含任何非 ASCII 字元，否則繁中 Windows PowerShell 5.1（CP950）會解析錯誤。
+- **啟動腳本純 ASCII 與 `-File` 布林陷阱**：`scripts/play_wou_zhtw.ps1` 不可包含任何非 ASCII 字元（CP950 安全）；且 PowerShell 5.1 以 `-File` 由外部程式呼叫時一律傳入字串，因此布林開關必須宣告為 `[object]` 並經 `ConvertTo-WouBool` 轉換，不可改回 `[bool]`。
 - **修改 `wou_zh_dosbox.cpp` 必同步**：受版控檔案位於 `runtime/dosboxx/wou_zh_dosbox.cpp`，建置前必須覆蓋複製到 `build/dosbox-x-wou/src/misc/wou_zh_dosbox.cpp`，且先確認無執行中的 `dosbox-x.exe`。
 - **遊戲內存讀檔快捷鍵**：`Ctrl+S` 存檔、`Ctrl+R` 讀檔、`Ctrl+Q` / `Alt+X` 離開（原版單槽存檔，可用 DOSBox-X 選單 Save State 或啟動器 `-BackupSaves` 多槽備份）。

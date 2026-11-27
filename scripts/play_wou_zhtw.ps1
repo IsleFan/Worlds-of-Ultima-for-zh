@@ -42,18 +42,18 @@ param(
 
     [switch]$Fullscreen,
 
-    [bool]$HudLabels = $true,
+    [object]$HudLabels = $true,
 
-    [bool]$DisableIme = $true,
+    [object]$DisableIme = $true,
 
     [ValidateSet("", "u7", "classic")]
     [string]$ControlScheme = "",
 
-    [bool]$U7Drag = $true,
+    [object]$U7Drag = $true,
 
-    [bool]$U7AutoWalk = $true,
+    [object]$U7AutoWalk = $true,
 
-    [bool]$U7DblClick = $true,
+    [object]$U7DblClick = $true,
 
     [string]$TitleFontPath = "",
 
@@ -61,11 +61,11 @@ param(
 
     [switch]$BackupSaves,
 
-    [bool]$CheatDebugKeys = $false,
+    [object]$CheatDebugKeys = $false,
 
-    [bool]$CheatGodMode = $false,
+    [object]$CheatGodMode = $false,
 
-    [bool]$CheatNoClip = $false,
+    [object]$CheatNoClip = $false,
 
     [string]$GameDir = "",
 
@@ -78,6 +78,26 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+function ConvertTo-WouBool {
+    param([object]$Val, [bool]$Default = $false)
+    if ($null -eq $Val) { return $Default }
+    if ($Val -is [bool]) { return $Val }
+    if ($Val -is [int] -or $Val -is [long]) { return ([long]$Val -ne 0) }
+    $s = ([string]$Val).Trim().ToLowerInvariant()
+    if ($s -in @("1", "true", "`$true", "yes", "on")) { return $true }
+    if ($s -in @("0", "false", "`$false", "no", "off", "")) { return $false }
+    return $Default
+}
+
+$HudLabels      = ConvertTo-WouBool $HudLabels $true
+$DisableIme     = ConvertTo-WouBool $DisableIme $true
+$U7Drag         = ConvertTo-WouBool $U7Drag $true
+$U7AutoWalk     = ConvertTo-WouBool $U7AutoWalk $true
+$U7DblClick     = ConvertTo-WouBool $U7DblClick $true
+$CheatDebugKeys = ConvertTo-WouBool $CheatDebugKeys $false
+$CheatGodMode   = ConvertTo-WouBool $CheatGodMode $false
+$CheatNoClip    = ConvertTo-WouBool $CheatNoClip $false
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 

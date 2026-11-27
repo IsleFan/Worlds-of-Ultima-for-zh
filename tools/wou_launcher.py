@@ -276,14 +276,14 @@ def build_launch_command(gid: str, cfg: dict[str, Any]) -> list[str]:
         str(cfg.get("scale", "4x")),
         "-ControlScheme",
         str(cfg.get("control_scheme", "u7")),
-        f"-HudLabels:${'true' if cfg.get('hud_labels', True) else 'false'}",
-        f"-DisableIme:${'true' if cfg.get('disable_ime_on_start', True) else 'false'}",
-        f"-U7Drag:${'true' if cfg.get('u7_drag', True) else 'false'}",
-        f"-U7AutoWalk:${'true' if cfg.get('u7_autowalk', True) else 'false'}",
-        f"-U7DblClick:${'true' if cfg.get('u7_dblclick', True) else 'false'}",
-        f"-CheatDebugKeys:${'true' if cfg.get('cheat_debug_keys', False) else 'false'}",
-        f"-CheatGodMode:${'true' if cfg.get('cheat_god_mode', False) else 'false'}",
-        f"-CheatNoClip:${'true' if cfg.get('cheat_noclip', False) else 'false'}",
+        f"-HudLabels:{'1' if cfg.get('hud_labels', True) else '0'}",
+        f"-DisableIme:{'1' if cfg.get('disable_ime_on_start', True) else '0'}",
+        f"-U7Drag:{'1' if cfg.get('u7_drag', True) else '0'}",
+        f"-U7AutoWalk:{'1' if cfg.get('u7_autowalk', True) else '0'}",
+        f"-U7DblClick:{'1' if cfg.get('u7_dblclick', True) else '0'}",
+        f"-CheatDebugKeys:{'1' if cfg.get('cheat_debug_keys', False) else '0'}",
+        f"-CheatGodMode:{'1' if cfg.get('cheat_god_mode', False) else '0'}",
+        f"-CheatNoClip:{'1' if cfg.get('cheat_noclip', False) else '0'}",
     ]
     if cfg.get("fullscreen"):
         cmd.append("-Fullscreen")

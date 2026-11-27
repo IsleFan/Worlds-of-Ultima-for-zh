@@ -624,6 +624,7 @@ struct RuntimeState {
     uint16_t launcher_ret_ip = 0;
     int md_credit_card = -1;
     bool md_credit_shown = false;
+    bool md_menu_active = false;
     std::string launcher_player_name;
     std::vector<LauncherCaption> launcher_captions;
 
@@ -688,6 +689,7 @@ struct RuntimeState {
         launcher_ret_cs = launcher_ret_ip = 0;
         md_credit_card = -1;
         md_credit_shown = false;
+        md_menu_active = false;
         launcher_player_name.clear();
         launcher_captions.clear();
         se_menu_visible = false;
@@ -2692,6 +2694,123 @@ void CompositeAllOverlays32(
                                                mfont_px, lbl, tr, tg, tb, rs, gs, bs);
                     }
                 }
+            } else if (g_rt.hud_labels_enabled && g_rt.prof.game_id == "md" && g_rt.md_menu_active &&
+                       vga_src_8bpp && vga_w >= 320 && vga_h >= 200) {
+                /* MD Title Screen Main Menu Traditional Chinese Overlay (clickable + hoverable).
+                 * Preserves 100% of the ornate Victorian filigree brackets & horizontal rules from MDMENU.LZC! */
+                static const int kMdRowBy[4] = {130, 147, 164, 181};
+                uint8_t bg_r = 0, bg_g = 0, bg_b = 0;
+                SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, 4, 150, bg_r, bg_g, bg_b);
+                int logo_peak = 0;
+                for (int vy = 32; vy <= 96; vy += 8) {
+                    for (int vx = 80; vx <= 240; vx += 8) {
+                        uint8_t pr = 0, pg = 0, pb = 0;
+                        SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, pr, pg, pb);
+                        int m = std::max(int(pr), std::max(int(pg), int(pb)));
+                        if (m > logo_peak) logo_peak = m;
+                    }
+                }
+                if (logo_peak >= 16) {
+                    int fil_cnt[4] = {0, 0, 0, 0};
+                    for (int i = 0; i < 4; ++i) {
+                        int by = kMdRowBy[i];
+                        for (int vy = by + 2; vy <= by + 15; vy += 2) {
+                            for (int vx = 26; vx <= 53; vx += 2) {
+                                uint8_t pr = 0, pg = 0, pb = 0;
+                                SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, pr, pg, pb);
+                                int diff = std::abs(int(pr) - int(bg_r)) + std::abs(int(pg) - int(bg_g)) + std::abs(int(pb) - int(bg_b));
+                                if (diff >= 18) fil_cnt[i]++;
+                            }
+                            for (int vx = 264; vx <= 291; vx += 2) {
+                                uint8_t pr = 0, pg = 0, pb = 0;
+                                SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, pr, pg, pb);
+                                int diff = std::abs(int(pr) - int(bg_r)) + std::abs(int(pg) - int(bg_g)) + std::abs(int(pb) - int(bg_b));
+                                if (diff >= 18) fil_cnt[i]++;
+                            }
+                        }
+                    }
+                    int sel_idx = -1;
+                    int best_cnt = 0;
+                    int other_active = 0;
+                    for (int i = 0; i < 4; ++i) {
+                        if (fil_cnt[i] > best_cnt) {
+                            best_cnt = fil_cnt[i];
+                            sel_idx = i;
+                        }
+                    }
+                    for (int i = 0; i < 4; ++i) {
+                        if (i != sel_idx && fil_cnt[i] > 6) other_active++;
+                    }
+                    bool has_bracket = (sel_idx >= 0 && best_cnt >= 10 && other_active == 0);
+                    bool in_fadein_preview = (best_cnt < 10 && other_active == 0);
+                    if (has_bracket || in_fadein_preview) {
+                        int eff_sel = has_bracket ? sel_idx : 0;
+                        float fade = std::min(1.0f, float(logo_peak) / 185.0f);
+                        int ix0 = int(60 * sx);
+                        int ix1 = int(258 * sx);
+                        int iw = ix1 - ix0;
+                        static const char *kMdMenuLabels[4] = {
+                            "觀看開場動畫",
+                            "建立新角色",
+                            "繼續冒險",
+                            "關於《火星之旅》",
+                        };
+                        static const char *kMdMenuSelLabels[4] = {
+                            "「 觀看開場動畫 」",
+                            "「 建立新角色 」",
+                            "「 繼續冒險 」",
+                            "「 關於《火星之旅》 」",
+                        };
+                        int mfont_px = std::max(13, (15 * scale_factor) / 2); /* 15px@2x, 30px@4x */
+                        g_rt.se_menu_visible = has_bracket;
+                        g_rt.se_menu_sel = eff_sel;
+                        g_rt.se_menu_x0 = int(26 * sx);
+                        g_rt.se_menu_x1 = int(292 * sx);
+                        if (has_bracket && g_rt.se_menu_target >= 0) {
+                            if (g_rt.se_menu_step_cooldown > 0) {
+                                g_rt.se_menu_step_cooldown--;
+                            } else if (eff_sel == g_rt.se_menu_target) {
+                                BIOS_AddKeyToBuffer(0x1C0D); /* Enter */
+                                g_rt.se_menu_target = -1;
+                                g_rt.se_menu_step_cooldown = 0;
+                            } else {
+                                BIOS_AddKeyToBuffer((g_rt.se_menu_target > eff_sel) ? 0x5000 /* Down */ : 0x4800 /* Up */);
+                                g_rt.se_menu_step_cooldown = 2;
+                            }
+                        }
+                        for (int i = 0; i < 4; ++i) {
+                            int by = kMdRowBy[i];
+                            int ry0_m = int((by + 2) * sy);
+                            int rh_m = int(14 * sy);
+                            g_rt.se_menu_ry0[i] = int(by * sy);
+                            g_rt.se_menu_ry1[i] = int((by + 17) * sy);
+                            bool is_sel = (has_bracket && i == eff_sel);
+                            bool is_hov = (g_rt.mouse_surf_x >= g_rt.se_menu_x0 && g_rt.mouse_surf_x < g_rt.se_menu_x1 &&
+                                           g_rt.mouse_surf_y >= g_rt.se_menu_ry0[i] && g_rt.mouse_surf_y < g_rt.se_menu_ry1[i]);
+                            /* Seamless interior fill: keeps 100% of original Victorian left/right filigree & horizontal rules */
+                            uint8_t fr = bg_r, fg = bg_g, fb = bg_b;
+                            if (is_hov && !is_sel) {
+                                fr = uint8_t(std::min(255, int(bg_r) + int(22 * fade)));
+                                fg = uint8_t(std::min(255, int(bg_g) + int(18 * fade)));
+                                fb = uint8_t(std::min(255, int(bg_b) + int(12 * fade)));
+                            }
+                            FillRect32(out_base, out_w, out_h, out_pitch, ix0, ry0_m, iw, rh_m, fr, fg, fb, rs, gs, bs);
+                            const char *lbl = (is_sel || is_hov) ? kMdMenuSelLabels[i] : kMdMenuLabels[i];
+                            uint8_t tr = uint8_t((is_sel ? 255 : (is_hov ? 252 : 228)) * fade);
+                            uint8_t tg = uint8_t((is_sel ? 236 : (is_hov ? 218 : 196)) * fade);
+                            uint8_t tb = uint8_t((is_sel ? 128 : (is_hov ? 140 : 148)) * fade);
+                            /* Subtle shadow for crisp legibility against any palette */
+                            DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch,
+                                                   ix0 + scale_factor / 2, ry0_m + scale_factor / 2, iw, rh_m,
+                                                   mfont_px, lbl,
+                                                   uint8_t(10 * fade), uint8_t(8 * fade), uint8_t(6 * fade),
+                                                   rs, gs, bs);
+                            DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch,
+                                                   ix0, ry0_m, iw, rh_m,
+                                                   mfont_px, lbl, tr, tg, tb, rs, gs, bs);
+                        }
+                    }
+                }
             }
             return;
         }
@@ -3241,6 +3360,7 @@ bool WOU_ZH_OnInstruction(void) {
             if (cur_ip == g_rt.launcher_off_fade ||
                 (g_rt.launcher_off_reset != 0 && cur_ip == g_rt.launcher_off_reset)) {
                 g_rt.launcher_captions.clear();
+                g_rt.md_menu_active = false;
                 return false;
             }
             if (g_rt.launcher_off_loadlzc != 0 && cur_ip == g_rt.launcher_off_loadlzc) {
@@ -3250,20 +3370,27 @@ bool WOU_ZH_OnInstruction(void) {
                 uint16_t idx = mem_readw(sp_pt + 6);
                 std::string fname = ReadGuestCString(SegValue(ds), fn_off, 32);
                 for (char &c : fname) c = char(std::tolower(static_cast<unsigned char>(c)));
-                if (fname == "credits.lzc" && idx < 6) {
+                if (fname == "mdmenu.lzc") {
+                    g_rt.md_menu_active = true;
+                    g_rt.md_credit_card = -1;
+                    g_rt.md_credit_shown = false;
+                } else if (fname == "credits.lzc" && idx < 6) {
+                    g_rt.md_menu_active = false;
                     g_rt.md_credit_card = int(idx);
                     g_rt.md_credit_shown = true; /* Phase 1: actively revealing/holding this card */
                     g_rt.launcher_captions.clear();
-                } else if (fname == "mdmenu.lzc" || fname == "create.lzc" || fname == "title.lzc" ||
+                } else if (fname == "create.lzc" || fname == "title.lzc" ||
                            fname == "endgame.lzc" || fname == "scenetxt.lzc" ||
                            fname.rfind("scene", 0) == 0) {
-                    /* Leaving intro to menu/create/scenes */
+                    /* Leaving intro to create/scenes */
+                    g_rt.md_menu_active = false;
                     g_rt.md_credit_card = -1;
                     g_rt.md_credit_shown = false;
                 } else if (!fname.empty()) {
                     /* Next intro animation (lowell/fuse/fair/flash/flight/cabin/mars) loading after hold:
                      * drop to Phase 2 (exit transition guard) so card stays covered during exit wipe
                      * and disappears as soon as the next scene takes over. */
+                    g_rt.md_menu_active = false;
                     g_rt.md_credit_shown = false;
                 }
                 return false;
@@ -3278,6 +3405,7 @@ bool WOU_ZH_OnInstruction(void) {
                 uint8_t justify = uint8_t(mem_readw(sp_pt + 14) & 0xFF);
                 uint8_t color = uint8_t(mem_readw(sp_pt + 16) & 0xFF);
                 std::string s = ReadGuestCString(s_seg, s_off, 240);
+                g_rt.md_menu_active = false;
                 g_rt.md_credit_card = -1;
                 g_rt.md_credit_shown = false;
                 if (!s.empty()) {

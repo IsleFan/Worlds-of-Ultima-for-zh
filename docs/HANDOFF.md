@@ -2,7 +2,7 @@
 
 > **更新日期**：2026-11-27  
 > **版本階段**：`P5 (v1.0.0-beta.1)` — 持續實機通關測試與細節打磨中  
-> **最新 Commit**：`22f441c`（工作樹乾淨；修補版 `dosbox-x.exe` 已同步編譯至最新）  
+> **最新 Commit**：`8c22f74`（工作樹乾淨；修補版 `dosbox-x.exe` 已同步編譯至最新）  
 > **架構原則（已鎖定 Route A）**：GOG 原版 4 支 DOS 執行檔（`SAVAGE.EXE`、`SE/GAME.EXE`、`MARTIAN.EXE`、`MD/GAME.EXE`）**0 位元組修改**，完全透過已修補之 DOSBox-X 原生語意掛鉤（`runtime/dosboxx/wou_zh_dosbox.cpp`）與 FreeType 高解析度字層合成顯示。
 
 ---
@@ -32,6 +32,7 @@
   - 補上數量詢問（`數量(Enter全選)：`）、休息詢問（`日出嗎？(Y/N)`、`日落嗎？(Y/N)`、`休息幾小時(1-9)？`）與存／讀／離（`儲存進度？(Y/N)`、`讀取進度？(Y/N)`、`離開遊戲？(Y/N)`）提示。
   - 新增 `CON_EchoChar` 即時數字與 Backspace 回顯及閃爍游標。
 - **隊伍清單排版**：所有隊伍成員（含玩家自訂名稱）改為高解析字型統一靠左對齊，並與右側 HP 數字對齊同一水平列。
+- **Window 1 滑鼠懸停無殘影（Commit `8c22f74`，SE／MD 共用修正）**：於 `CON_DrawCharCb` 抑制 `CON_printf` 無換行標籤（如 `RANGE`/`CMND`/`CLOSE`/`E:`/`I:`/`HP:`）延遲刷新至 VGA 的底層英文字元，並強化 `RestoreMouseCursorOverRect32()` 邊緣檢查，避免按鈕深色邊框誤判為游標本體而滲出舊英文字母頂部像素。
 
 ### C. MD《火星之旅》實機打磨
 - **標題主選單高解析繁中覆層（`MDMENU.LZC`，Commit `a8d31ba` + `22f441c`）**：

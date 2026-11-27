@@ -3374,6 +3374,7 @@ bool WOU_ZH_OnInstruction(void) {
                     g_rt.md_menu_active = true;
                     g_rt.md_credit_card = -1;
                     g_rt.md_credit_shown = false;
+                    g_rt.launcher_captions.clear();
                 } else if (fname == "credits.lzc" && idx < 6) {
                     g_rt.md_menu_active = false;
                     g_rt.md_credit_card = int(idx);
@@ -3382,16 +3383,18 @@ bool WOU_ZH_OnInstruction(void) {
                 } else if (fname == "create.lzc" || fname == "title.lzc" ||
                            fname == "endgame.lzc" || fname == "scenetxt.lzc" ||
                            fname.rfind("scene", 0) == 0) {
-                    /* Leaving intro to create/scenes */
+                    /* Leaving intro/menu to create/scenes */
                     g_rt.md_menu_active = false;
                     g_rt.md_credit_card = -1;
                     g_rt.md_credit_shown = false;
+                    g_rt.launcher_captions.clear();
                 } else if (!fname.empty()) {
                     /* Next intro animation (lowell/fuse/fair/flash/flight/cabin/mars) loading after hold:
                      * drop to Phase 2 (exit transition guard) so card stays covered during exit wipe
                      * and disappears as soon as the next scene takes over. */
                     g_rt.md_menu_active = false;
                     g_rt.md_credit_shown = false;
+                    g_rt.launcher_captions.clear();
                 }
                 return false;
             }

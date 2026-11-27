@@ -169,6 +169,9 @@ struct PanelLabelSpan {
     int cell_x = 0;      /* absolute 8x8 cell X (0..39) */
     int cell_y = 0;      /* absolute 8x8 cell Y (0..24) */
     int cell_w = 0;      /* width in 8x8 cells */
+    int orig_cell_x = 0; /* original guest English cell X (for deferred line-buffer suppression) */
+    int orig_cell_y = 0; /* original guest English cell Y */
+    int orig_cell_w = 0; /* original guest English width in cells */
     uint8_t bg_pal = 0;
     uint8_t fg_pal = 0;
     bool center = false;

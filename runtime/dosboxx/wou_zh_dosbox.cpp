@@ -1566,6 +1566,9 @@ void HandleConPrintf() {
             CommitResult cr = ValidateAndLayout({{zh_lbl, SpanStyle::Normal}}, max_w_px, measurer);
             if (cr.committed && !cr.lines.empty()) {
                 PanelLabelSpan span;
+                span.orig_cell_x = clip.ox + clip.cx;
+                span.orig_cell_y = clip.oy + clip.cy;
+                span.orig_cell_w = std::max(1, cell_w);
                 if (md_party_name) {
                     /* MD Party View: left-aligned beside sprite (col 4..11), SAME row as HP (cy + 1) */
                     span.cell_x = clip.ox + 4;
@@ -2057,6 +2060,11 @@ void RestoreMouseCursorOverRect32(
     double vga_sx = double(vga_w) / 320.0;
     double vga_sy = double(vga_h) / 200.0;
 
+    int vrx0 = std::max(0, int(std::floor(rx0 / sx)));
+    int vry0 = std::max(0, int(std::floor(ry0 / sy)));
+    int vrx1 = std::min(320, int(std::ceil(rx1 / sx)));
+    int vry1 = std::min(200, int(std::ceil(ry1 / sy)));
+
     int lx0 = std::max(0, int(mx) - 8);
     int ly0 = std::max(0, int(my) - 8);
     int lx1 = std::min(320, int(mx) + 14);
@@ -2086,9 +2094,11 @@ void RestoreMouseCursorOverRect32(
                 std::abs(int(b) - int(bg_b)) <= 4) {
                 continue;
             }
-            /* Filter out stray dark underlying VGA text pixels (e.g. CMND / English bitmap text):
+            /* Filter out stray dark underlying VGA text pixels (e.g. CMND/RANGE bitmap text):
              * a near-black pixel belongs to the mouse cursor's 1px outline ONLY if an immediate
-             * 8-neighbor is a non-black, non-background cursor body pixel. */
+             * 8-neighbor is a genuine cursor body pixel. For neighbors outside the overlay rect
+             * (e.g. button bevels/borders), require bright cursor colors so dull UI borders
+             * never trigger false positives along the rect edge. */
             if (r < 28 && g < 28 && b < 28) {
                 bool touches_cursor_body = false;
                 for (int ny = std::max(0, ly - 1); ny <= std::min(199, ly + 1) && !touches_cursor_body; ++ny) {
@@ -2112,9 +2122,12 @@ void RestoreMouseCursorOverRect32(
                                       std::abs(int(ng) - int(bg_g)) <= 6 &&
                                       std::abs(int(nb) - int(bg_b)) <= 6);
                         bool is_dark = (nr < 28 && ng < 28 && nb < 28);
+                        bool inside_rect = (nx >= vrx0 && nx < vrx1 && ny >= vry0 && ny < vry1);
                         if (!is_bg && !is_dark) {
-                            touches_cursor_body = true;
-                            break;
+                            if (inside_rect || std::max<int>(nr, std::max<int>(ng, nb)) >= 185 || nb >= 130) {
+                                touches_cursor_body = true;
+                                break;
+                            }
                         }
                     }
                 }
@@ -3679,6 +3692,18 @@ bool WOU_ZH_OnInstruction(void) {
                 suppress = true;
             } else if (g_rt.suppress_printf && g_rt.printf_win == 1) {
                 suppress = true;
+            } else if (g_rt.win[1].active && !g_rt.win[1].panel_labels.empty()) {
+                /* Window 1 strings without trailing '\n' (e.g. RANGE, CMND, CLOSE, WILD, FLEE,
+                 * E:, I:, HP:) are line-buffered inside CON_printf and flushed later by
+                 * CON_setClip/CON_gotoxy after suppress_printf is cleared. Suppress any deferred
+                 * glyph landing inside an active translated label's exact original guest span. */
+                for (const auto &lbl : g_rt.win[1].panel_labels) {
+                    if (cy == lbl.orig_cell_y &&
+                        cx >= lbl.orig_cell_x && cx < lbl.orig_cell_x + lbl.orig_cell_w) {
+                        suppress = true;
+                        break;
+                    }
+                }
             }
 
             if (suppress) {

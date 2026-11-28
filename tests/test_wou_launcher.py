@@ -113,6 +113,42 @@ class TestWouLauncherSettings(unittest.TestCase):
         self.assertIn("-BackupSaves", joined)
         self.assertIn("-TitleFontPath C:/Fonts/NotoSerifTC-VF.ttf", joined)
 
+    def test_backup_and_reset_savegame(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            gog_dir = root / "gog_md"
+            gog_save = gog_dir / "MARTIAN" / "SAVEGAME"
+            gog_save.mkdir(parents=True)
+            (gog_save / "OBJLIST").write_bytes(b"FRESH_INITIAL_OBJLIST")
+
+            work_dir = root / "play_md"
+            cur_save = work_dir / "MARTIAN" / "SAVEGAME"
+            cur_save.mkdir(parents=True)
+            (cur_save / "OBJLIST").write_bytes(b"PLAYER_PROGRESS_SAVE")
+            topics_p = work_dir / "discovered_topics.txt"
+            topics_p.write_text("tools\t工具\n", encoding="utf-8")
+
+            backup_dir, dst_save = wl.backup_and_reset_savegame("md", gog_dir, work_root=work_dir)
+            self.assertIsNotNone(backup_dir)
+            assert backup_dir is not None
+            self.assertTrue((backup_dir / "SAVEGAME" / "OBJLIST").is_file())
+            self.assertEqual((backup_dir / "SAVEGAME" / "OBJLIST").read_bytes(), b"PLAYER_PROGRESS_SAVE")
+            self.assertEqual((backup_dir / "discovered_topics.txt").read_text(encoding="utf-8"), "tools\t工具\n")
+
+            self.assertEqual((dst_save / "OBJLIST").read_bytes(), b"FRESH_INITIAL_OBJLIST")
+            self.assertFalse(topics_p.exists())
+            # GOG original must remain completely untouched
+            self.assertEqual((gog_save / "OBJLIST").read_bytes(), b"FRESH_INITIAL_OBJLIST")
+
+            # Also verify fallback to SAVEGAME_INIT when GOG path is offline/missing
+            init_save = work_dir / "SAVEGAME_INIT"
+            init_save.mkdir(parents=True)
+            (init_save / "OBJLIST").write_bytes(b"INIT_FALLBACK_OBJLIST")
+            (cur_save / "OBJLIST").write_bytes(b"SECOND_RUN_SAVE")
+            b2, dst2 = wl.backup_and_reset_savegame("md", root / "offline_missing_gog", work_root=work_dir)
+            self.assertIsNotNone(b2)
+            self.assertEqual((dst2 / "OBJLIST").read_bytes(), b"INIT_FALLBACK_OBJLIST")
+
 
 if __name__ == "__main__":
     unittest.main()

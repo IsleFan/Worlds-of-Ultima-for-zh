@@ -41,6 +41,7 @@
 #include <fstream>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 bool g_wou_zh_hooks_active = false;
@@ -247,6 +248,10 @@ struct GameAdapterProfile {
     uint16_t ds_MouseMode = 0;
     uint16_t ds_StatusDisplay = 0;
     uint16_t ds_PendingCommand = 0;
+    uint16_t ds_SelectMode = 0;
+    uint16_t ds_AllowMouseMov = 0;
+    uint16_t ds_SoundFlag = 0;
+    uint16_t ds_MusicAdapter = 0;
     uint16_t ds_MapX = 0;
     uint16_t ds_MapY = 0;
     uint16_t ds_MapZ = 0;
@@ -317,6 +322,10 @@ GameAdapterProfile MakeSeProfile() {
     p.ds_MouseMode = 0x03CB;
     p.ds_StatusDisplay = 0x03CD;
     p.ds_PendingCommand = 0x03CF;
+    p.ds_SelectMode = 0x03A4;
+    p.ds_AllowMouseMov = 0x03D1;
+    p.ds_SoundFlag = 0x2810;
+    p.ds_MusicAdapter = 0x00D4;
     p.ds_MapX = 0x27F4;
     p.ds_MapY = 0x27F6;
     p.ds_MapZ = 0x27F8;
@@ -387,6 +396,10 @@ GameAdapterProfile MakeMdProfile() {
     p.ds_MouseMode = 0x1BAA;
     p.ds_StatusDisplay = 0x1BAC;
     p.ds_PendingCommand = 0x1BAE;
+    p.ds_SelectMode = 0x1B84;
+    p.ds_AllowMouseMov = 0x1BB0;
+    p.ds_SoundFlag = 0x1687;
+    p.ds_MusicAdapter = 0x00D6;
     p.ds_MapX = 0x167C;
     p.ds_MapY = 0x167E;
     p.ds_MapZ = 0x1680;
@@ -503,7 +516,27 @@ struct RuntimeState {
         std::string en_keyword;
         bool is_quick_bar = false;
         bool single_key_no_enter = false;
+        int topic_page_delta = 0;
     };
+    enum class TopicBarMode { Discovered = 0, AllNpc = 1, Off = 2 };
+    struct DiscoveredTopic {
+        std::string en_kw;
+        std::string zh_label;
+    };
+    TopicBarMode topic_bar_mode = TopicBarMode::Discovered;
+    std::string topics_file_path;
+    std::vector<DiscoveredTopic> discovered_topics;
+    std::unordered_map<std::string, size_t> discovered_index;
+    std::unordered_set<std::string> conv_asked_stems;
+    int topic_bar_page = 0;
+    int topic_bar_total_pages = 1;
+    uint16_t last_topic_scan_pc = 0xFFFF;
+    int last_topic_scan_npc = -1;
+    std::vector<std::vector<std::string>> cached_npc_key_blocks;
+    bool cached_npc_has_name = false;
+    bool cached_npc_has_job = false;
+    bool cached_npc_has_bye = false;
+    bool cached_npc_has_yes_no = false;
     std::vector<ClickHotspot> win2_hotspots;
     bool win2_waiting_pause = false;
     int win2_sb_x0 = 0, win2_sb_y0 = 0, win2_sb_x1 = 0, win2_sb_y1 = 0;
@@ -513,6 +546,7 @@ struct RuntimeState {
     bool se_menu_visible = false;
     int se_menu_sel = 0;
     int se_menu_target = -1;
+    int se_menu_last_sent_sel = -1;
     int se_menu_step_cooldown = 0;
     int se_menu_x0 = 0, se_menu_x1 = 0;
     int se_menu_ry0[4] = {0, 0, 0, 0};
@@ -590,6 +624,59 @@ struct RuntimeState {
         }
     } u7;
 
+    /* Integrated In-Game Esc Menu & Controls Guide (0-byte guest modification) */
+    enum class EscMenuPage {
+        None = 0,
+        Main = 1,
+        Controls = 2,
+        Settings = 3,
+        ConfirmSave = 4,
+        ConfirmLoad = 5,
+        ConfirmQuit = 6
+    };
+    enum class EscCmdStage {
+        Idle = 0,
+        SendSaveKey,
+        WaitSavePrompt,
+        WaitSaveDone,
+        SendLoadKey,
+        WaitLoadPrompt,
+        SendQuitKey,
+        WaitQuitPrompt
+    };
+    struct EscHitbox {
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        int action_id = 0;
+    };
+    struct EscMenuState {
+        EscMenuPage page = EscMenuPage::None;
+        int sel_idx = 0;
+        int controls_tab = 0;
+        std::string toast_msg;
+        int toast_frames = 0;
+        bool swallow_mouse_up = false;
+        EscCmdStage cmd_stage = EscCmdStage::Idle;
+        bool cmd_quit_after_save = false;
+        int cmd_wait_frames = 0;
+        int cmd_timeout_frames = 0;
+        std::vector<EscHitbox> hitboxes;
+
+        bool IsOpen() const { return page != EscMenuPage::None; }
+        void Reset() {
+            page = EscMenuPage::None;
+            sel_idx = 0;
+            controls_tab = 0;
+            toast_msg.clear();
+            toast_frames = 0;
+            swallow_mouse_up = false;
+            cmd_stage = EscCmdStage::Idle;
+            cmd_quit_after_save = false;
+            cmd_wait_frames = 0;
+            cmd_timeout_frames = 0;
+            hitboxes.clear();
+        }
+    } esc_menu;
+
     uint16_t active_psp = 0;
     uint16_t load_seg = 0;
     uint16_t dgroup_seg = 0;
@@ -606,7 +693,12 @@ struct RuntimeState {
         uint8_t bg_pal = 0;
         bool fill_bg = false;
         bool center = false;
+        std::string raw_zh;
         std::vector<StyledLine> lines;
+    };
+    struct LauncherClickBtn {
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        uint16_t bios_key = 0;
     };
     bool is_launcher = false;
     uint16_t launcher_main_seg = 0;
@@ -627,6 +719,8 @@ struct RuntimeState {
     bool md_menu_active = false;
     std::string launcher_player_name;
     std::vector<LauncherCaption> launcher_captions;
+    std::vector<LauncherClickBtn> launcher_click_btns;
+    bool launcher_click_anywhere_continue = false;
 
     /* MD VROOMM tracking */
     uint16_t last_vroomm_talkdr_seg = 0;
@@ -692,9 +786,12 @@ struct RuntimeState {
         md_menu_active = false;
         launcher_player_name.clear();
         launcher_captions.clear();
+        launcher_click_btns.clear();
+        launcher_click_anywhere_continue = false;
         se_menu_visible = false;
         se_menu_sel = 0;
         se_menu_target = -1;
+        se_menu_last_sent_sel = -1;
         se_menu_step_cooldown = 0;
         last_vroomm_talkdr_seg = 0;
         last_vroomm_talkdr_gen = 0;
@@ -720,10 +817,21 @@ struct RuntimeState {
         win2_sb_x0 = win2_sb_y0 = win2_sb_x1 = win2_sb_y1 = 0;
         win2_sb_max_scroll = 0;
         win2_hotspots.clear();
+        conv_asked_stems.clear();
+        topic_bar_page = 0;
+        topic_bar_total_pages = 1;
+        last_topic_scan_pc = 0xFFFF;
+        last_topic_scan_npc = -1;
+        cached_npc_key_blocks.clear();
+        cached_npc_has_name = false;
+        cached_npc_has_job = false;
+        cached_npc_has_bye = false;
+        cached_npc_has_yes_no = false;
         if (u7.rmb_moving || u7.act.walk_holding) {
             Mouse_ButtonReleased(0);
         }
         u7.Reset();
+        esc_menu.Reset();
         pack.Clear();
         aliases.Clear();
     }
@@ -785,6 +893,402 @@ TokenContext ReadLiveTokenContext() {
         ctx.var_int[i] = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_VarInt + uint16_t(i * 2))));
     }
     return ctx;
+}
+
+/* ---- Discovered Topics Notebook & Live TalkBuf OP_KEY Topic Matcher ---- */
+
+bool IsBasicOrHiddenTopic(const std::string &w) {
+    if (w.size() < 2) return true;
+    bool all_digit = true;
+    for (unsigned char c : w) {
+        if (c < '0' || c > '9') { all_digit = false; break; }
+    }
+    if (all_digit) return true;
+    static const char *kSkip[] = {
+        "name", "job", "bye", "yes", "no", "look", "cheat", "other",
+        "none", "noth", "exit", "quit"
+    };
+    for (const char *s : kSkip) {
+        if (w == s) return true;
+    }
+    return false;
+}
+
+std::string NormalizeTopicEnToken(const std::string &raw) {
+    std::string out;
+    for (unsigned char c : raw) {
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '\'') {
+            out.push_back(char(std::tolower(c)));
+        } else if (!out.empty()) {
+            break; /* first token only (matches talkdr.c single-word keyword matching) */
+        }
+    }
+    return out;
+}
+
+std::string ExtractZhOnlyFromKwLabel(const std::string &label_utf8) {
+    std::string s = label_utf8;
+    size_t lp = s.rfind('(');
+    if (lp != std::string::npos && lp > 0) {
+        s = s.substr(0, lp);
+    }
+    while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) s.erase(s.begin());
+    while (!s.empty() && (s.back() == ' ' || s.back() == '\t')) s.pop_back();
+    return s;
+}
+
+bool HasNonAsciiBytes(const std::string &s) {
+    for (unsigned char c : s) {
+        if (c >= 0x80u) return true;
+    }
+    return false;
+}
+
+std::string ResolveTopicsFilePath() {
+    if (!g_rt.topics_file_path.empty()) return g_rt.topics_file_path;
+    std::string env_p = GetEnvStr("WOU_ZH_TOPICS_FILE");
+    if (!env_p.empty()) {
+        g_rt.topics_file_path = env_p;
+        return env_p;
+    }
+    if (!g_rt.log_path.empty()) {
+        size_t slash = g_rt.log_path.find_last_of("/\\");
+        std::string dir = (slash != std::string::npos) ? g_rt.log_path.substr(0, slash + 1) : std::string();
+        g_rt.topics_file_path = dir + "discovered_topics_" + g_rt.prof.game_id + ".txt";
+        return g_rt.topics_file_path;
+    }
+    return {};
+}
+
+void SaveDiscoveredTopics() {
+    std::string path = ResolveTopicsFilePath();
+    if (path.empty()) return;
+    std::ofstream out(path, std::ios::out | std::ios::trunc | std::ios::binary);
+    if (!out) return;
+    out << "# WOU_ZH_DISCOVERED_TOPICS v1\n";
+    for (const auto &dt : g_rt.discovered_topics) {
+        out << dt.en_kw << "\t" << dt.zh_label << "\n";
+    }
+}
+
+void LoadDiscoveredTopics() {
+    g_rt.discovered_topics.clear();
+    g_rt.discovered_index.clear();
+    std::string path = ResolveTopicsFilePath();
+    if (path.empty()) return;
+    std::ifstream in(path, std::ios::in | std::ios::binary);
+    if (!in) return;
+    std::string line;
+    while (std::getline(in, line)) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        size_t tab = line.find('\t');
+        if (tab == std::string::npos) continue;
+        std::string en = NormalizeTopicEnToken(line.substr(0, tab));
+        std::string zh = line.substr(tab + 1);
+        if (en.empty() || IsBasicOrHiddenTopic(en) || zh.empty()) continue;
+        if (g_rt.discovered_index.find(en) == g_rt.discovered_index.end()) {
+            g_rt.discovered_index[en] = g_rt.discovered_topics.size();
+            g_rt.discovered_topics.push_back({en, zh});
+        }
+    }
+    if (!g_rt.discovered_topics.empty()) {
+        g_rt.Log("Loaded discovered topics (" + std::to_string(g_rt.discovered_topics.size()) + "): " + path);
+    }
+}
+
+void RecordDiscoveredTopic(const std::string &en_raw, const std::string &zh_raw) {
+    if (g_rt.is_launcher) return;
+    std::string en = NormalizeTopicEnToken(en_raw);
+    if (en.empty() || IsBasicOrHiddenTopic(en)) return;
+
+    std::string zh = ExtractZhOnlyFromKwLabel(zh_raw);
+    if (zh.empty() || !HasNonAsciiBytes(zh)) {
+        std::string mapped;
+        if (g_rt.aliases.LookupDisplayZh(en, mapped)) {
+            zh = mapped;
+        }
+    }
+    if (zh.empty()) {
+        zh = en;
+        if (!zh.empty() && zh[0] >= 'a' && zh[0] <= 'z') zh[0] = char(zh[0] - 'a' + 'A');
+    }
+    /* Keep pill label compact (<= 6 CJK chars / 18 bytes) */
+    if (zh.size() > 24 && HasNonAsciiBytes(zh)) {
+        std::string mapped;
+        if (g_rt.aliases.LookupDisplayZh(en, mapped) && mapped.size() <= 24) zh = mapped;
+    }
+
+    auto it = g_rt.discovered_index.find(en);
+    if (it != g_rt.discovered_index.end()) {
+        auto &existing = g_rt.discovered_topics[it->second];
+        if (!HasNonAsciiBytes(existing.zh_label) && HasNonAsciiBytes(zh)) {
+            existing.zh_label = zh;
+            SaveDiscoveredTopics();
+        }
+        return;
+    }
+    g_rt.discovered_index[en] = g_rt.discovered_topics.size();
+    g_rt.discovered_topics.push_back({en, zh});
+    SaveDiscoveredTopics();
+}
+
+void MarkConvTopicAsked(const std::string &en_raw) {
+    std::string en = NormalizeTopicEnToken(en_raw);
+    if (en.empty()) return;
+    g_rt.conv_asked_stems.insert(en);
+    if (en.size() > 4) g_rt.conv_asked_stems.insert(en.substr(0, 4));
+}
+
+bool TalkStemMatchesWord(const std::string &stem_lc, const std::string &word_lc) {
+    if (stem_lc.empty() || word_lc.empty()) return false;
+    /* Exact talkdr.c rule: str_i_compare(TalkKeyword, TalkInput, strlen(TalkKeyword)) */
+    if (word_lc.size() >= stem_lc.size() && word_lc.compare(0, stem_lc.size(), stem_lc) == 0) {
+        return true;
+    }
+    /* Also allow 4-char discovered stem to match longer TalkKeyword if both share 4-char prefix */
+    if (stem_lc.size() >= 4 && word_lc.size() >= 4 && stem_lc.compare(0, 4, word_lc, 0, 4) == 0) {
+        return true;
+    }
+    return false;
+}
+
+const std::vector<std::vector<std::string>> &ScanCurrentNpcKeyBlocks() {
+    static const std::vector<std::vector<std::string>> kEmpty;
+    if (g_rt.is_launcher || g_rt.dgroup_seg == 0) return kEmpty;
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) == 0) return kEmpty;
+
+    uint16_t tpc = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Talk_PC));
+    int npc_id = int(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkNpcs)));
+    if (tpc == 0 || tpc >= 16380) return kEmpty;
+
+    if (npc_id == g_rt.last_topic_scan_npc && tpc == g_rt.last_topic_scan_pc) {
+        return g_rt.cached_npc_key_blocks;
+    }
+    g_rt.last_topic_scan_npc = npc_id;
+    g_rt.last_topic_scan_pc = tpc;
+    g_rt.topic_bar_page = 0;
+    g_rt.cached_npc_key_blocks.clear();
+    g_rt.cached_npc_has_name = false;
+    g_rt.cached_npc_has_job = false;
+    g_rt.cached_npc_has_bye = false;
+    g_rt.cached_npc_has_yes_no = false;
+
+    uint16_t tb_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkBuf));
+    uint16_t tb_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_TalkBuf + 2)));
+    if (tb_seg == 0) return kEmpty;
+    PhysPt base = PhysMake(tb_seg, tb_off);
+
+    /* Only show topic pills on OP_ASKTOP (0xF7) keyword prompts — never on OP_GETSTR / OP_GETINT */
+    if (mem_readb(base + PhysPt(tpc - 1)) != 0xF7) return kEmpty;
+
+    bool saw_yes = false;
+    bool saw_no = false;
+    auto inspect_token = [&](const std::string &raw, std::vector<std::string> &stems, bool &is_wildcard) {
+        if (raw == "*") {
+            is_wildcard = true;
+            return;
+        }
+        std::string norm = NormalizeTopicEnToken(raw);
+        if (norm.empty()) return;
+        if (norm == "name") { g_rt.cached_npc_has_name = true; return; }
+        if (norm == "job")  { g_rt.cached_npc_has_job = true; return; }
+        if (norm == "bye")  { g_rt.cached_npc_has_bye = true; return; }
+        if (norm == "y" || norm == "yes") { saw_yes = true; return; }
+        if (norm == "n" || norm == "no")  { saw_no = true; return; }
+        if (!IsBasicOrHiddenTopic(norm)) stems.push_back(norm);
+    };
+
+    uint32_t p = tpc;
+    int guard_blocks = 0;
+    while (p < 16380 && guard_blocks < 96) {
+        uint8_t op = mem_readb(base + PhysPt(p));
+        if (op == 0xFF || op == 0xF7 || op == 0xF8 || op == 0xF9 || op == 0xFA || op == 0xFB || op == 0xFC) {
+            break;
+        }
+        if (op == 0xB0 /* OP_GOTO */) {
+            p += 5;
+            continue;
+        }
+        if (op == 0xD3 /* OP_BYTE */) { p += 2; continue; }
+        if (op == 0xD4 /* OP_WORD */) { p += 3; continue; }
+        if (op == 0xEF /* OP_KEY */) {
+            ++p;
+            ++guard_blocks;
+            std::vector<std::string> stems;
+            std::string cur;
+            bool is_wildcard = false;
+            while (p < 16380) {
+                uint8_t ch = mem_readb(base + PhysPt(p));
+                if (ch == 0xF6 /* OP_RES */ || ch == 0xFF || ch == 0xEE) break;
+                ++p;
+                if (ch == ',') {
+                    inspect_token(cur, stems, is_wildcard);
+                    cur.clear();
+                } else if (ch >= 0x20 && ch < 0x7F) {
+                    cur.push_back(char(ch));
+                }
+            }
+            if (!cur.empty()) {
+                inspect_token(cur, stems, is_wildcard);
+            }
+            if (is_wildcard) {
+                /* Catch-all "*" is ALWAYS the final OP_KEY of the current OP_ASKTOP menu */
+                break;
+            }
+            if (!stems.empty()) {
+                g_rt.cached_npc_key_blocks.push_back(std::move(stems));
+            }
+            /* Skip OP_RES body identically to talkdr.c TALK_MatchKeywords */
+            int sub_guard = 0;
+            while (p < 16380 && sub_guard < 4096) {
+                ++sub_guard;
+                uint8_t bop = mem_readb(base + PhysPt(p++));
+                if (bop == 0xB0 /* OP_GOTO */) {
+                    p += 4;
+                } else if (bop == 0xD3 /* OP_BYTE */) {
+                    p += 1;
+                } else if (bop == 0xD4 /* OP_WORD */) {
+                    p += 2;
+                } else if (bop == 0xEF /* OP_KEY */ || bop == 0xFF /* OP_SCRIPT_MARK */) {
+                    --p;
+                    break;
+                } else if (bop == 0xEE /* OP_ENDRES */) {
+                    break;
+                }
+            }
+            continue;
+        }
+        ++p;
+    }
+    g_rt.cached_npc_has_yes_no = (saw_yes && saw_no);
+    return g_rt.cached_npc_key_blocks;
+}
+
+struct MatchedTopicPill {
+    std::string label_zh;
+    std::string send_en;
+    bool asked = false;
+    bool is_basic = false;
+};
+
+std::vector<MatchedTopicPill> BuildMatchedTopicPills(bool &out_pin_bye, bool &out_has_clues) {
+    out_pin_bye = false;
+    out_has_clues = false;
+    std::vector<MatchedTopicPill> unasked_clues, asked_clues;
+    std::vector<MatchedTopicPill> unasked_basics, asked_basics;
+
+    const auto &blocks = ScanCurrentNpcKeyBlocks();
+    bool is_main_talk = (g_rt.cached_npc_has_name || g_rt.cached_npc_has_job || g_rt.cached_npc_has_bye);
+    bool has_yn = g_rt.cached_npc_has_yes_no;
+
+    /* Dedicated OP_ASKTOP Yes/No sub-prompt: show ONLY 是 / 否 */
+    if (has_yn && !is_main_talk) {
+        return {
+            {"是", "yes", false, true},
+            {"否", "no", false, true},
+        };
+    }
+
+    if (g_rt.topic_bar_mode != RuntimeState::TopicBarMode::Off && !blocks.empty()) {
+        std::unordered_set<std::string> seen_labels;
+        std::unordered_set<std::string> seen_send;
+
+        for (const auto &stems : blocks) {
+            std::string chosen_en;
+            std::string chosen_zh;
+
+            /* 1. Try matching against player's Discovered Topics notebook (prefer most recently learned) */
+            for (size_t di = g_rt.discovered_topics.size(); di > 0; --di) {
+                const auto &dt = g_rt.discovered_topics[di - 1];
+                bool hit = false;
+                for (const auto &st : stems) {
+                    if (TalkStemMatchesWord(st, dt.en_kw)) {
+                        hit = true;
+                        break;
+                    }
+                }
+                if (hit) {
+                    chosen_en = dt.en_kw;
+                    chosen_zh = dt.zh_label;
+                    if (!HasNonAsciiBytes(chosen_zh)) {
+                        std::string mapped;
+                        if (g_rt.aliases.LookupDisplayZh(dt.en_kw, mapped)) chosen_zh = mapped;
+                    }
+                    break;
+                }
+            }
+
+            /* 2. In AllNpc Assist mode, also expose unmatched general NPC topics with Chinese display labels */
+            if (chosen_en.empty() && g_rt.topic_bar_mode == RuntimeState::TopicBarMode::AllNpc) {
+                std::string best_stem;
+                std::string best_zh;
+                for (const auto &st : stems) {
+                    std::string mapped;
+                    if (g_rt.aliases.LookupDisplayZh(st, mapped)) {
+                        best_stem = st;
+                        best_zh = mapped;
+                        break;
+                    }
+                }
+                if (best_stem.empty()) {
+                    for (const auto &st : stems) {
+                        if (st.size() > best_stem.size()) best_stem = st;
+                    }
+                    best_zh = best_stem;
+                    if (!best_zh.empty() && best_zh[0] >= 'a' && best_zh[0] <= 'z') {
+                        best_zh[0] = char(best_zh[0] - 'a' + 'A');
+                    }
+                }
+                chosen_en = best_stem;
+                chosen_zh = best_zh;
+            }
+
+            if (chosen_en.empty() || chosen_zh.empty()) continue;
+            if (seen_labels.count(chosen_zh) || seen_send.count(chosen_en)) continue;
+            seen_labels.insert(chosen_zh);
+            seen_send.insert(chosen_en);
+
+            bool was_asked = false;
+            for (const auto &st : stems) {
+                for (const auto &ak : g_rt.conv_asked_stems) {
+                    if (TalkStemMatchesWord(st, ak)) {
+                        was_asked = true;
+                        break;
+                    }
+                }
+                if (was_asked) break;
+            }
+            if (was_asked) asked_clues.push_back({chosen_zh, chosen_en, true, false});
+            else unasked_clues.push_back({chosen_zh, chosen_en, false, false});
+        }
+    }
+
+    out_has_clues = (!unasked_clues.empty() || !asked_clues.empty());
+
+    if (is_main_talk) {
+        out_pin_bye = true;
+        auto push_basic = [&](const char *lbl, const char *kw) {
+            bool asked = (g_rt.conv_asked_stems.count(kw) > 0);
+            if (asked) asked_basics.push_back({lbl, kw, true, true});
+            else unasked_basics.push_back({lbl, kw, false, true});
+        };
+        if (g_rt.cached_npc_has_name) push_basic("姓名", "name");
+        if (g_rt.cached_npc_has_job)  push_basic("職業", "job");
+        if (has_yn) {
+            unasked_basics.push_back({"是", "yes", false, true});
+            unasked_basics.push_back({"否", "no", false, true});
+        }
+    }
+
+    /* Order: unasked clues -> unasked basic (name/job/yes/no) -> asked clues -> asked basic */
+    std::vector<MatchedTopicPill> out;
+    out.reserve(unasked_clues.size() + unasked_basics.size() + asked_clues.size() + asked_basics.size());
+    out.insert(out.end(), unasked_clues.begin(), unasked_clues.end());
+    out.insert(out.end(), unasked_basics.begin(), unasked_basics.end());
+    out.insert(out.end(), asked_clues.begin(), asked_clues.end());
+    out.insert(out.end(), asked_basics.begin(), asked_basics.end());
+    return out;
 }
 
 void SyncWindowGeom(int widx, const ClipSnapshot &clip) {
@@ -971,6 +1475,11 @@ void HandleTalkScriptChar() {
         auto runs = ExpandTemplateToRuns(combined, ctx, SpanStyle::Normal);
         CommitResult cr = ValidateAndLayout(runs, WindowInnerWidth2x(2), measurer);
         if (cr.committed) {
+            for (const auto &run : runs) {
+                if (run.style == SpanStyle::Keyword && !run.en_keyword.empty()) {
+                    RecordDiscoveredTopic(run.en_keyword, run.utf8);
+                }
+            }
             g_rt.win2_pending_prefix.clear();
             g_rt.win[2].AppendLines(cr.lines, false);
             g_rt.zh_lines_since_pause += int(cr.lines.size());
@@ -1177,6 +1686,8 @@ void HandleConPrintf() {
                 flush_book_para();
                 /* End of typed keyword line: bake input_echo onto last line */
                 if (!g_rt.win[2].input_echo.empty()) {
+                    MarkConvTopicAsked(g_rt.win[2].input_echo);
+                    RecordDiscoveredTopic(g_rt.win[2].input_echo, "");
                     CommitResult cr = ValidateAndLayout({{g_rt.win[2].input_echo, SpanStyle::Prompt}},
                                                         WindowInnerWidth2x(2), measurer);
                     if (cr.committed) {
@@ -1231,6 +1742,8 @@ void HandleConPrintf() {
                 }
                 if (j >= en_fmt.size()) break;
                 char spec = en_fmt[j];
+                std::string sub_fmt = en_fmt.substr(i, j - i + 1);
+                if (sub_fmt.size() > 8) sub_fmt = std::string("%") + spec;
                 uint16_t raw = mem_readw(sp_pt + arg_off);
                 arg_off += 2;
                 if (spec == 's') {
@@ -1246,12 +1759,16 @@ void HandleConPrintf() {
                     }
                     args.push_back(tr);
                 } else if (spec == 'd') {
-                    args.push_back(std::to_string(int16_t(raw)));
+                    char nb[32];
+                    snprintf(nb, sizeof(nb), sub_fmt.c_str(), int(int16_t(raw)));
+                    args.push_back(nb);
                 } else if (spec == 'u') {
-                    args.push_back(std::to_string(unsigned(raw)));
+                    char nb[32];
+                    snprintf(nb, sizeof(nb), sub_fmt.c_str(), unsigned(raw));
+                    args.push_back(nb);
                 } else if (spec == 'x' || spec == 'X') {
-                    char hb[16];
-                    snprintf(hb, sizeof(hb), (spec == 'X') ? "%X" : "%x", unsigned(raw));
+                    char hb[32];
+                    snprintf(hb, sizeof(hb), sub_fmt.c_str(), unsigned(raw));
                     args.push_back(hb);
                 } else if (spec == 'c') {
                     char ch = char(raw & 0xFF);
@@ -1314,6 +1831,30 @@ void HandleConPrintf() {
                 int cnt = (fmt == "%d ") ? int(int16_t(raw_cnt)) : int(raw_cnt);
                 if (!g_rt.look_buf.empty() && g_rt.look_buf.back() != ' ') g_rt.look_buf.push_back(' ');
                 g_rt.look_buf += std::to_string(cnt) + " ";
+                g_rt.suppress_printf = true;
+                return;
+            }
+            if (fmt == "darkness.\n" || fmt == "darkness.") {
+                g_rt.look_buf += "一片漆黑。";
+                g_rt.look_pending = false;
+                if (commit_log(g_rt.look_buf, SpanStyle::Normal, false, true)) {
+                    g_rt.stat_obj_hits++;
+                }
+                g_rt.look_buf.clear();
+                return;
+            }
+            if (fmt == "yourself.\n" || fmt == "yourself.") {
+                g_rt.look_buf += "你自己。";
+                g_rt.look_pending = false;
+                if (commit_log(g_rt.look_buf, SpanStyle::Normal, false, true)) {
+                    g_rt.stat_obj_hits++;
+                }
+                g_rt.look_buf.clear();
+                return;
+            }
+            if (fmt == "nothing!\n" || fmt == "nothing!" || fmt == "nothing") {
+                /* MD CmdLook prints NothingMsg ("nothing!\n") followed by ".\n"; SE prints "nothing" + ".\n" */
+                g_rt.look_buf += "空無一物";
                 g_rt.suppress_printf = true;
                 return;
             }
@@ -1451,6 +1992,27 @@ void HandleConPrintf() {
             }
             return;
         }
+        if (fmt == "12:%02d A.M.\n" || fmt == "12:%02d P.M.\n") {
+            uint16_t mins = mem_readw(sp_pt + 8);
+            bool is_am = (fmt.find("A.M.") != std::string::npos);
+            char tb[32];
+            snprintf(tb, sizeof(tb), "%s 12:%02u。", is_am ? "凌晨" : "中午", unsigned(mins) % 60u);
+            if (commit_log(tb, SpanStyle::Normal, !g_rt.win3_last_ended_nl, true)) {
+                g_rt.stat_ui_hits++;
+            }
+            return;
+        }
+        if (fmt == "%d:%02d A.M.\n" || fmt == "%d:%02d P.M.\n") {
+            int16_t hrs = int16_t(mem_readw(sp_pt + 8));
+            uint16_t mins = mem_readw(sp_pt + 10);
+            bool is_am = (fmt.find("A.M.") != std::string::npos);
+            char tb[32];
+            snprintf(tb, sizeof(tb), "%s %d:%02u。", is_am ? "上午" : "下午", int(hrs), unsigned(mins) % 60u);
+            if (commit_log(tb, SpanStyle::Normal, !g_rt.win3_last_ended_nl, true)) {
+                g_rt.stat_ui_hits++;
+            }
+            return;
+        }
         if (fmt == "You hear something to the %s!\n" && !arg0_s.empty()) {
             std::string dir_zh = arg0_s;
             g_rt.pack.LookupDirection(arg0_s, dir_zh);
@@ -1512,13 +2074,8 @@ void HandleConPrintf() {
                 return;
             }
             std::string fb = trimmed;
-            size_t pos = fb.find("%s");
-            if (pos != std::string::npos && !arg0_s.empty()) {
-                std::string obj_zh = arg0_s;
-                if (!g_rt.pack.LookupObject(-1, arg0_s, obj_zh)) {
-                    g_rt.pack.LookupUi(1, arg0_s, obj_zh);
-                }
-                fb.replace(pos, 2, obj_zh);
+            if (fb.find('%') != std::string::npos) {
+                fb = format_con_printf_zh(fmt, trimmed);
             }
             if (!fb.empty()) {
                 commit_log(fb, SpanStyle::Normal, !starts_nl && !g_rt.win3_last_ended_nl, ends_nl);
@@ -1951,88 +2508,197 @@ void DrawWin2ChoiceBar32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pit
     }
 }
 
-/* Draw sleek bottom Quick-Keyword Bar inside Window 2 while waiting for talk input */
-void DrawQuickKeywordBar32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
-                           int rx0, int bar_y0, int rw, int bar_h,
-                           int scale_factor,
-                           const WindowOverlay &win,
-                           const uint8_t *vga_pal_rgba,
-                           unsigned int rs, unsigned int gs, unsigned int bs) {
+/* Draw Unified Smart Dialogue Bar inside Window 2:
+ * integrates discovered clues, basic commands (姓名/職業), contextual 是/否, and right-pinned 再見. */
+void DrawTopicClueBar32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+                        int rx0, int bar_y0, int rw, int bar_h,
+                        int scale_factor,
+                        const WindowOverlay &win,
+                        const uint8_t *vga_pal_rgba,
+                        unsigned int rs, unsigned int gs, unsigned int bs,
+                        const std::vector<MatchedTopicPill> &pills,
+                        bool pin_bye,
+                        bool has_clues) {
+    if (pills.empty() && !pin_bye) return;
     uint8_t bg_r = 160, bg_g = 148, bg_b = 112;
     uint8_t fg_r = 0, fg_g = 0, fg_b = 0;
+    uint8_t kw_r = 168, kw_g = 24, kw_b = 24;
     GetPalRgb(vga_pal_rgba, win.bg_pal, bg_r, bg_g, bg_b);
     GetPalRgb(vga_pal_rgba, win.fg_pal, fg_r, fg_g, fg_b);
+    GetPalRgb(vga_pal_rgba, win.red_pal, kw_r, kw_g, kw_b);
 
-    /* Subtle top separator line */
     uint8_t sep_r = uint8_t(std::max(0, int(bg_r) - 48));
     uint8_t sep_g = uint8_t(std::max(0, int(bg_g) - 44));
     uint8_t sep_b = uint8_t(std::max(0, int(bg_b) - 36));
-    FillRect32(out_base, out_w, out_h, out_pitch, rx0 + scale_factor, bar_y0, rw - 2 * scale_factor, std::max(1, scale_factor / 2),
+    FillRect32(out_base, out_w, out_h, out_pitch, rx0 + scale_factor, bar_y0,
+               rw - 2 * scale_factor, std::max(1, scale_factor / 2),
                sep_r, sep_g, sep_b, rs, gs, bs);
 
-    struct QuickChip { const char *label; const char *en_kw; };
-    static const QuickChip kChips[5] = {
-        {"F5姓名", "name"},
-        {"F6職業", "job"},
-        {"F7再見", "bye"},
-        {"F8是", "yes"},
-        {"F9否", "no"},
+    int chip_font_px = std::max(11, 5 * scale_factor + scale_factor / 2);
+    int gap = std::max(2, scale_factor + 1);
+    int chip_y0 = bar_y0 + scale_factor + std::max(1, scale_factor / 2);
+    int chip_h = std::max(12, bar_h - 2 * scale_factor - 1);
+    int pad_x = std::max(3, 2 * scale_factor);
+
+    auto measure_utf8_w = [&](const std::string &s) -> int {
+        std::vector<uint32_t> cps;
+        if (!DecodeUtf8Strict(s, cps)) return 0;
+        int tw = 0;
+        for (uint32_t cp : cps) tw += g_rt.font.GetGlyph(chip_font_px, cp).advance_px;
+        return tw;
     };
 
-    int chip_font_px = std::max(11, 5 * scale_factor + scale_factor / 2); /* ~11px@2x, 22px@4x */
-    int gap = std::max(2, scale_factor + 1);
-    int inner_w = rw - 2 * scale_factor;
-    int chip_w = (inner_w - gap * 4) / 5;
-    int chip_y0 = bar_y0 + scale_factor;
-    int chip_h = std::max(12, bar_h - scale_factor - 1);
-    int base_y = chip_y0 + int(chip_h * 0.78);
+    /* Left mode badge ("線索" or "話題"), only shown when clues are present */
+    int pills_x0 = rx0 + scale_factor;
+    if (has_clues) {
+        const char *tag_lbl = (g_rt.topic_bar_mode == RuntimeState::TopicBarMode::AllNpc) ? "話題" : "線索";
+        int tag_w = measure_utf8_w(tag_lbl) + pad_x * 2;
+        int tag_x0 = rx0 + scale_factor;
+        FillRect32(out_base, out_w, out_h, out_pitch, tag_x0, chip_y0, tag_w, chip_h,
+                   uint8_t(std::max(0, int(bg_r) - 42)),
+                   uint8_t(std::max(0, int(bg_g) - 42)),
+                   uint8_t(std::max(0, int(bg_b) - 36)), rs, gs, bs);
+        DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch, tag_x0, chip_y0, tag_w, chip_h,
+                               chip_font_px, tag_lbl, fg_r, fg_g, fg_b, rs, gs, bs);
+        pills_x0 = tag_x0 + tag_w + gap;
+    }
 
-    for (int i = 0; i < 5; ++i) {
-        int cx0 = rx0 + scale_factor + i * (chip_w + gap);
-        int cx1 = cx0 + chip_w;
+    /* Right-pinned [再見] button when in main NPC conversation */
+    int r_edge = rx0 + rw - scale_factor;
+    int right_limit = r_edge;
+    if (pin_bye) {
+        int bye_w = std::max(chip_font_px * 2 + pad_x, measure_utf8_w("再見") + pad_x * 2);
+        int bx0 = r_edge - bye_w;
+        int bx1 = r_edge;
+        int by1 = chip_y0 + chip_h;
+        bool hov = (g_rt.mouse_surf_x >= bx0 && g_rt.mouse_surf_x < bx1 &&
+                    g_rt.mouse_surf_y >= chip_y0 && g_rt.mouse_surf_y < by1);
+        FillRect32(out_base, out_w, out_h, out_pitch, bx0, chip_y0, bye_w, chip_h,
+                   hov ? uint8_t(std::min(255, int(bg_r) + 36)) : uint8_t(std::max(0, int(bg_r) - 20)),
+                   hov ? uint8_t(std::min(255, int(bg_g) + 32)) : uint8_t(std::max(0, int(bg_g) - 20)),
+                   hov ? uint8_t(std::min(255, int(bg_b) + 24)) : uint8_t(std::max(0, int(bg_b) - 16)),
+                   rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, bx0, chip_y0, bye_w, 1, sep_r, sep_g, sep_b, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, bx0, by1 - 1, bye_w, 1, sep_r, sep_g, sep_b, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, bx0, chip_y0, 1, chip_h, sep_r, sep_g, sep_b, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, bx1 - 1, chip_y0, 1, chip_h, sep_r, sep_g, sep_b, rs, gs, bs);
+        DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch, bx0, chip_y0, bye_w, chip_h,
+                               chip_font_px, "再見", fg_r, fg_g, fg_b, rs, gs, bs);
+        g_rt.win2_hotspots.push_back({bx0, chip_y0, bx1, by1, "bye", true, false, 0});
+        right_limit = bx0 - gap;
+    }
+
+    if (pills.empty()) {
+        g_rt.topic_bar_total_pages = 1;
+        g_rt.topic_bar_page = 0;
+        return;
+    }
+
+    /* Pack scrollable pills into pages that fit horizontally inside remaining width */
+    int nav_btn_w = chip_font_px + pad_x;
+    int full_avail_w = right_limit - pills_x0;
+    if (full_avail_w < 20) return;
+
+    auto pack_pages = [&](int avail_w) {
+        std::vector<std::vector<size_t>> pages;
+        std::vector<size_t> cur;
+        int used_w = 0;
+        for (size_t i = 0; i < pills.size(); ++i) {
+            int pw = std::max(chip_font_px * 2, measure_utf8_w(pills[i].label_zh) + pad_x * 2);
+            if (pw > avail_w) pw = avail_w;
+            int need = cur.empty() ? pw : (gap + pw);
+            if (!cur.empty() && used_w + need > avail_w) {
+                pages.push_back(std::move(cur));
+                cur.clear();
+                used_w = 0;
+                need = pw;
+            }
+            cur.push_back(i);
+            used_w += need;
+        }
+        if (!cur.empty()) pages.push_back(std::move(cur));
+        return pages;
+    };
+
+    auto pages = pack_pages(full_avail_w);
+    bool need_nav = (pages.size() > 1);
+    if (need_nav) {
+        int nav_reserve = nav_btn_w * 2 + gap * 2;
+        if (full_avail_w > nav_reserve + 24) {
+            pages = pack_pages(full_avail_w - nav_reserve);
+        }
+    }
+    int total_pages = std::max(1, int(pages.size()));
+    g_rt.topic_bar_total_pages = total_pages;
+    if (g_rt.topic_bar_page < 0) g_rt.topic_bar_page = 0;
+    if (g_rt.topic_bar_page >= total_pages) g_rt.topic_bar_page = total_pages - 1;
+
+    int pen_x = pills_x0;
+    int max_pill_x1 = need_nav ? (right_limit - nav_btn_w * 2 - gap * 2) : right_limit;
+    for (size_t idx : pages[size_t(g_rt.topic_bar_page)]) {
+        const auto &tp = pills[idx];
+        int pw = std::max(chip_font_px * 2, measure_utf8_w(tp.label_zh) + pad_x * 2);
+        if (pen_x + pw > max_pill_x1) pw = std::max(12, max_pill_x1 - pen_x);
+        int cx0 = pen_x;
+        int cx1 = cx0 + pw;
         int cy1 = chip_y0 + chip_h;
         bool hover = (g_rt.mouse_surf_x >= cx0 && g_rt.mouse_surf_x < cx1 &&
                       g_rt.mouse_surf_y >= chip_y0 && g_rt.mouse_surf_y < cy1);
 
-        uint8_t pill_r = hover ? uint8_t(std::min(255, int(bg_r) + 34)) : uint8_t(std::max(0, int(bg_r) - 18));
-        uint8_t pill_g = hover ? uint8_t(std::min(255, int(bg_g) + 30)) : uint8_t(std::max(0, int(bg_g) - 18));
-        uint8_t pill_b = hover ? uint8_t(std::min(255, int(bg_b) + 22)) : uint8_t(std::max(0, int(bg_b) - 14));
-        FillRect32(out_base, out_w, out_h, out_pitch, cx0, chip_y0, chip_w, chip_h,
-                   pill_r, pill_g, pill_b, rs, gs, bs);
+        bool red_accent = (!tp.is_basic && !tp.asked);
+        uint8_t pr = hover ? uint8_t(std::min(255, int(bg_r) + 42))
+                           : (tp.asked ? uint8_t(std::max(0, int(bg_r) - 26))
+                                       : (red_accent ? uint8_t(std::min(255, int(bg_r) + 18))
+                                                     : uint8_t(std::max(0, int(bg_r) - 16))));
+        uint8_t pg = hover ? uint8_t(std::min(255, int(bg_g) + 36))
+                           : (tp.asked ? uint8_t(std::max(0, int(bg_g) - 24))
+                                       : (red_accent ? uint8_t(std::min(255, int(bg_g) + 14))
+                                                     : uint8_t(std::max(0, int(bg_g) - 16))));
+        uint8_t pb = hover ? uint8_t(std::min(255, int(bg_b) + 26))
+                           : (tp.asked ? uint8_t(std::max(0, int(bg_b) - 20))
+                                       : (red_accent ? uint8_t(std::min(255, int(bg_b) + 8))
+                                                     : uint8_t(std::max(0, int(bg_b) - 12))));
+        FillRect32(out_base, out_w, out_h, out_pitch, cx0, chip_y0, pw, chip_h, pr, pg, pb, rs, gs, bs);
 
-        /* Thin border */
-        FillRect32(out_base, out_w, out_h, out_pitch, cx0, chip_y0, chip_w, 1, sep_r, sep_g, sep_b, rs, gs, bs);
-        FillRect32(out_base, out_w, out_h, out_pitch, cx0, cy1 - 1, chip_w, 1, sep_r, sep_g, sep_b, rs, gs, bs);
+        uint8_t br = red_accent ? kw_r : sep_r;
+        uint8_t bgc = red_accent ? kw_g : sep_g;
+        uint8_t bb = red_accent ? kw_b : sep_b;
+        FillRect32(out_base, out_w, out_h, out_pitch, cx0, chip_y0, pw, 1, br, bgc, bb, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, cx0, cy1 - 1, pw, 1, br, bgc, bb, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, cx0, chip_y0, 1, chip_h, br, bgc, bb, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, cx1 - 1, chip_y0, 1, chip_h, br, bgc, bb, rs, gs, bs);
 
-        /* Measure & center label */
-        std::vector<uint32_t> cps;
-        if (DecodeUtf8Strict(kChips[i].label, cps)) {
-            int total_w = 0;
-            for (uint32_t cp : cps) total_w += g_rt.font.GetGlyph(chip_font_px, cp).advance_px;
-            int pen_x = cx0 + std::max(1, (chip_w - total_w) / 2);
-            for (uint32_t cp : cps) {
-                const CachedGlyph &g = g_rt.font.GetGlyph(chip_font_px, cp);
-                if (!g.valid) continue;
-                int gx0 = pen_x + g.left;
-                int gy0 = base_y - g.top;
-                for (int r = 0; r < g.height; ++r) {
-                    int dy = gy0 + r;
-                    if (dy < chip_y0 || dy >= cy1 || dy < 0 || dy >= int(out_h)) continue;
-                    uint8_t *dst_row = out_base + size_t(dy) * out_pitch;
-                    const uint8_t *src_row = g.alpha.data() + size_t(r) * size_t(g.width);
-                    for (int c = 0; c < g.width; ++c) {
-                        int dx = gx0 + c;
-                        if (dx < cx0 || dx >= cx1 || dx < 0 || dx >= int(out_w)) continue;
-                        if (src_row[c] > 0) {
-                            BlendPixel32(dst_row + size_t(dx) * 4, fg_r, fg_g, fg_b, src_row[c], rs, gs, bs);
-                        }
-                    }
-                }
-                pen_x += g.advance_px;
-            }
-        }
+        uint8_t tr = tp.asked ? uint8_t(std::min(255, int(fg_r) + 68)) : (red_accent ? kw_r : fg_r);
+        uint8_t tg = tp.asked ? uint8_t(std::min(255, int(fg_g) + 60)) : (red_accent ? kw_g : fg_g);
+        uint8_t tb = tp.asked ? uint8_t(std::min(255, int(fg_b) + 48)) : (red_accent ? kw_b : fg_b);
+        DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch, cx0, chip_y0, pw, chip_h,
+                               chip_font_px, tp.label_zh.c_str(), tr, tg, tb, rs, gs, bs);
 
-        g_rt.win2_hotspots.push_back({cx0, chip_y0, cx1, cy1, kChips[i].en_kw, true});
+        g_rt.win2_hotspots.push_back({cx0, chip_y0, cx1, cy1, tp.send_en, true, false, 0});
+        pen_x = cx1 + gap;
+    }
+
+    if (need_nav) {
+        int nx1 = right_limit - nav_btn_w;
+        int nx0 = nx1 - gap - nav_btn_w;
+        auto draw_nav = [&](int bx0, const char *sym, int delta) {
+            int bx1 = bx0 + nav_btn_w;
+            int by1 = chip_y0 + chip_h;
+            bool hov = (g_rt.mouse_surf_x >= bx0 && g_rt.mouse_surf_x < bx1 &&
+                        g_rt.mouse_surf_y >= chip_y0 && g_rt.mouse_surf_y < by1);
+            FillRect32(out_base, out_w, out_h, out_pitch, bx0, chip_y0, nav_btn_w, chip_h,
+                       hov ? uint8_t(std::min(255, int(bg_r) + 34)) : uint8_t(std::max(0, int(bg_r) - 24)),
+                       hov ? uint8_t(std::min(255, int(bg_g) + 30)) : uint8_t(std::max(0, int(bg_g) - 22)),
+                       hov ? uint8_t(std::min(255, int(bg_b) + 22)) : uint8_t(std::max(0, int(bg_b) - 18)),
+                       rs, gs, bs);
+            FillRect32(out_base, out_w, out_h, out_pitch, bx0, chip_y0, nav_btn_w, 1, sep_r, sep_g, sep_b, rs, gs, bs);
+            FillRect32(out_base, out_w, out_h, out_pitch, bx0, by1 - 1, nav_btn_w, 1, sep_r, sep_g, sep_b, rs, gs, bs);
+            DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch, bx0, chip_y0, nav_btn_w, chip_h,
+                                   chip_font_px, sym, fg_r, fg_g, fg_b, rs, gs, bs);
+            g_rt.win2_hotspots.push_back({bx0, chip_y0, bx1, by1, "", true, false, delta});
+        };
+        draw_nav(nx0, "←", -1);
+        draw_nav(nx1, "→", +1);
     }
 }
 
@@ -2240,10 +2906,21 @@ void DrawHudLabelsOverlay32(
     if (!g_rt.hud_labels_enabled || g_rt.is_launcher) return;
 
     if (g_rt.prof.game_id == "md") {
-        /* Guard against screen fades / title screens: check brass plate pixel at (17, 194) */
+        /* Guard against screen fades / title screens: check 3 widely separated brass plate points
+         * so a 16x16 software mouse cursor hovering over one lever can never hide all 8 labels. */
         uint8_t br = 0, bg = 0, bb = 0;
-        SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, 17, 194, br, bg, bb);
-        if (!(br > 150 && bg > 110 && bb < 115)) return;
+        bool brass_ok = false;
+        static const int kMdProbeX[3] = {17, 89, 143};
+        for (int px : kMdProbeX) {
+            uint8_t r = 0, g = 0, b = 0;
+            SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, px, 194, r, g, b);
+            if (r > 150 && g > 110 && b < 115) {
+                br = r; bg = g; bb = b;
+                brass_ok = true;
+                break;
+            }
+        }
+        if (!brass_ok) return;
 
         struct MdLeverDef { const char *c1; const char *c2; const char *tip; };
         static const MdLeverDef kMdLevers[8] = {
@@ -2254,7 +2931,7 @@ void DrawHudLabelsOverlay32(
             {"丟", "棄", "丟棄 (D)"},
             {"移", "動", "移動 (M)"},
             {"使", "用", "使用 (U)"},
-            {"戰", "鬥", "戰鬥模式 (C)"},
+            {"戰", "鬥", "戰鬥模式 (B)"},
         };
 
         int vfont_px = std::max(10, 5 * scale_factor + scale_factor / 2); /* 11px@2x, 22px@4x */
@@ -2329,7 +3006,8 @@ void DrawHudLabelsOverlay32(
                             }
                         }
                     }
-                    /* 8-connected BFS into adjacent black/dark outline & magnifying-glass handle pixels */
+                    /* Phase 1: 8-connected BFS strictly across non-black cursor body/shading pixels
+                     * (NEVER chain through black pixels, or the flood leaks into underlying English letters!). */
                     while (qh < qt) {
                         int cx = qx[qh], cy = qy[qh]; qh++;
                         for (int ny = std::max(0, cy - 1); ny <= std::min(gh - 1, cy + 1); ++ny) {
@@ -2337,25 +3015,44 @@ void DrawHudLabelsOverlay32(
                                 int nidx = ny * gw + nx;
                                 if (mark[nidx]) continue;
                                 uint8_t r = pix_r[nidx], g = pix_g[nidx], b = pix_b[nidx];
-                                /* Only walk into pure black outline/handle or cool grey cursor shading */
-                                if ((r < 32 && g < 32 && b < 32) || (std::abs(int(r) - int(b)) < 25 && b > 60)) {
+                                if (std::abs(int(r) - int(b)) <= 18 && b >= 80 && r <= 235) {
                                     mark[nidx] = 1;
                                     qx[qt] = nx; qy[qt] = ny; qt++;
                                 }
                             }
                         }
                     }
-                    int hud_x0 = int(16 * sx), hud_x1 = int(160 * sx);
-                    int hud_y0 = int(164 * sy), hud_y1 = int(196 * sy);
+                    /* Phase 2: Single-pass 1px black outline dilation around cursor body pixels only. */
                     for (int dy = 0; dy < gh; ++dy) {
                         for (int dx = 0; dx < gw; ++dx) {
                             int idx = dy * gw + dx;
-                            if (!mark[idx]) continue;
+                            if (mark[idx] != 0) continue;
+                            uint8_t r = pix_r[idx], g = pix_g[idx], b = pix_b[idx];
+                            if (!(r < 32 && g < 32 && b < 32)) continue;
+                            bool adj_body = false;
+                            for (int ny = std::max(0, dy - 1); ny <= std::min(gh - 1, dy + 1) && !adj_body; ++ny) {
+                                for (int nx = std::max(0, dx - 1); nx <= std::min(gw - 1, dx + 1); ++nx) {
+                                    if (mark[ny * gw + nx] == 1) {
+                                        adj_body = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (adj_body) mark[idx] = 2;
+                        }
+                    }
+                    /* Phase 3: Re-composite cursor pixels strictly over the 6px Chinese label strips. */
+                    for (int dy = 0; dy < gh; ++dy) {
+                        for (int dx = 0; dx < gw; ++dx) {
+                            int idx = dy * gw + dx;
+                            if (mark[idx] == 0) continue;
                             int vx = gx0 + dx, vy = gy0 + dy;
-                            int dx0 = std::max(hud_x0, int(vx * sx));
-                            int dx1 = std::min(hud_x1, int((vx + 1) * sx));
-                            int dy0 = std::max(hud_y0, int(vy * sy));
-                            int dy1 = std::min(hud_y1, int((vy + 1) * sy));
+                            if (vx < 16 || vx >= 160 || ((vx - 16) % 18) >= 6) continue;
+                            if (vy < 165 || vy >= 195) continue;
+                            int dx0 = int(vx * sx);
+                            int dx1 = int((vx + 1) * sx);
+                            int dy0 = int(vy * sy);
+                            int dy1 = int((vy + 1) * sy);
                             if (dx0 < dx1 && dy0 < dy1) {
                                 FillRect32(out_base, out_w, out_h, out_pitch,
                                            dx0, dy0, dx1 - dx0, dy1 - dy0,
@@ -2366,10 +3063,19 @@ void DrawHudLabelsOverlay32(
                 }
             }
     } else if (g_rt.prof.game_id == "se") {
-        /* Guard against black/faded screens: check stone UI border pixel at (8, 178) */
-        uint8_t sr = 0, sg = 0, sb = 0;
-        SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, 8, 178, sr, sg, sb);
-        if (int(sr) + int(sg) + int(sb) < 80) return;
+        /* Guard against black/faded screens: check 3 widely separated stone UI border points
+         * so the software mouse cursor can never occlude the probe and hide SE HUD labels. */
+        bool stone_ok = false;
+        static const int kSeProbeX[3] = {8, 80, 152};
+        for (int px : kSeProbeX) {
+            uint8_t sr = 0, sg = 0, sb = 0;
+            SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, px, 178, sr, sg, sb);
+            if (int(sr) + int(sg) + int(sb) >= 80) {
+                stone_ok = true;
+                break;
+            }
+        }
+        if (!stone_ok) return;
 
         struct SeIconDef { const char *short_lbl; const char *tip; };
         static const SeIconDef kSeIcons[9] = {
@@ -2381,7 +3087,7 @@ void DrawHudLabelsOverlay32(
             {"察看", "察看 (L)"},
             {"攻擊", "攻擊 (A)"},
             {"休息", "休息 (R)"},
-            {"戰鬥", "戰鬥模式 (C)"},
+            {"戰鬥", "戰鬥模式 (B)"},
         };
 
         int micro_px = std::max(8, 4 * scale_factor); /* 8px@2x, 16px@4x */
@@ -2417,6 +3123,12 @@ void DrawHudLabelsOverlay32(
 
 /* Forward declaration for U7 mouse ticker/overlay (defined in Section 8 below) */
 void WOU_ZH_TickAndDrawU7Mouse32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    unsigned int rs, unsigned int gs, unsigned int bs);
+
+/* Forward declaration for Integrated Esc Game Menu & Controls Guide (Section 9) */
+void WOU_ZH_TickAndDrawEscMenu32(
     uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
     double sx, double sy, int scale_factor,
     unsigned int rs, unsigned int gs, unsigned int bs);
@@ -2668,17 +3380,20 @@ void CompositeAllOverlays32(
                     g_rt.se_menu_sel = sel_idx;
                     g_rt.se_menu_x0 = px0;
                     g_rt.se_menu_x1 = px1;
-                    /* Paced state-machine stepping for mouse-clicked menu target (survives SAVAGE.EXE FlushKeyboard) */
+                    /* Observed-move stepping for mouse-clicked menu target (never overshoots slow redraws,
+                     * yet retries after ~350ms if SAVAGE.EXE FlushKeyboard drops a key). */
                     if (g_rt.se_menu_target >= 0) {
-                        if (g_rt.se_menu_step_cooldown > 0) {
-                            g_rt.se_menu_step_cooldown--;
-                        } else if (sel_idx == g_rt.se_menu_target) {
+                        if (sel_idx == g_rt.se_menu_target) {
                             BIOS_AddKeyToBuffer(0x1C0D); /* Enter */
                             g_rt.se_menu_target = -1;
+                            g_rt.se_menu_last_sent_sel = -1;
                             g_rt.se_menu_step_cooldown = 0;
+                        } else if (g_rt.se_menu_last_sent_sel == sel_idx && g_rt.se_menu_step_cooldown > 0) {
+                            g_rt.se_menu_step_cooldown--;
                         } else {
                             BIOS_AddKeyToBuffer((g_rt.se_menu_target > sel_idx) ? 0x5000 /* Down */ : 0x4800 /* Up */);
-                            g_rt.se_menu_step_cooldown = 2;
+                            g_rt.se_menu_last_sent_sel = sel_idx;
+                            g_rt.se_menu_step_cooldown = 25;
                         }
                     }
                     for (int i = 0; i < 4; ++i) {
@@ -2780,15 +3495,18 @@ void CompositeAllOverlays32(
                         g_rt.se_menu_x0 = int(26 * sx);
                         g_rt.se_menu_x1 = int(292 * sx);
                         if (has_bracket && g_rt.se_menu_target >= 0) {
-                            if (g_rt.se_menu_step_cooldown > 0) {
-                                g_rt.se_menu_step_cooldown--;
-                            } else if (eff_sel == g_rt.se_menu_target) {
+                            if (eff_sel == g_rt.se_menu_target) {
                                 BIOS_AddKeyToBuffer(0x1C0D); /* Enter */
                                 g_rt.se_menu_target = -1;
+                                g_rt.se_menu_last_sent_sel = -1;
                                 g_rt.se_menu_step_cooldown = 0;
+                            } else if (g_rt.se_menu_last_sent_sel == eff_sel && g_rt.se_menu_step_cooldown > 0) {
+                                /* Wait for MARTIAN.EXE full backBuf redraw + VID_waitRetrace before sending next arrow */
+                                g_rt.se_menu_step_cooldown--;
                             } else {
                                 BIOS_AddKeyToBuffer((g_rt.se_menu_target > eff_sel) ? 0x5000 /* Down */ : 0x4800 /* Up */);
-                                g_rt.se_menu_step_cooldown = 2;
+                                g_rt.se_menu_last_sent_sel = eff_sel;
+                                g_rt.se_menu_step_cooldown = 25;
                             }
                         }
                         for (int i = 0; i < 4; ++i) {
@@ -2827,12 +3545,42 @@ void CompositeAllOverlays32(
             }
             return;
         }
+        g_rt.launcher_click_btns.clear();
+        g_rt.launcher_click_anywhere_continue = false;
+        std::string all_cap_zh;
+        for (const auto &cap : g_rt.launcher_captions) {
+            if (!cap.raw_zh.empty()) {
+                all_cap_zh += cap.raw_zh;
+                all_cap_zh.push_back('\n');
+            }
+        }
+        bool is_name_prompt = (all_cap_zh.find("如何稱呼您") != std::string::npos ||
+                               all_cap_zh.find("如何稱呼自己") != std::string::npos ||
+                               all_cap_zh.find("您的名字") != std::string::npos);
+        bool has_choice_a = (all_cap_zh.find("(A)") != std::string::npos ||
+                             all_cap_zh.find("A)") != std::string::npos ||
+                             all_cap_zh.find("(a)") != std::string::npos);
+        bool has_choice_b = (all_cap_zh.find("(B)") != std::string::npos ||
+                             all_cap_zh.find("B)") != std::string::npos ||
+                             all_cap_zh.find("(b)") != std::string::npos);
+        bool has_choice_c = (all_cap_zh.find("(C)") != std::string::npos ||
+                             all_cap_zh.find("C)") != std::string::npos ||
+                             all_cap_zh.find("(c)") != std::string::npos);
+        int choice_count = (!is_name_prompt && has_choice_a && has_choice_b) ? (has_choice_c ? 3 : 2) : 0;
+
         WindowOverlay dummy_w;
         for (const auto &cap : g_rt.launcher_captions) {
+            int eff_y0 = cap.y0;
+            int eff_y1 = cap.y1;
+            if (choice_count > 0 && !cap.fill_bg && eff_y1 > 183) {
+                int shift = eff_y1 - 183;
+                eff_y0 = std::max(152, eff_y0 - shift);
+                eff_y1 = std::max(eff_y0 + 10, eff_y1 - shift);
+            }
             int rx0 = int(cap.x0 * sx);
-            int ry0 = int(cap.y0 * sy);
+            int ry0 = int(eff_y0 * sy);
             int rx1 = int(cap.x1 * sx);
-            int ry1 = int(cap.y1 * sy);
+            int ry1 = int(eff_y1 * sy);
             int rw = std::max(1, rx1 - rx0);
             int rh = std::max(line_h_px, ry1 - ry0);
             if (cap.fill_bg) {
@@ -2897,7 +3645,8 @@ void CompositeAllOverlays32(
                     }
                 }
                 if (first_ink_vy >= 0) {
-                    int dst_base_y = ry0 + (int(cap.lines.size()) + 1) * line_h_px;
+                    int dst_base_y = std::min(ry0 + int(cap.lines.size()) * line_h_px + scale_factor * 2,
+                                              std::max(ry0, ry1 - line_h_px));
                     int span_h = std::min(16, last_ink_vy - first_ink_vy + 1);
                     for (int dy_v = 0; dy_v < span_h; ++dy_v) {
                         int vy = first_ink_vy + dy_v;
@@ -2922,6 +3671,55 @@ void CompositeAllOverlays32(
                 }
             }
         }
+
+        /* Interactive mouse controls during character creation / launcher dialogue:
+         * - Choice questions: clickable [ 選 A ] [ 選 B ] ([ 選 C ]) buttons below caption
+         * - Narrative lines: clickable [ 點擊繼續 ] pill + click-anywhere to advance
+         * - Name input: keyboard-only hint (clicks do not inject Space) */
+        auto draw_launcher_btn = [&](int vx0, int vy0, int vw, int vh,
+                                     const char *lbl, uint16_t bios_key, bool clickable) {
+            int bx0 = int(vx0 * sx), by0 = int(vy0 * sy);
+            int bw = int(vw * sx), bh = int(vh * sy);
+            bool hov = clickable &&
+                       (g_rt.mouse_surf_x >= bx0 && g_rt.mouse_surf_x < bx0 + bw &&
+                        g_rt.mouse_surf_y >= by0 && g_rt.mouse_surf_y < by0 + bh);
+            int bt = std::max(1, scale_factor / 2);
+            uint8_t fr = hov ? 88 : (clickable ? 38 : 20);
+            uint8_t fg = hov ? 66 : (clickable ? 30 : 16);
+            uint8_t fb = hov ? 28 : (clickable ? 20 : 12);
+            uint8_t br = hov ? 244 : (clickable ? 176 : 96);
+            uint8_t bg = hov ? 206 : (clickable ? 138 : 78);
+            uint8_t bb = hov ? 104 : (clickable ? 68 : 48);
+            FillRect32(out_base, out_w, out_h, out_pitch, bx0, by0, bw, bh, fr, fg, fb, rs, gs, bs);
+            FillRect32(out_base, out_w, out_h, out_pitch, bx0, by0, bw, bt, br, bg, bb, rs, gs, bs);
+            FillRect32(out_base, out_w, out_h, out_pitch, bx0, by0 + bh - bt, bw, bt, br, bg, bb, rs, gs, bs);
+            FillRect32(out_base, out_w, out_h, out_pitch, bx0, by0, bt, bh, br, bg, bb, rs, gs, bs);
+            FillRect32(out_base, out_w, out_h, out_pitch, bx0 + bw - bt, by0, bt, bh, br, bg, bb, rs, gs, bs);
+            int bfpx = std::max(10, 5 * scale_factor + scale_factor / 2);
+            DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch, bx0, by0, bw, bh,
+                                   bfpx, lbl,
+                                   hov ? 255 : (clickable ? 244 : 186),
+                                   hov ? 246 : (clickable ? 222 : 172),
+                                   hov ? 188 : (clickable ? 152 : 142),
+                                   rs, gs, bs);
+            if (clickable) {
+                g_rt.launcher_click_btns.push_back({bx0, by0, bx0 + bw, by0 + bh, bios_key});
+            }
+        };
+
+        if (choice_count == 2) {
+            draw_launcher_btn(88,  185, 64, 13, "選擇 A", 0x1E61, true);
+            draw_launcher_btn(168, 185, 64, 13, "選擇 B", 0x3062, true);
+        } else if (choice_count == 3) {
+            draw_launcher_btn(54,  185, 62, 13, "選擇 A", 0x1E61, true);
+            draw_launcher_btn(129, 185, 62, 13, "選擇 B", 0x3062, true);
+            draw_launcher_btn(204, 185, 62, 13, "選擇 C", 0x2E63, true);
+        } else if (is_name_prompt) {
+            draw_launcher_btn(178, 186, 136, 12, "鍵盤輸入英文姓名按 Enter", 0, false);
+        } else {
+            g_rt.launcher_click_anywhere_continue = true;
+            draw_launcher_btn(242, 186, 72, 12, "點擊繼續 →", 0x3920, true);
+        }
         return;
     }
 
@@ -2944,12 +3742,21 @@ void CompositeAllOverlays32(
         FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, bg_r, bg_g, bg_b, rs, gs, bs);
 
         std::string askc_choices = (widx == 2 && !in_gets) ? DetectActiveAskChoices() : std::string();
-        bool show_quick_bar = (widx == 2 && in_gets && w.rows >= 6);
+        bool pin_bye = false;
+        bool has_clues = false;
+        std::vector<MatchedTopicPill> topic_pills;
+        if (widx == 2 && in_gets && w.rows >= 6) {
+            topic_pills = BuildMatchedTopicPills(pin_bye, has_clues);
+        }
+        bool show_unified_bar = (widx == 2 && in_gets && w.rows >= 6 && (!topic_pills.empty() || pin_bye));
         bool show_askc_bar = (widx == 2 && !in_gets && !askc_choices.empty() && w.rows >= 6);
         bool show_pause_bar = (widx == 2 && !in_gets && askc_choices.empty() && g_rt.win2_waiting_pause && w.rows >= 6);
-        int bar_h = (show_quick_bar || show_askc_bar || show_pause_bar) ? (line_h_px + scale_factor) : 0;
-        int avail_rows = (bar_h > 0) ? std::max(1, w.rows - 1) : w.rows;
-        int text_clip_y1 = ry0 + rh - bar_h;
+        bool any_bottom_bar = (show_unified_bar || show_askc_bar || show_pause_bar);
+        int bar_h = any_bottom_bar ? (line_h_px + 2 * scale_factor) : 0;
+        int bar_top_gap = any_bottom_bar ? std::max(2, scale_factor) : 0;
+        int avail_rows = any_bottom_bar ? std::max(1, (rh - bar_h - bar_top_gap) / line_h_px) : w.rows;
+        int text_clip_y1 = any_bottom_bar ? (ry0 + avail_rows * line_h_px) : (ry0 + rh);
+        int bar_y0 = ry0 + rh - bar_h;
 
         int n_lines = int(w.lines.size());
         int max_scroll = std::max(0, n_lines - avail_rows);
@@ -3022,10 +3829,11 @@ void CompositeAllOverlays32(
             g_rt.win2_sb_thumb_y1 = thumb_y1;
         }
 
-        if (show_quick_bar) {
-            DrawQuickKeywordBar32(out_base, out_w, out_h, out_pitch,
-                                  rx0, text_clip_y1, rw, bar_h,
-                                  scale_factor, w, vga_pal_rgba, rs, gs, bs);
+        if (show_unified_bar) {
+            DrawTopicClueBar32(out_base, out_w, out_h, out_pitch,
+                               rx0, bar_y0, rw, bar_h,
+                               scale_factor, w, vga_pal_rgba, rs, gs, bs,
+                               topic_pills, pin_bye, has_clues);
         } else if (show_askc_bar) {
             std::vector<std::pair<std::string, std::string>> btns;
             if (askc_choices == "yn" || askc_choices == "ny" || askc_choices == "YN" || askc_choices == "NY") {
@@ -3039,12 +3847,12 @@ void CompositeAllOverlays32(
                 }
             }
             DrawWin2ChoiceBar32(out_base, out_w, out_h, out_pitch,
-                                rx0, text_clip_y1, rw, bar_h,
+                                rx0, bar_y0, rw, bar_h,
                                 scale_factor, w, vga_pal_rgba, rs, gs, bs, btns, true);
         } else if (show_pause_bar) {
             std::vector<std::pair<std::string, std::string>> btns = {{"請按任意鍵或點此繼續", " "}};
             DrawWin2ChoiceBar32(out_base, out_w, out_h, out_pitch,
-                                rx0, text_clip_y1, rw, bar_h,
+                                rx0, bar_y0, rw, bar_h,
                                 scale_factor, w, vga_pal_rgba, rs, gs, bs, btns, true);
         }
 
@@ -3101,6 +3909,10 @@ void CompositeAllOverlays32(
 
     /* Ultima VII mouse mode: tick paced action queue & draw drag visual overlay */
     WOU_ZH_TickAndDrawU7Mouse32(out_base, out_w, out_h, out_pitch,
+                                sx, sy, scale_factor, rs, gs, bs);
+
+    /* Integrated In-Game Esc Menu & Controls Guide (always renders topmost) */
+    WOU_ZH_TickAndDrawEscMenu32(out_base, out_w, out_h, out_pitch,
                                 sx, sy, scale_factor, rs, gs, bs);
 }
 
@@ -3333,8 +4145,10 @@ void WOU_ZH_OnDosExecute(const char *dos_name, uint16_t psp_seg) {
         }
     }
     if (!alias_path.empty() && g_rt.aliases.LoadFromJsonFile(alias_path)) {
-        g_rt.Log("Loaded input aliases (" + std::to_string(g_rt.aliases.Size()) + "): " + alias_path);
+        g_rt.Log("Loaded input aliases (" + std::to_string(g_rt.aliases.Size()) +
+                 ", display_zh=" + std::to_string(g_rt.aliases.DisplayCount()) + "): " + alias_path);
     }
+    LoadDiscoveredTopics();
 
     g_wou_zh_hooks_active = true;
     char buf[256];
@@ -3502,6 +4316,7 @@ bool WOU_ZH_OnInstruction(void) {
                         cap.fg_pal = color;
                         cap.fill_bg = false;
                         cap.center = (justify != 0);
+                        cap.raw_zh = zh;
                         cap.lines = std::move(cr.lines);
                         g_rt.launcher_captions.push_back(std::move(cap));
                         g_rt.launcher_ret_ip = mem_readw(sp_pt + 0);
@@ -3546,6 +4361,7 @@ bool WOU_ZH_OnInstruction(void) {
                         cap.x0 = left; cap.y0 = top; cap.x1 = right; cap.y1 = bottom;
                         cap.fg_pal = fg; cap.bg_pal = bg;
                         cap.fill_bg = true; cap.center = (just != 0);
+                        cap.raw_zh = zh;
                         cap.lines = std::move(cr.lines);
                         g_rt.launcher_captions.push_back(std::move(cap));
                     } else {
@@ -3556,6 +4372,8 @@ bool WOU_ZH_OnInstruction(void) {
                                 cap.lines.push_back(StyledLine{});
                             }
                         }
+                        if (!cap.raw_zh.empty()) cap.raw_zh.push_back('\n');
+                        cap.raw_zh += zh;
                         cap.lines.insert(cap.lines.end(), cr.lines.begin(), cr.lines.end());
                     }
                     /* Clean cdecl far return (caller cleans stack) */
@@ -3632,6 +4450,7 @@ bool WOU_ZH_OnInstruction(void) {
                             cap.x0 = left; cap.y0 = top; cap.x1 = right; cap.y1 = bottom;
                             cap.fg_pal = fg; cap.bg_pal = bg;
                             cap.fill_bg = true; cap.center = (just != 0);
+                            cap.raw_zh = zh;
                             cap.lines = std::move(cr.lines);
                             g_rt.launcher_captions.push_back(std::move(cap));
                         } else {
@@ -3639,6 +4458,8 @@ bool WOU_ZH_OnInstruction(void) {
                             if (had_leading_nl && !cap.lines.empty() && !cap.lines.back().chars.empty()) {
                                 cap.lines.push_back(StyledLine{});
                             }
+                            if (!cap.raw_zh.empty()) cap.raw_zh.push_back('\n');
+                            cap.raw_zh += zh;
                             cap.lines.insert(cap.lines.end(), cr.lines.begin(), cr.lines.end());
                         }
                         uint16_t ret_ip = CPU_Pop16();
@@ -3786,6 +4607,15 @@ bool WOU_ZH_OnInstruction(void) {
         g_rt.active_run_committed = false;
         g_rt.suppress_win2_script = false;
         g_rt.zh_lines_since_pause = 0;
+        g_rt.conv_asked_stems.clear();
+        g_rt.topic_bar_page = 0;
+        g_rt.last_topic_scan_pc = 0xFFFF;
+        g_rt.last_topic_scan_npc = -1;
+        g_rt.cached_npc_key_blocks.clear();
+        g_rt.cached_npc_has_name = false;
+        g_rt.cached_npc_has_job = false;
+        g_rt.cached_npc_has_bye = false;
+        g_rt.cached_npc_has_yes_no = false;
         CheckVroommStatus("TalkDriver");
         return false;
     }
@@ -3799,6 +4629,7 @@ bool WOU_ZH_IsOverlayVisible(void) {
     return g_rt.win[1].active || g_rt.win[2].active || g_rt.win[3].active ||
            g_rt.hud_labels_enabled || g_rt.u7.lmb_dragging ||
            g_rt.u7.pending_click_active || g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle ||
+           g_rt.esc_menu.IsOpen() || g_rt.esc_menu.cmd_stage != RuntimeState::EscCmdStage::Idle ||
            g_rt.cheat_debug_keys || g_rt.cheat_god_mode || g_rt.cheat_noclip ||
            g_rt.cheat_debug_keys_explicit_off || (g_rt.cheat_noclip_explicit_off && !g_rt.cheat_noclip_reset_done);
 }
@@ -3841,6 +4672,8 @@ namespace {
 
 void InjectKeywordToGuest(const std::string &en_keyword, const std::string &display_label = "") {
     if (en_keyword.empty()) return;
+    MarkConvTopicAsked(en_keyword);
+    RecordDiscoveredTopic(en_keyword, "");
     /* Erase any partially typed ASCII characters in CON_gets first */
     size_t erase_n = std::min<size_t>(g_rt.win[2].input_echo.size(), 6);
     for (size_t i = 0; i < erase_n; ++i) {
@@ -3895,6 +4728,29 @@ void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h) {
     int cy = std::max(0, std::min(surf_h - 1, win_y));
     g_rt.mouse_surf_x = (cx * g_rt.last_out_w) / surf_w;
     g_rt.mouse_surf_y = (cy * g_rt.last_out_h) / surf_h;
+    if (g_rt.esc_menu.IsOpen()) {
+        int sx = g_rt.mouse_surf_x, sy = g_rt.mouse_surf_y;
+        auto &em = g_rt.esc_menu;
+        for (size_t i = 0; i < em.hitboxes.size(); ++i) {
+            const auto &hb = em.hitboxes[i];
+            if (sx >= hb.x0 && sx < hb.x1 && sy >= hb.y0 && sy < hb.y1) {
+                if (em.page == RuntimeState::EscMenuPage::Main && hb.action_id >= 0 && hb.action_id < 6) {
+                    em.sel_idx = hb.action_id;
+                } else if (em.page == RuntimeState::EscMenuPage::ConfirmSave && hb.action_id >= 100 && hb.action_id <= 101) {
+                    em.sel_idx = hb.action_id - 100;
+                } else if (em.page == RuntimeState::EscMenuPage::ConfirmLoad && hb.action_id >= 110 && hb.action_id <= 111) {
+                    em.sel_idx = hb.action_id - 110;
+                } else if (em.page == RuntimeState::EscMenuPage::ConfirmQuit && hb.action_id >= 120 && hb.action_id <= 122) {
+                    em.sel_idx = hb.action_id - 120;
+                } else if (em.page == RuntimeState::EscMenuPage::Settings && i > 0) {
+                    /* hitboxes[0] is the top-right Back pill; settings rows start at index 1 */
+                    em.sel_idx = int(i) - 1;
+                }
+                break;
+            }
+        }
+        return;
+    }
     int vx = (cx * 320) / surf_w;
     int vy = (cy * 200) / surf_h;
     if (vx < 0) vx = 0; else if (vx > 319) vx = 319;
@@ -4726,10 +5582,889 @@ void WOU_ZH_TickAndDrawU7Mouse32(
     }
 }
 
+/* ============================================================================
+ * 9. Integrated In-Game Esc Menu & Controls Guide (SE / MD Shared)
+ * ============================================================================ */
+
+void FillRectAlpha32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+                     int x0, int y0, int w, int h,
+                     uint8_t r, uint8_t g, uint8_t b, uint8_t alpha,
+                     unsigned int rs, unsigned int gs, unsigned int bs) {
+    int cx0 = std::max(0, x0);
+    int cy0 = std::max(0, y0);
+    int cx1 = std::min<int>(int(out_w), x0 + w);
+    int cy1 = std::min<int>(int(out_h), y0 + h);
+    if (cx0 >= cx1 || cy0 >= cy1 || alpha == 0) return;
+    for (int y = cy0; y < cy1; ++y) {
+        uint8_t *row = out_base + size_t(y) * out_pitch;
+        for (int x = cx0; x < cx1; ++x) {
+            BlendPixel32(row + size_t(x) * 4, r, g, b, alpha, rs, gs, bs);
+        }
+    }
+}
+
+/* align: 0 = left, 1 = center, 2 = right */
+void DrawUtf8TextAligned32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    int cx0, int cy0, int cw, int ch,
+    int font_px, const char *utf8, int align,
+    uint8_t fg_r, uint8_t fg_g, uint8_t fg_b,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    if (!utf8 || !utf8[0] || cw <= 0 || ch <= 0) return;
+    std::vector<uint32_t> cps;
+    if (!DecodeUtf8Strict(utf8, cps) || cps.empty()) return;
+    int total_w = 0;
+    for (uint32_t cp : cps) total_w += g_rt.font.GetGlyph(font_px, cp).advance_px;
+    int pen_x = cx0;
+    if (align == 1) pen_x = cx0 + std::max(0, (cw - total_w) / 2);
+    else if (align == 2) pen_x = cx0 + std::max(0, cw - total_w);
+    int base_y = cy0 + int(ch * 0.78);
+    int cx1 = cx0 + cw;
+    int cy1 = cy0 + ch;
+    for (uint32_t cp : cps) {
+        const CachedGlyph &g = g_rt.font.GetGlyph(font_px, cp);
+        if (!g.valid) continue;
+        int gx0 = pen_x + g.left;
+        int gy0 = base_y - g.top;
+        for (int r = 0; r < g.height; ++r) {
+            int dy = gy0 + r;
+            if (dy < cy0 || dy >= cy1 || dy < 0 || dy >= int(out_h)) continue;
+            uint8_t *dst_row = out_base + size_t(dy) * out_pitch;
+            const uint8_t *src_row = g.alpha.data() + size_t(r) * size_t(g.width);
+            for (int c = 0; c < g.width; ++c) {
+                int dx = gx0 + c;
+                if (dx < cx0 || dx >= cx1 || dx < 0 || dx >= int(out_w)) continue;
+                if (src_row[c] > 0) {
+                    BlendPixel32(dst_row + size_t(dx) * 4, fg_r, fg_g, fg_b, src_row[c], rs, gs, bs);
+                }
+            }
+        }
+        pen_x += g.advance_px;
+        if (pen_x >= cx1) break;
+    }
+}
+
+bool EscMenuCanOpen() {
+    if (!g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) return false;
+    if (g_rt.esc_menu.cmd_stage != RuntimeState::EscCmdStage::Idle) return false;
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0) return false;
+    if (g_rt.win[2].active && ReadCurrentClip().win_idx == 2) return false;
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0) return false;
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseOn)) == 0) return false;
+    if (mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)) != 0) return false;
+    if (g_rt.prof.ds_SelectMode != 0 &&
+        mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_SelectMode)) != 0) return false;
+    int16_t pending_cmd = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PendingCommand)));
+    if (U7HasPendingCommand(pending_cmd)) return false;
+    /* AllowMouseMov is ONLY 1 while waiting at top-level GameLoop() CON_getch()
+     * (never during Save/Restore/Quit Y/N prompts, Rest, or cutscenes). */
+    if (g_rt.prof.ds_AllowMouseMov != 0 &&
+        mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_AllowMouseMov)) == 0) return false;
+    return true;
+}
+
+void EscMenuShowToast(const std::string &msg, int frames = 150) {
+    g_rt.esc_menu.toast_msg = msg;
+    g_rt.esc_menu.toast_frames = frames;
+}
+
+int EscMenuSettingsRowCount() {
+    return (g_rt.prof.game_id == "md") ? 9 : 8;
+}
+
+int EscMenuSettingsActionAt(int row) {
+    if (g_rt.prof.game_id == "md") {
+        static const int kMdActs[9] = {300, 301, 302, 303, 304, 305, 306, 307, 399};
+        return (row >= 0 && row < 9) ? kMdActs[row] : 399;
+    } else {
+        static const int kSeActs[8] = {300, 302, 303, 304, 305, 306, 307, 399};
+        return (row >= 0 && row < 8) ? kSeActs[row] : 399;
+    }
+}
+
+void EscMenuCloseToGame() {
+    g_rt.esc_menu.page = RuntimeState::EscMenuPage::None;
+    g_rt.esc_menu.toast_frames = 0;
+    g_rt.esc_menu.toast_msg.clear();
+    g_rt.esc_menu.hitboxes.clear();
+}
+
+void EscMenuGoBack() {
+    if (g_rt.esc_menu.page == RuntimeState::EscMenuPage::Main) {
+        EscMenuCloseToGame();
+    } else if (g_rt.esc_menu.page != RuntimeState::EscMenuPage::None) {
+        g_rt.esc_menu.page = RuntimeState::EscMenuPage::Main;
+        g_rt.esc_menu.toast_frames = 0;
+        g_rt.esc_menu.toast_msg.clear();
+    }
+}
+
+void EscMenuActivateAction(int action_id) {
+    auto &em = g_rt.esc_menu;
+    bool in_combat = (g_rt.dgroup_seg != 0 &&
+                      mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InCombat)) != 0);
+
+    switch (action_id) {
+        /* Main Menu */
+        case 0: /* Resume */
+            EscMenuCloseToGame();
+            break;
+        case 1: /* Save Game */
+            if (in_combat) {
+                EscMenuShowToast("戰鬥中無法儲存進度（請先按 B 結束戰鬥）");
+            } else {
+                em.page = RuntimeState::EscMenuPage::ConfirmSave;
+                em.sel_idx = 0;
+                em.toast_frames = 0;
+            }
+            break;
+        case 2: /* Load Game */
+            em.page = RuntimeState::EscMenuPage::ConfirmLoad;
+            em.sel_idx = 1; /* Default on Cancel to prevent accidental overwrite */
+            em.toast_frames = 0;
+            break;
+        case 3: /* Controls Guide */
+            em.page = RuntimeState::EscMenuPage::Controls;
+            em.toast_frames = 0;
+            break;
+        case 4: /* Quick Settings */
+            em.page = RuntimeState::EscMenuPage::Settings;
+            em.sel_idx = 0;
+            em.toast_frames = 0;
+            break;
+        case 5: /* Quit Game */
+            em.page = RuntimeState::EscMenuPage::ConfirmQuit;
+            em.sel_idx = 2; /* Default on Cancel */
+            em.toast_frames = 0;
+            break;
+
+        /* Confirm Save */
+        case 100:
+            if (in_combat) {
+                EscMenuShowToast("戰鬥中無法儲存進度！");
+            } else {
+                EscMenuCloseToGame();
+                em.cmd_stage = RuntimeState::EscCmdStage::SendSaveKey;
+                em.cmd_quit_after_save = false;
+                em.cmd_wait_frames = 1;
+                em.cmd_timeout_frames = 30;
+            }
+            break;
+        case 101:
+            em.page = RuntimeState::EscMenuPage::Main;
+            em.sel_idx = 1;
+            break;
+
+        /* Confirm Load */
+        case 110:
+            EscMenuCloseToGame();
+            em.cmd_stage = RuntimeState::EscCmdStage::SendLoadKey;
+            em.cmd_quit_after_save = false;
+            em.cmd_wait_frames = 1;
+            em.cmd_timeout_frames = 30;
+            break;
+        case 111:
+            em.page = RuntimeState::EscMenuPage::Main;
+            em.sel_idx = 2;
+            break;
+
+        /* Confirm Quit */
+        case 120: /* Save & Quit */
+            if (in_combat) {
+                EscMenuShowToast("戰鬥中無法存檔，請改選「直接離開」或先結束戰鬥");
+            } else {
+                EscMenuCloseToGame();
+                em.cmd_stage = RuntimeState::EscCmdStage::SendSaveKey;
+                em.cmd_quit_after_save = true;
+                em.cmd_wait_frames = 1;
+                em.cmd_timeout_frames = 30;
+            }
+            break;
+        case 121: /* Quit directly */
+            EscMenuCloseToGame();
+            em.cmd_stage = RuntimeState::EscCmdStage::SendQuitKey;
+            em.cmd_quit_after_save = false;
+            em.cmd_wait_frames = 1;
+            em.cmd_timeout_frames = 30;
+            break;
+        case 122:
+            em.page = RuntimeState::EscMenuPage::Main;
+            em.sel_idx = 5;
+            break;
+
+        /* Controls Guide Tabs & Back */
+        case 200: case 201: case 202: case 203:
+            em.controls_tab = action_id - 200;
+            break;
+        case 299:
+            em.page = RuntimeState::EscMenuPage::Main;
+            em.sel_idx = 3;
+            break;
+
+        /* Live Quick Settings */
+        case 300: /* Sound toggle (SE: Sound+Music, MD: Sound) via native Ctrl+Z */
+            BIOS_AddKeyToBuffer(0x2C1A);
+            break;
+        case 301: /* Music toggle (MD only) via native Ctrl+A */
+            if (g_rt.prof.game_id == "md") {
+                BIOS_AddKeyToBuffer(0x1E01);
+            }
+            break;
+        case 302: /* U7 vs Classic Mouse Mode */
+            g_rt.u7_mouse_enabled = !g_rt.u7_mouse_enabled;
+            g_rt.u7.Reset();
+            break;
+        case 303: /* U7 Left-Drag */
+            g_rt.u7_drag_enabled = !g_rt.u7_drag_enabled;
+            break;
+        case 304: /* U7 AutoWalk */
+            g_rt.u7_autowalk_enabled = !g_rt.u7_autowalk_enabled;
+            break;
+        case 305: /* U7 Double-Click */
+            g_rt.u7_dblclick_enabled = !g_rt.u7_dblclick_enabled;
+            break;
+        case 306: /* High-Res HUD Chinese Labels */
+            g_rt.hud_labels_enabled = !g_rt.hud_labels_enabled;
+            break;
+        case 307: /* Dialogue Topic Clue Bar Mode: Discovered -> AllNpc -> Off */
+            if (g_rt.topic_bar_mode == RuntimeState::TopicBarMode::Discovered) {
+                g_rt.topic_bar_mode = RuntimeState::TopicBarMode::AllNpc;
+            } else if (g_rt.topic_bar_mode == RuntimeState::TopicBarMode::AllNpc) {
+                g_rt.topic_bar_mode = RuntimeState::TopicBarMode::Off;
+            } else {
+                g_rt.topic_bar_mode = RuntimeState::TopicBarMode::Discovered;
+            }
+            g_rt.topic_bar_page = 0;
+            break;
+        case 399:
+            em.page = RuntimeState::EscMenuPage::Main;
+            em.sel_idx = 4;
+            break;
+        default:
+            break;
+    }
+}
+
+void EscMenuTickCommand() {
+    auto &em = g_rt.esc_menu;
+    if (em.cmd_stage == RuntimeState::EscCmdStage::Idle) return;
+    if (!g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) {
+        em.cmd_stage = RuntimeState::EscCmdStage::Idle;
+        em.cmd_quit_after_save = false;
+        return;
+    }
+    if (em.cmd_wait_frames > 0) {
+        em.cmd_wait_frames--;
+        return;
+    }
+    if (em.cmd_timeout_frames > 0) {
+        em.cmd_timeout_frames--;
+        if (em.cmd_timeout_frames == 0) {
+            em.cmd_stage = RuntimeState::EscCmdStage::Idle;
+            em.cmd_quit_after_save = false;
+            return;
+        }
+    }
+    int16_t allow_mov = (g_rt.prof.ds_AllowMouseMov != 0)
+                            ? int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_AllowMouseMov)))
+                            : 0;
+
+    switch (em.cmd_stage) {
+        case RuntimeState::EscCmdStage::SendSaveKey:
+            BIOS_AddKeyToBuffer(0x1F13); /* Ctrl+S */
+            em.cmd_stage = RuntimeState::EscCmdStage::WaitSavePrompt;
+            em.cmd_wait_frames = 2;
+            em.cmd_timeout_frames = 24;
+            break;
+        case RuntimeState::EscCmdStage::WaitSavePrompt:
+            if (allow_mov == 0) {
+                BIOS_AddKeyToBuffer(0x1559); /* 'Y' */
+                if (em.cmd_quit_after_save) {
+                    em.cmd_stage = RuntimeState::EscCmdStage::WaitSaveDone;
+                    em.cmd_wait_frames = 5;
+                    em.cmd_timeout_frames = 180;
+                } else {
+                    em.cmd_stage = RuntimeState::EscCmdStage::Idle;
+                }
+            } else {
+                /* Game declined Save (e.g. InCombat / IN_VEHICLE / Armageddon) and returned to idle */
+                em.cmd_stage = RuntimeState::EscCmdStage::Idle;
+                em.cmd_quit_after_save = false;
+            }
+            break;
+        case RuntimeState::EscCmdStage::WaitSaveDone:
+            if (allow_mov != 0) {
+                em.cmd_quit_after_save = false;
+                em.cmd_stage = RuntimeState::EscCmdStage::SendQuitKey;
+                em.cmd_wait_frames = 2;
+                em.cmd_timeout_frames = 24;
+            }
+            break;
+        case RuntimeState::EscCmdStage::SendLoadKey:
+            BIOS_AddKeyToBuffer(0x1312); /* Ctrl+R */
+            em.cmd_stage = RuntimeState::EscCmdStage::WaitLoadPrompt;
+            em.cmd_wait_frames = 2;
+            em.cmd_timeout_frames = 24;
+            break;
+        case RuntimeState::EscCmdStage::WaitLoadPrompt:
+            if (allow_mov == 0) {
+                BIOS_AddKeyToBuffer(0x1559); /* 'Y' */
+            }
+            em.cmd_stage = RuntimeState::EscCmdStage::Idle;
+            break;
+        case RuntimeState::EscCmdStage::SendQuitKey:
+            BIOS_AddKeyToBuffer(0x1011); /* Ctrl+Q */
+            em.cmd_stage = RuntimeState::EscCmdStage::WaitQuitPrompt;
+            em.cmd_wait_frames = 2;
+            em.cmd_timeout_frames = 24;
+            break;
+        case RuntimeState::EscCmdStage::WaitQuitPrompt:
+            if (allow_mov == 0) {
+                BIOS_AddKeyToBuffer(0x1559); /* 'Y' */
+            }
+            em.cmd_stage = RuntimeState::EscCmdStage::Idle;
+            break;
+        default:
+            em.cmd_stage = RuntimeState::EscCmdStage::Idle;
+            break;
+    }
+}
+
+void EscMenuOnKeyDown(int sdl_sym) {
+    auto &em = g_rt.esc_menu;
+    bool is_esc = (sdl_sym == 27);
+    bool is_enter = (sdl_sym == 13 || sdl_sym == 271 || sdl_sym == 0x40000058 || sdl_sym == 32);
+    bool is_up = (sdl_sym == 273 || sdl_sym == 0x40000052 || sdl_sym == 'w' || sdl_sym == 'W');
+    bool is_down = (sdl_sym == 274 || sdl_sym == 0x40000051 || sdl_sym == 's' || sdl_sym == 'S');
+    bool is_left = (sdl_sym == 276 || sdl_sym == 0x40000050 || sdl_sym == 'a' || sdl_sym == 'A');
+    bool is_right = (sdl_sym == 275 || sdl_sym == 0x4000004F || sdl_sym == 'd' || sdl_sym == 'D');
+
+    if (is_esc) {
+        EscMenuGoBack();
+        return;
+    }
+
+    switch (em.page) {
+        case RuntimeState::EscMenuPage::Main: {
+            if (is_up) {
+                em.sel_idx = (em.sel_idx + 5) % 6;
+            } else if (is_down) {
+                em.sel_idx = (em.sel_idx + 1) % 6;
+            } else if (sdl_sym >= '1' && sdl_sym <= '6') {
+                em.sel_idx = sdl_sym - '1';
+                EscMenuActivateAction(em.sel_idx);
+            } else if (is_enter) {
+                EscMenuActivateAction(em.sel_idx);
+            }
+            break;
+        }
+        case RuntimeState::EscMenuPage::Controls: {
+            if (is_left || sdl_sym == 280 || sdl_sym == 0x4000004B) {
+                em.controls_tab = (em.controls_tab + 3) % 4;
+            } else if (is_right || sdl_sym == 281 || sdl_sym == 0x4000004E) {
+                em.controls_tab = (em.controls_tab + 1) % 4;
+            } else if (sdl_sym >= '1' && sdl_sym <= '4') {
+                em.controls_tab = sdl_sym - '1';
+            } else if (sdl_sym == 8 /* Backspace */) {
+                EscMenuGoBack();
+            }
+            break;
+        }
+        case RuntimeState::EscMenuPage::Settings: {
+            int n = EscMenuSettingsRowCount();
+            if (is_up) {
+                em.sel_idx = (em.sel_idx + n - 1) % n;
+            } else if (is_down) {
+                em.sel_idx = (em.sel_idx + 1) % n;
+            } else if (is_enter || is_left || is_right) {
+                int act = EscMenuSettingsActionAt(em.sel_idx);
+                if (act != 399 || is_enter) {
+                    EscMenuActivateAction(act);
+                }
+            } else if (sdl_sym == 8 /* Backspace */) {
+                EscMenuGoBack();
+            }
+            break;
+        }
+        case RuntimeState::EscMenuPage::ConfirmSave: {
+            if (is_left || is_right || is_up || is_down) {
+                em.sel_idx = (em.sel_idx + 1) % 2;
+            } else if (is_enter) {
+                EscMenuActivateAction(em.sel_idx == 0 ? 100 : 101);
+            }
+            break;
+        }
+        case RuntimeState::EscMenuPage::ConfirmLoad: {
+            if (is_left || is_right || is_up || is_down) {
+                em.sel_idx = (em.sel_idx + 1) % 2;
+            } else if (is_enter) {
+                EscMenuActivateAction(em.sel_idx == 0 ? 110 : 111);
+            }
+            break;
+        }
+        case RuntimeState::EscMenuPage::ConfirmQuit: {
+            if (is_left || is_up) {
+                em.sel_idx = (em.sel_idx + 2) % 3;
+            } else if (is_right || is_down) {
+                em.sel_idx = (em.sel_idx + 1) % 3;
+            } else if (is_enter) {
+                EscMenuActivateAction(120 + em.sel_idx);
+            }
+            break;
+        }
+        default:
+            break;
+    }
+}
+
+void WOU_ZH_TickAndDrawEscMenu32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    EscMenuTickCommand();
+
+    auto &em = g_rt.esc_menu;
+    if (!em.IsOpen()) return;
+    if (em.toast_frames > 0) {
+        em.toast_frames--;
+        if (em.toast_frames == 0) em.toast_msg.clear();
+    }
+
+    em.hitboxes.clear();
+
+    /* Soft dark scrim across the whole game screen */
+    FillRectAlpha32(out_base, out_w, out_h, out_pitch,
+                    0, 0, int(out_w), int(out_h),
+                    8, 6, 4, 168, rs, gs, bs);
+
+    const bool is_md = (g_rt.prof.game_id == "md");
+    const char *game_title = is_md ? "《火星之旅》" : "《洪荒帝國》";
+    const int bd_t = std::max(1, scale_factor / 2);
+
+    auto draw_card = [&](int vx0, int vy0, int vw, int vh, const std::string &title, int back_action_id) {
+        int x0 = int(vx0 * sx), y0 = int(vy0 * sy);
+        int w = int(vw * sx), h = int(vh * sy);
+        /* Drop shadow */
+        FillRectAlpha32(out_base, out_w, out_h, out_pitch,
+                        x0 + 3 * scale_factor, y0 + 3 * scale_factor, w, h,
+                        0, 0, 0, 140, rs, gs, bs);
+        /* Dark bronze-espresso body */
+        FillRect32(out_base, out_w, out_h, out_pitch, x0, y0, w, h, 24, 19, 14, rs, gs, bs);
+        /* Header strip */
+        int hdr_h = int(16 * sy);
+        FillRect32(out_base, out_w, out_h, out_pitch, x0, y0, w, hdr_h, 38, 30, 20, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, x0 + bd_t, y0 + hdr_h, w - 2 * bd_t, bd_t,
+                   156, 120, 58, rs, gs, bs);
+        /* Outer gold border & subtle inner trim */
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, x0, y0, w, h, bd_t, 202, 158, 76, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch,
+                         x0 + bd_t * 2, y0 + bd_t * 2, w - bd_t * 4, h - bd_t * 4,
+                         1, 78, 60, 34, rs, gs, bs);
+
+        int title_font = std::max(13, 7 * scale_factor);
+        if (back_action_id >= 0) {
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  x0 + int(6 * sx), y0 + bd_t, w - int(74 * sx), hdr_h - bd_t,
+                                  title_font, title.c_str(), 0, 246, 214, 124, rs, gs, bs);
+            /* Top-right clickable Back pill */
+            int bx0 = x0 + w - int(64 * sx);
+            int by0 = y0 + int(2.5 * sy);
+            int bw = int(59 * sx);
+            int bh = int(11.5 * sy);
+            bool bhov = (g_rt.mouse_surf_x >= bx0 && g_rt.mouse_surf_x < bx0 + bw &&
+                         g_rt.mouse_surf_y >= by0 && g_rt.mouse_surf_y < by0 + bh);
+            FillRect32(out_base, out_w, out_h, out_pitch, bx0, by0, bw, bh,
+                       bhov ? 92 : 52, bhov ? 68 : 40, bhov ? 30 : 24, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx0, by0, bw, bh, 1,
+                             bhov ? 242 : 148, bhov ? 204 : 114, bhov ? 104 : 60, rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  bx0, by0, bw, bh,
+                                  std::max(10, 5 * scale_factor + scale_factor / 2),
+                                  "← 返回 (Esc)", 1,
+                                  bhov ? 255 : 230, bhov ? 244 : 210, bhov ? 190 : 168,
+                                  rs, gs, bs);
+            em.hitboxes.push_back({bx0, by0, bx0 + bw, by0 + bh, back_action_id});
+        } else {
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  x0 + bd_t, y0 + bd_t, w - 2 * bd_t, hdr_h - bd_t,
+                                  title_font, title.c_str(), 1, 246, 214, 124, rs, gs, bs);
+        }
+    };
+
+    auto draw_action_btn = [&](int vx0, int vy0, int vw, int vh,
+                               const char *left_lbl, const char *right_hint,
+                               bool selected, bool danger, int action_id, bool centered = false) {
+        int x0 = int(vx0 * sx), y0 = int(vy0 * sy);
+        int w = int(vw * sx), h = int(vh * sy);
+        bool hov = (g_rt.mouse_surf_x >= x0 && g_rt.mouse_surf_x < x0 + w &&
+                    g_rt.mouse_surf_y >= y0 && g_rt.mouse_surf_y < y0 + h);
+        bool hi = selected || hov;
+
+        uint8_t br = hi ? (danger ? 108 : 84) : 38;
+        uint8_t bg = hi ? (danger ? 38 : 62) : 30;
+        uint8_t bb = hi ? (danger ? 30 : 26) : 22;
+        uint8_t or_c = hi ? (danger ? 242 : 238) : 96;
+        uint8_t og_c = hi ? (danger ? 128 : 196) : 76;
+        uint8_t ob_c = hi ? (danger ? 102 : 96) : 46;
+
+        FillRect32(out_base, out_w, out_h, out_pitch, x0, y0, w, h, br, bg, bb, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, x0, y0, w, h, hi ? bd_t : 1, or_c, og_c, ob_c, rs, gs, bs);
+        if (hi && !centered) {
+            FillRect32(out_base, out_w, out_h, out_pitch,
+                       x0 + bd_t, y0 + bd_t, std::max(2, scale_factor), h - 2 * bd_t,
+                       or_c, og_c, ob_c, rs, gs, bs);
+        }
+
+        int fpx = std::max(12, 6 * scale_factor + scale_factor / 2);
+        uint8_t tr = hi ? 255 : 232;
+        uint8_t tg = hi ? 245 : 222;
+        uint8_t tb = hi ? 196 : 198;
+        if (centered) {
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  x0 + int(3 * sx), y0, w - int(6 * sx), h,
+                                  fpx, left_lbl, 1, tr, tg, tb, rs, gs, bs);
+        } else {
+            int pad = int(7 * sx);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  x0 + pad, y0, w - pad * 2, h,
+                                  fpx, left_lbl, 0, tr, tg, tb, rs, gs, bs);
+            if (right_hint && right_hint[0]) {
+                int hpx = std::max(10, 5 * scale_factor + scale_factor / 4);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                      x0 + pad, y0, w - pad * 2, h,
+                                      hpx, right_hint, 2,
+                                      hi ? 236 : 158, hi ? 208 : 144, hi ? 136 : 118,
+                                      rs, gs, bs);
+            }
+        }
+        em.hitboxes.push_back({x0, y0, x0 + w, y0 + h, action_id});
+    };
+
+    /* ---- Page 1: Main Integrated Pause Menu ---- */
+    if (em.page == RuntimeState::EscMenuPage::Main) {
+        draw_card(74, 22, 172, 156, std::string(game_title) + "遊戲選單", -1);
+
+        struct MainItem { const char *label; const char *hint; bool danger; };
+        static const MainItem kItems[6] = {
+            {"繼續遊戲",         "Esc",       false},
+            {"儲存進度",         "Ctrl+S",    false},
+            {"讀取進度",         "Ctrl+R",    false},
+            {"按鍵與操作說明",   "4 頁速查",  false},
+            {"即時設定",         "音效·滑鼠", false},
+            {"離開遊戲",         "Ctrl+Q",    true},
+        };
+        for (int i = 0; i < 6; ++i) {
+            draw_action_btn(86, 44 + i * 18, 148, 15,
+                            kItems[i].label, kItems[i].hint,
+                            em.sel_idx == i, kItems[i].danger, i);
+        }
+
+        int fy0 = int(156 * sy), fh = int(18 * sy);
+        int fpx = std::max(10, 5 * scale_factor);
+        if (!em.toast_msg.empty()) {
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  int(78 * sx), fy0, int(164 * sx), fh,
+                                  fpx, em.toast_msg.c_str(), 1, 250, 142, 118, rs, gs, bs);
+        } else {
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  int(78 * sx), fy0, int(164 * sx), fh,
+                                  fpx, "↑↓ / 滑鼠選擇  ·  Enter 確認  ·  Esc 返回", 1,
+                                  166, 152, 130, rs, gs, bs);
+        }
+        return;
+    }
+
+    /* ---- Page 2: 4-Tab In-Game Controls & Keybindings Guide ---- */
+    if (em.page == RuntimeState::EscMenuPage::Controls) {
+        draw_card(12, 10, 296, 180, std::string("按鍵與操作說明 — ") + game_title, 299);
+
+        static const char *kTabs[4] = {
+            "1 滑鼠與移動",
+            "2 指令與隊伍",
+            "3 對話與系統",
+            "4 進階與密技",
+        };
+        int tab_x0 = 18, tab_y0 = 29, tab_gap = 3;
+        int tab_w = (284 - tab_gap * 3) / 4;
+        int tab_h = 13;
+        int tab_fpx = std::max(11, 5 * scale_factor + scale_factor / 2);
+        for (int t = 0; t < 4; ++t) {
+            int vx = tab_x0 + t * (tab_w + tab_gap);
+            int rx0 = int(vx * sx), ry0 = int(tab_y0 * sy);
+            int rw = int(tab_w * sx), rh = int(tab_h * sy);
+            bool active = (em.controls_tab == t);
+            bool hov = (g_rt.mouse_surf_x >= rx0 && g_rt.mouse_surf_x < rx0 + rw &&
+                        g_rt.mouse_surf_y >= ry0 && g_rt.mouse_surf_y < ry0 + rh);
+            FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh,
+                       active ? 92 : (hov ? 58 : 34),
+                       active ? 68 : (hov ? 46 : 27),
+                       active ? 28 : (hov ? 26 : 20), rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh,
+                             active ? bd_t : 1,
+                             active ? 242 : (hov ? 186 : 92),
+                             active ? 202 : (hov ? 148 : 74),
+                             active ? 100 : (hov ? 78 : 48), rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  rx0, ry0, rw, rh, tab_fpx, kTabs[t], 1,
+                                  active ? 255 : (hov ? 244 : 196),
+                                  active ? 242 : (hov ? 226 : 182),
+                                  active ? 176 : (hov ? 172 : 152), rs, gs, bs);
+            em.hitboxes.push_back({rx0, ry0, rx0 + rw, ry0 + rh, 200 + t});
+        }
+
+        /* Build rows for active tab */
+        struct HelpRow { std::string key; std::string desc; };
+        std::vector<HelpRow> rows;
+        if (em.controls_tab == 0) {
+            rows.push_back({"目前滑鼠模式", g_rt.u7_mouse_enabled
+                                                ? "U7 現代滑鼠（可於「即時設定」切回經典 1990）"
+                                                : "1990 經典滑鼠（可於「即時設定」切換 U7 現代）"});
+            rows.push_back({"右鍵按住地圖", "朝游標八方向移動；準星選目標時按右鍵取消"});
+            rows.push_back({"左鍵單擊",     "察看地圖物件或背包物品（介面按鈕維持即時點擊）"});
+            rows.push_back({"左鍵雙擊地圖", "友善 NPC 自動交談；門、拉桿、物件自動使用"});
+            rows.push_back({"左鍵雙擊背包", "食物、藥品、書本直接使用；裝備容器穿脫／開啟"});
+            rows.push_back({"左鍵拖曳物件", "拖入右側欄拾取；拖到隊友交付；拖出地面丟棄"});
+            rows.push_back({"自動走近目標", "非戰鬥雙擊或拾取遠物自動走近（點擊/Esc 取消）"});
+            rows.push_back({"方向鍵/小鍵盤","鍵盤八方向移動（數字鍵盤 1–9 支援斜向移動）"});
+            rows.push_back({"空白鍵 Space", "原地待機跳過一回合（讓時間或隊友前進）"});
+        } else if (em.controls_tab == 1) {
+            rows.push_back({"A / B",        "A 攻擊目標（Attack）；B 開始或結束戰鬥模式"});
+            rows.push_back({"T / L",        "T 與人物交談（Talk）；L 察看目標（Look）"});
+            rows.push_back({"G / D / M",    "G 拾取（Get）；D 丟棄（Drop）；M 搬移（Move）"});
+            rows.push_back({"U / R",        is_md ? "U 使用物品或機關（Use）；R 休息恢復（Rest）"
+                                                  : "U 使用物品或機關（Use）；R 紮營休息（Rest）"});
+            rows.push_back({"Tab / Enter",  "切換鍵盤地圖瞄準與裝備格游標；Enter 確認"});
+            rows.push_back({"0 / 1 – 9",    "0 全隊集體行動；1–9 單獨控制該隊員（獨行模式）"});
+            rows.push_back({"F1 – F8",      "直接查看第 1–8 名隊員的裝備與背包欄"});
+            rows.push_back({"F10 或 /",     "右側面板快速切回「隊伍總覽」清單"});
+            rows.push_back({"* / +- / `",   "* 切換頭像與背包；+ - 換人；` 切隊員戰鬥 AI"});
+        } else if (em.controls_tab == 2) {
+            rows.push_back({"點擊紅字/線索", "滑鼠點紅字或底部單列話題列（含線索、姓名、職業、再見）"});
+            rows.push_back({"F5 – F9",      "鍵盤快捷詞：F5姓名 F6職業 F7再見 F8是 F9否（是/否依情境出現）"});
+            rows.push_back({"滾輪 / PgUp",  "回看對話歷史（PgDn/End 往下，紅字仍可直接點）"});
+            rows.push_back({"中文輸入法",   "對話時直打中文詞按 Enter 自動轉譯成英文關鍵詞"});
+            rows.push_back({"Esc",          "開啟／關閉本整合遊戲選單；瞄準時先取消指令"});
+            rows.push_back({"Ctrl + S / R", "Ctrl+S 儲存進度（單槽）；Ctrl+R 讀取進度"});
+            rows.push_back({"Ctrl+Q / Alt+X","結束並離開遊戲（建議先儲存進度）"});
+            rows.push_back({"Ctrl + Z",     is_md ? "切換遊戲音效開關；Ctrl+A 切換背景音樂開關"
+                                                  : "切換遊戲音效與背景音樂開關"});
+            rows.push_back({"Alt + Enter",  "切換全螢幕／視窗（Ctrl+H 切換原版指令提示）"});
+        } else {
+            rows.push_back({"Alt + 字母",   "將 A/T/L/G/D/M/U 設為原版右鍵預設指令"});
+            rows.push_back({"拖曳給夥伴",   "開夥伴背包後拖曳地面或背包物品即自動交付"});
+            rows.push_back({"存檔自動備份", "可於啟動器設定頁開啟「每次啟動前備份存檔」"});
+            if (g_rt.cheat_debug_keys) {
+                rows.push_back({"官方密技狀態", "已啟用（按住 Alt + 右側數字鍵盤輸入三位數）"});
+                if (!is_md) {
+                    rows.push_back({"特里奧洛密技", "找特里奧洛輸入 cheat 領物、Other 開秘密選單"});
+                    rows.push_back({"Alt+213 / 215","213 顯示座標與大範圍俯瞰；215 快轉 1 小時"});
+                    rows.push_back({"Alt+214 / 224","214 傳送至指定座標；224 傳送至指定 NPC 旁"});
+                    rows.push_back({"Alt + 222",    "切換穿牆模式（可搭配啟動器無敵開關測試）"});
+                    rows.push_back({"Alt + 242",    "檢視／修改 NPC 對話與任務旗標（TalkFlags）"});
+                } else {
+                    rows.push_back({"Alt+213 / 215","213 顯示座標與大範圍俯瞰；215 快轉 1 小時"});
+                    rows.push_back({"Alt+214 / 223","214 傳送至指定座標；223 傳送至指定 NPC 旁"});
+                    rows.push_back({"Alt+222 / 251","222 切換穿牆模式；251 全隊體力瞬間補滿"});
+                    rows.push_back({"Alt+243 / 250","243 遠端與任意 NPC 對話；250 直接生出物品"});
+                    rows.push_back({"Alt + 242",    "檢視／修改 NPC 對話與任務旗標（TalkFlags）"});
+                }
+            } else {
+                rows.push_back({"官方密技狀態", "目前關閉（可於啟動器「設定」頁勾選啟用）"});
+                std::string god_clip = std::string("全隊無敵：") + (g_rt.cheat_god_mode ? "開啟" : "關閉") +
+                                       "　·　穿牆模式：" + (g_rt.cheat_noclip ? "開啟" : "關閉");
+                rows.push_back({"輔助密技狀態", god_clip});
+                rows.push_back({"原版英文回退", "可於啟動器切回原版英文模式，存檔 100% 互通"});
+                rows.push_back({"即時介面設定", "於選單「即時設定」可隨時切滑鼠、音效、HUD"});
+                rows.push_back({"原版零修改",   "GOG 原版 DOS 執行檔 0 位元組修改，安全可回退"});
+            }
+        }
+
+        /* Content frame */
+        int cx0 = int(18 * sx), cy0 = int(45 * sy), cw = int(284 * sx), ch = int(126 * sy);
+        FillRect32(out_base, out_w, out_h, out_pitch, cx0, cy0, cw, ch, 18, 14, 10, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, cx0, cy0, cw, ch, 1, 86, 68, 42, rs, gs, bs);
+
+        int row_h_v = 13;
+        int start_y_v = 48;
+        int key_fpx = std::max(10, 5 * scale_factor + scale_factor / 4);
+        int desc_fpx = std::max(11, 5 * scale_factor + scale_factor / 2);
+        for (size_t i = 0; i < rows.size() && i < 9; ++i) {
+            int rvy = start_y_v + int(i) * row_h_v;
+            int ry = int(rvy * sy);
+            int rh = int(12 * sy);
+            if (i % 2 == 1) {
+                FillRect32(out_base, out_w, out_h, out_pitch,
+                           int(20 * sx), ry, int(280 * sx), rh, 26, 21, 16, rs, gs, bs);
+            }
+            /* Left Keycap Badge */
+            int kx0 = int(22 * sx), kw = int(76 * sx);
+            FillRect32(out_base, out_w, out_h, out_pitch, kx0, ry + 1, kw, rh - 2, 46, 36, 24, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, kx0, ry + 1, kw, rh - 2, 1, 118, 92, 52, rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  kx0 + 2, ry, kw - 4, rh,
+                                  key_fpx, rows[i].key.c_str(), 1, 248, 216, 130, rs, gs, bs);
+            /* Right Description */
+            int dx0 = int(102 * sx), dw = int(196 * sx);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  dx0, ry, dw, rh,
+                                  desc_fpx, rows[i].desc.c_str(), 0, 236, 228, 212, rs, gs, bs);
+        }
+
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                              int(18 * sx), int(174 * sy), int(284 * sx), int(13 * sy),
+                              std::max(10, 5 * scale_factor),
+                              "← → 或 1–4 / 滾輪切換分頁  ·  點擊分頁  ·  Esc 返回遊戲選單", 1,
+                              166, 152, 130, rs, gs, bs);
+        return;
+    }
+
+    /* ---- Page 3: In-Game Quick Settings (Live Toggles) ---- */
+    if (em.page == RuntimeState::EscMenuPage::Settings) {
+        draw_card(44, 16, 232, 168, "即時設定（本次遊玩立即生效）", 399);
+
+        bool sound_on = (g_rt.dgroup_seg != 0 && g_rt.prof.ds_SoundFlag != 0 &&
+                         mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_SoundFlag)) != 0);
+        bool music_on = (g_rt.dgroup_seg != 0 && g_rt.prof.ds_MusicAdapter != 0 &&
+                         mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MusicAdapter)) != 0);
+
+        struct SetRow { const char *label; std::string val; bool on; bool dimmed; int action_id; };
+        std::vector<SetRow> srows;
+        srows.push_back({is_md ? "遊戲音效 (Ctrl+Z)" : "音效與音樂 (Ctrl+Z)",
+                         sound_on ? "開啟" : "關閉", sound_on, false, 300});
+        if (is_md) {
+            srows.push_back({"背景音樂 (Ctrl+A)", music_on ? "開啟" : "關閉", music_on, false, 301});
+        }
+        srows.push_back({"滑鼠操作模式",
+                         g_rt.u7_mouse_enabled ? "U7 現代滑鼠" : "1990 經典",
+                         g_rt.u7_mouse_enabled, false, 302});
+        srows.push_back({"U7 左鍵拖曳物件",
+                         g_rt.u7_drag_enabled ? "開啟" : "關閉",
+                         g_rt.u7_drag_enabled, !g_rt.u7_mouse_enabled, 303});
+        srows.push_back({"U7 自動走近目標",
+                         g_rt.u7_autowalk_enabled ? "開啟" : "關閉",
+                         g_rt.u7_autowalk_enabled, !g_rt.u7_mouse_enabled, 304});
+        srows.push_back({"U7 左鍵雙擊智慧互動",
+                         g_rt.u7_dblclick_enabled ? "開啟" : "關閉",
+                         g_rt.u7_dblclick_enabled, !g_rt.u7_mouse_enabled, 305});
+        srows.push_back({"高解析 HUD 中文標籤",
+                         g_rt.hud_labels_enabled ? "開啟" : "關閉",
+                         g_rt.hud_labels_enabled, false, 306});
+        const char *topic_lbl = (g_rt.topic_bar_mode == RuntimeState::TopicBarMode::Discovered) ? "線索筆記"
+                              : (g_rt.topic_bar_mode == RuntimeState::TopicBarMode::AllNpc)     ? "全部話題"
+                                                                                                 : "關閉";
+        srows.push_back({"對話線索話題列",
+                         topic_lbl,
+                         g_rt.topic_bar_mode != RuntimeState::TopicBarMode::Off, false, 307});
+        srows.push_back({"返回主選單", "", false, false, 399});
+
+        int row_step = is_md ? 14 : 16;
+        int row_h = is_md ? 12 : 14;
+        int start_y = 35;
+        int fpx = std::max(11, 6 * scale_factor);
+        int bpx = std::max(10, 5 * scale_factor + scale_factor / 4);
+        for (size_t i = 0; i < srows.size(); ++i) {
+            int rx0 = int(56 * sx), ry0 = int((start_y + int(i) * row_step) * sy);
+            int rw = int(208 * sx), rh = int(row_h * sy);
+            bool hov = (g_rt.mouse_surf_x >= rx0 && g_rt.mouse_surf_x < rx0 + rw &&
+                        g_rt.mouse_surf_y >= ry0 && g_rt.mouse_surf_y < ry0 + rh);
+            bool hi = (em.sel_idx == int(i)) || hov;
+            FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh,
+                       hi ? 78 : 36, hi ? 58 : 29, hi ? 25 : 21, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh,
+                             hi ? bd_t : 1,
+                             hi ? 236 : 92, hi ? 194 : 74, hi ? 96 : 46, rs, gs, bs);
+
+            uint8_t lr = srows[i].dimmed ? 132 : (hi ? 255 : 230);
+            uint8_t lg = srows[i].dimmed ? 124 : (hi ? 244 : 220);
+            uint8_t lb = srows[i].dimmed ? 112 : (hi ? 196 : 196);
+            if (srows[i].val.empty()) {
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                      rx0, ry0, rw, rh, fpx, srows[i].label, 1, lr, lg, lb, rs, gs, bs);
+            } else {
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                      rx0 + int(7 * sx), ry0, rw - int(66 * sx), rh,
+                                      fpx, srows[i].label, 0, lr, lg, lb, rs, gs, bs);
+                /* Status pill on right */
+                int pw = int(52 * sx), ph = rh - std::max(2, scale_factor);
+                int px0 = rx0 + rw - pw - int(4 * sx), py0 = ry0 + (rh - ph) / 2;
+                uint8_t pr = srows[i].dimmed ? 42 : (srows[i].on ? 38 : 56);
+                uint8_t pg = srows[i].dimmed ? 38 : (srows[i].on ? 78 : 42);
+                uint8_t pb = srows[i].dimmed ? 34 : (srows[i].on ? 44 : 36);
+                FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph, pr, pg, pb, rs, gs, bs);
+                DrawBoxOutline32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph, 1,
+                                 srows[i].dimmed ? 84 : (srows[i].on ? 124 : 128),
+                                 srows[i].dimmed ? 78 : (srows[i].on ? 196 : 102),
+                                 srows[i].dimmed ? 70 : (srows[i].on ? 126 : 86), rs, gs, bs);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                      px0, py0, pw, ph, bpx, srows[i].val.c_str(), 1,
+                                      srows[i].dimmed ? 140 : (srows[i].on ? 186 : 210),
+                                      srows[i].dimmed ? 132 : (srows[i].on ? 248 : 196),
+                                      srows[i].dimmed ? 122 : (srows[i].on ? 188 : 178), rs, gs, bs);
+            }
+            em.hitboxes.push_back({rx0, ry0, rx0 + rw, ry0 + rh, srows[i].action_id});
+        }
+
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                              int(50 * sx), int(169 * sy), int(220 * sx), int(12 * sy),
+                              std::max(10, 5 * scale_factor),
+                              "點擊或按 Enter / ←→ 切換  ·  永久預設請由啟動器「設定」保存", 1,
+                              166, 152, 130, rs, gs, bs);
+        return;
+    }
+
+    /* ---- Page 4 / 5 / 6: Clean Confirmation Dialogs (Save / Load / Quit) ---- */
+    if (em.page == RuntimeState::EscMenuPage::ConfirmSave ||
+        em.page == RuntimeState::EscMenuPage::ConfirmLoad ||
+        em.page == RuntimeState::EscMenuPage::ConfirmQuit) {
+        const char *hdr = (em.page == RuntimeState::EscMenuPage::ConfirmSave) ? "確認儲存進度"
+                        : (em.page == RuntimeState::EscMenuPage::ConfirmLoad) ? "確認讀取進度"
+                                                                               : "確認離開遊戲";
+        const char *l1  = (em.page == RuntimeState::EscMenuPage::ConfirmSave) ? "確定要儲存目前冒險進度嗎？"
+                        : (em.page == RuntimeState::EscMenuPage::ConfirmLoad) ? "確定要讀取上次儲存的進度嗎？"
+                                                                               : "確定要結束並離開遊戲嗎？";
+        const char *l2  = (em.page == RuntimeState::EscMenuPage::ConfirmSave) ? "將會覆蓋原版單槽存檔（SAVEGAME）。"
+                        : (em.page == RuntimeState::EscMenuPage::ConfirmLoad) ? "目前尚未儲存的進度將會遺失。"
+                                                                               : "可選擇「儲存並離開」或直接結束。";
+
+        draw_card(54, 52, 212, 96, hdr, -1);
+        int msg_fpx = std::max(12, 6 * scale_factor);
+        int sub_fpx = std::max(10, 5 * scale_factor + scale_factor / 4);
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                              int(62 * sx), int(75 * sy), int(196 * sx), int(15 * sy),
+                              msg_fpx, l1, 1, 244, 236, 216, rs, gs, bs);
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                              int(62 * sx), int(91 * sy), int(196 * sx), int(13 * sy),
+                              sub_fpx, !em.toast_msg.empty() ? em.toast_msg.c_str() : l2, 1,
+                              !em.toast_msg.empty() ? 250 : 186,
+                              !em.toast_msg.empty() ? 142 : 172,
+                              !em.toast_msg.empty() ? 118 : 148, rs, gs, bs);
+
+        if (em.page == RuntimeState::EscMenuPage::ConfirmSave) {
+            draw_action_btn(68,  114, 86, 18, "確定儲存", nullptr, em.sel_idx == 0, false, 100, true);
+            draw_action_btn(166, 114, 86, 18, "取消",     nullptr, em.sel_idx == 1, false, 101, true);
+        } else if (em.page == RuntimeState::EscMenuPage::ConfirmLoad) {
+            draw_action_btn(68,  114, 86, 18, "確定讀取", nullptr, em.sel_idx == 0, true,  110, true);
+            draw_action_btn(166, 114, 86, 18, "取消",     nullptr, em.sel_idx == 1, false, 111, true);
+        } else {
+            draw_action_btn(62,  114, 66, 18, "儲存並離開", nullptr, em.sel_idx == 0, false, 120, true);
+            draw_action_btn(133, 114, 62, 18, "直接離開",   nullptr, em.sel_idx == 1, true,  121, true);
+            draw_action_btn(200, 114, 58, 18, "取消",       nullptr, em.sel_idx == 2, false, 122, true);
+        }
+        return;
+    }
+}
+
 } /* namespace */
 
 bool WOU_ZH_OnMouseWheel(int delta_lines) {
-    if (!g_wou_zh_hooks_active || g_rt.is_launcher || !g_rt.win[2].active) return false;
+    if (!g_wou_zh_hooks_active || g_rt.is_launcher) return false;
+    if (g_rt.esc_menu.IsOpen()) {
+        if (g_rt.esc_menu.page == RuntimeState::EscMenuPage::Controls) {
+            g_rt.esc_menu.controls_tab = (g_rt.esc_menu.controls_tab + (delta_lines > 0 ? 3 : 1)) % 4;
+        }
+        return true;
+    }
+    if (!g_rt.win[2].active) return false;
     if (g_rt.win2_sb_max_scroll <= 0) return false;
     int next = g_rt.win[2].scroll_offset + delta_lines;
     if (next < 0) next = 0;
@@ -4740,7 +6475,8 @@ bool WOU_ZH_OnMouseWheel(int delta_lines) {
 
 bool WOU_ZH_IsU7ActionBusy(void) {
     return g_wou_zh_hooks_active && !g_rt.is_launcher &&
-           g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle;
+           (g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle ||
+            g_rt.esc_menu.IsOpen());
 }
 
 bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h) {
@@ -4761,6 +6497,29 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
     g_rt.mouse_surf_y = sy;
     g_rt.u7.cur_vx = vx;
     g_rt.u7.cur_vy = vy;
+
+    /* ---- 0. Integrated In-Game Esc Menu consumes all mouse buttons while open ---- */
+    if (!is_down && g_rt.esc_menu.swallow_mouse_up) {
+        g_rt.esc_menu.swallow_mouse_up = false;
+        return true;
+    }
+    if (g_rt.esc_menu.IsOpen()) {
+        if (is_down) {
+            if (sdl_btn == 3 /* SDL_BUTTON_RIGHT */) {
+                g_rt.esc_menu.swallow_mouse_up = true;
+                EscMenuGoBack();
+            } else if (sdl_btn == 1 /* SDL_BUTTON_LEFT */) {
+                for (const auto &hb : g_rt.esc_menu.hitboxes) {
+                    if (sx >= hb.x0 && sx < hb.x1 && sy >= hb.y0 && sy < hb.y1) {
+                        g_rt.esc_menu.swallow_mouse_up = true;
+                        EscMenuActivateAction(hb.action_id);
+                        break;
+                    }
+                }
+            }
+        }
+        return true;
+    }
 
     /* ---- 1. Always release any U7 held state cleanly on button up ---- */
     if (!is_down) {
@@ -4844,18 +6603,39 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
 
     /* ---- 2. Button DOWN: existing clickable overlays always get top priority ---- */
     if (sdl_btn == 1 /* SDL_BUTTON_LEFT */) {
-        /* Direct mouse click on SE Title Screen Main Menu overlay */
+        /* Direct mouse click on SE / MD Title Screen Main Menu overlay */
         if (g_rt.is_launcher && g_rt.se_menu_visible) {
             if (sx >= g_rt.se_menu_x0 && sx < g_rt.se_menu_x1) {
                 for (int i = 0; i < 4; ++i) {
                     if (sy >= g_rt.se_menu_ry0[i] && sy < g_rt.se_menu_ry1[i]) {
                         g_rt.se_menu_target = i;
+                        g_rt.se_menu_last_sent_sel = -1;
                         g_rt.se_menu_step_cooldown = 0;
                         return true;
                     }
                 }
             }
             return false;
+        }
+
+        /* Mouse support during SE / MD Character Creation & Launcher dialogue */
+        if (g_rt.is_launcher && !g_rt.launcher_captions.empty()) {
+            for (const auto &btn : g_rt.launcher_click_btns) {
+                if (sx >= btn.x0 && sx < btn.x1 && sy >= btn.y0 && sy < btn.y1) {
+                    if (btn.bios_key != 0) BIOS_AddKeyToBuffer(btn.bios_key);
+                    return true;
+                }
+            }
+            if (g_rt.launcher_click_anywhere_continue) {
+                BIOS_AddKeyToBuffer(0x3920); /* Space to advance dialogue */
+                return true;
+            }
+            return true;
+        }
+        /* Click anywhere on SE / MD title splash, credits or cutscene transitions to advance */
+        if (g_rt.is_launcher && !g_rt.se_menu_visible && g_rt.launcher_captions.empty()) {
+            BIOS_AddKeyToBuffer(0x3920); /* Space */
+            return true;
         }
 
         if (!g_rt.is_launcher && g_rt.win[2].active &&
@@ -4880,6 +6660,11 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
             bool in_talk_gets = WOU_ZH_IsInTalkInput();
             for (const auto &hs : g_rt.win2_hotspots) {
                 if (sx >= hs.x0 && sx < hs.x1 && sy >= hs.y0 && sy < hs.y1) {
+                    if (hs.topic_page_delta != 0) {
+                        int tp = std::max(1, g_rt.topic_bar_total_pages);
+                        g_rt.topic_bar_page = (g_rt.topic_bar_page + hs.topic_page_delta + tp) % tp;
+                        return true;
+                    }
                     if (hs.single_key_no_enter) {
                         g_rt.win[2].scroll_offset = 0;
                         g_rt.win2_waiting_pause = false;
@@ -5010,10 +6795,35 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
 }
 
 bool WOU_ZH_OnKeyDown(int sdl_sym) {
+    /* Never swallow modifier keys so DOSBox-X tracks Alt+Enter / Alt+Tab / Alt+F4 accurately */
+    if ((sdl_sym >= 303 && sdl_sym <= 310) ||
+        (sdl_sym >= 0x400000E0 && sdl_sym <= 0x400000E7)) {
+        return false;
+    }
+    if (g_wou_zh_hooks_active && g_rt.is_launcher && g_rt.se_menu_target >= 0) {
+        g_rt.se_menu_target = -1;
+        g_rt.se_menu_last_sent_sel = -1;
+        g_rt.se_menu_step_cooldown = 0;
+    }
+    if (g_wou_zh_hooks_active && !g_rt.is_launcher && g_rt.esc_menu.IsOpen()) {
+        EscMenuOnKeyDown(sdl_sym);
+        return true;
+    }
     if (g_wou_zh_hooks_active && !g_rt.is_launcher &&
         g_rt.u7.act.stage == RuntimeState::U7ActStage::AutoWalk) {
         U7CancelAutoWalk();
         if (sdl_sym == 27 /* SDLK_ESCAPE */) return true;
+    }
+    if (sdl_sym == 27 /* SDLK_ESCAPE */ && EscMenuCanOpen()) {
+        if (g_rt.u7.rmb_moving || g_rt.u7.act.walk_holding) {
+            Mouse_ButtonReleased(0);
+        }
+        g_rt.u7.Reset();
+        g_rt.esc_menu.page = RuntimeState::EscMenuPage::Main;
+        g_rt.esc_menu.sel_idx = 0;
+        g_rt.esc_menu.toast_frames = 0;
+        g_rt.esc_menu.toast_msg.clear();
+        return true;
     }
     if (!WOU_ZH_IsInTalkInput()) return false;
 
@@ -5071,6 +6881,7 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
 }
 
 bool WOU_ZH_OnImeUtf16(const uint16_t *utf16, int len) {
+    if (g_wou_zh_hooks_active && g_rt.esc_menu.IsOpen()) return true;
     if (!WOU_ZH_IsInTalkInput() || !utf16 || len <= 0) return false;
     std::string utf8;
     bool has_non_ascii = false;
@@ -5095,6 +6906,7 @@ bool WOU_ZH_OnImeUtf16(const uint16_t *utf16, int len) {
 }
 
 bool WOU_ZH_OnImeUtf8(const char *utf8) {
+    if (g_wou_zh_hooks_active && g_rt.esc_menu.IsOpen()) return true;
     if (!WOU_ZH_IsInTalkInput() || !utf8 || !utf8[0]) return false;
     std::string s(utf8);
     bool has_non_ascii = false;

@@ -133,8 +133,14 @@ public:
     /* Resolve a UTF-8 Chinese (or ASCII) input term to its canonical English game keyword. */
     bool Resolve(const std::string &zh_input, std::string &out_en) const;
 
+    /* Lookup a display Traditional Chinese label for an English keyword / 4-char stem. */
+    bool LookupDisplayZh(const std::string &en_stem, std::string &out_zh) const;
+    size_t DisplayCount() const { return en_to_zh_.size(); }
+
 private:
     std::unordered_map<std::string, std::string> zh_to_en_;
+    std::unordered_map<std::string, std::string> en_to_zh_;
+    std::unordered_map<std::string, std::string> prefix4_to_zh_;
 };
 
 /* Extract ASCII English trigger keyword from a {kw:...} label, e.g. "精靈(spirits)" -> "spirits". */

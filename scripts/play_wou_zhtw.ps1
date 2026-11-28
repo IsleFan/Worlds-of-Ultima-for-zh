@@ -297,6 +297,11 @@ if (!(Test-Path (Join-Path $WorkSub $Info.game_exe))) {
     Write-Host "[INIT] Creating clean isolated player copy (original GOG dir untouched): $WorkDir" -ForegroundColor Cyan
     New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
     Copy-Item -Path $SrcSub -Destination $WorkSub -Recurse -Force
+    $InitSaveSrc = Join-Path $SrcSub "SAVEGAME"
+    $InitSaveDst = Join-Path $WorkDir "SAVEGAME_INIT"
+    if ((Test-Path $InitSaveSrc) -and !(Test-Path $InitSaveDst)) {
+        Copy-Item -Path $InitSaveSrc -Destination $InitSaveDst -Recurse -Force
+    }
 }
 
 # 6. Verify EXE SHA-256 (Version Guard) - default boots official title menu (SAVAGE.EXE / MARTIAN.EXE)
@@ -407,6 +412,7 @@ if (![string]::IsNullOrWhiteSpace($TitleFontPath) -and (Test-Path $TitleFontPath
     Remove-Item Env:WOU_ZH_TITLE_FONT
 }
 $env:WOU_ZH_LOG            = $WouLogPath
+$env:WOU_ZH_TOPICS_FILE    = (Join-Path $WorkDir "discovered_topics.txt")
 $env:WOU_ZH_RAW_CAPTURE    = "0"
 
 $ModeLabel = if ($Mode -eq "zh") { "zh-TW High-Res ($DispRes, scaler=$Scaler, FS=$FsStr, Controls=$ControlScheme, HudLabels=$HudLabels, DisableIME=$DisableIme)" } else { "Original English Mode ($DispRes)" }

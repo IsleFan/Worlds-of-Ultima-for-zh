@@ -610,7 +610,11 @@ void PopBackUtf8Char(std::string &s) {
   }
 }
 
-void InputAliasTable::Clear() { zh_to_en_.clear(); }
+void InputAliasTable::Clear() {
+  zh_to_en_.clear();
+  en_to_zh_.clear();
+  prefix4_to_zh_.clear();
+}
 
 bool InputAliasTable::LoadFromJsonFile(const std::string &path) {
   std::ifstream f(path, std::ios::binary);
@@ -623,14 +627,6 @@ bool InputAliasTable::LoadFromJsonFile(const std::string &path) {
 
 bool InputAliasTable::LoadFromJsonString(const std::string &json_text) {
   Clear();
-  /* Parse the flat "zh_to_en_aliases": { "中文": "english", ... } object
-   * cleanly */
-  size_t key_pos = json_text.find("\"zh_to_en_aliases\"");
-  if (key_pos == std::string::npos)
-    return false;
-  size_t brace_open = json_text.find('{', key_pos);
-  if (brace_open == std::string::npos)
-    return false;
 
   auto read_json_str = [&](size_t &p, std::string &out) -> bool {
     while (p < json_text.size() &&
@@ -666,26 +662,73 @@ bool InputAliasTable::LoadFromJsonString(const std::string &json_text) {
     return true;
   };
 
-  size_t pos = brace_open + 1;
-  while (pos < json_text.size()) {
-    while (pos < json_text.size() &&
-           (json_text[pos] == ' ' || json_text[pos] == '\t' ||
-            json_text[pos] == '\r' || json_text[pos] == '\n' ||
-            json_text[pos] == ',')) {
-      ++pos;
+  auto parse_flat_obj =
+      [&](const char *field_name,
+          const std::function<void(const std::string &, const std::string &)>
+              &on_pair) -> bool {
+    size_t key_pos = json_text.find(field_name);
+    if (key_pos == std::string::npos)
+      return false;
+    size_t brace_open = json_text.find('{', key_pos);
+    if (brace_open == std::string::npos)
+      return false;
+    size_t pos = brace_open + 1;
+    while (pos < json_text.size()) {
+      while (pos < json_text.size() &&
+             (json_text[pos] == ' ' || json_text[pos] == '\t' ||
+              json_text[pos] == '\r' || json_text[pos] == '\n' ||
+              json_text[pos] == ',')) {
+        ++pos;
+      }
+      if (pos >= json_text.size() || json_text[pos] == '}')
+        break;
+      std::string k, v;
+      if (!read_json_str(pos, k))
+        break;
+      if (!read_json_str(pos, v))
+        break;
+      if (!k.empty() && !v.empty()) {
+        on_pair(k, v);
+      }
     }
-    if (pos >= json_text.size() || json_text[pos] == '}')
-      break;
-    std::string k, v;
-    if (!read_json_str(pos, k))
-      break;
-    if (!read_json_str(pos, v))
-      break;
-    if (!k.empty() && !v.empty()) {
-      zh_to_en_[k] = ToLowerAscii(v);
+    return true;
+  };
+
+  parse_flat_obj("\"zh_to_en_aliases\"",
+                 [&](const std::string &k, const std::string &v) {
+                   zh_to_en_[k] = ToLowerAscii(v);
+                 });
+  parse_flat_obj("\"en_to_display_zh\"",
+                 [&](const std::string &k, const std::string &v) {
+                   std::string lk = ToLowerAscii(k);
+                   en_to_zh_[lk] = v;
+                   std::string p4 = (lk.size() > 4) ? lk.substr(0, 4) : lk;
+                   if (prefix4_to_zh_.find(p4) == prefix4_to_zh_.end()) {
+                     prefix4_to_zh_[p4] = v;
+                   }
+                 });
+  return !zh_to_en_.empty();
+}
+
+bool InputAliasTable::LookupDisplayZh(const std::string &en_stem,
+                                      std::string &out_zh) const {
+  std::string lk = ToLowerAscii(en_stem);
+  if (lk.empty())
+    return false;
+  auto it = en_to_zh_.find(lk);
+  if (it != en_to_zh_.end()) {
+    out_zh = it->second;
+    return true;
+  }
+  if (lk.size() >= 3) {
+    std::string p4 = (lk.size() > 4) ? lk.substr(0, 4) : lk;
+    auto pit = prefix4_to_zh_.find(p4);
+    if (pit != prefix4_to_zh_.end()) {
+      out_zh = pit->second;
+      return true;
     }
   }
-  return !zh_to_en_.empty();
+  return false;
 }
 
 bool InputAliasTable::Resolve(const std::string &zh_input,

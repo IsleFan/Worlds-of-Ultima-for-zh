@@ -3585,8 +3585,8 @@ ui_h	4:dd21730a5398859f	se_l_ins_raw	請插入磁片
 ui_h	4:24e35e3aed6b2b73	se_l_ins_cln	請插入磁片
 ui_h	4:933edb22009557f8	se_l_inst_raw	你必須先執行 INSTALL 程式。\n\n詳情請參閱你的參考卡。
 ui_h	4:378e6fd7e43edd4b	se_l_inst_cln	你必須先執行 INSTALL 程式。\n\n詳情請參閱你的參考卡。
-ui_h	4:6fef975033fb0dd3	se_l_save_raw	目前已有進行中的存檔。若要建立新角色，必須先執行 INSTALL 程式。
-ui_h	4:2c354b637820f157	se_l_save_cln	目前已有進行中的存檔。若要建立新角色，必須先執行 INSTALL 程式。
+ui_h	4:6fef975033fb0dd3	se_l_save_raw	目前已有進行中的存檔。若要建立新角色，請先於啟動器「設定」點選「備份並重設存檔」。
+ui_h	4:2c354b637820f157	se_l_save_cln	目前已有進行中的存檔。若要建立新角色，請先於啟動器「設定」點選「備份並重設存檔」。
 ui_h	4:22db935d2228ccad	se_l_awk1_raw	你身處一間泥土地面的小屋中……一名目光睿智的部族男子正低頭凝視著你。
 ui_h	4:d4e3fd0564f45633	se_l_awk1_cln	你身處一間泥土地面的小屋中……一名目光睿智的部族男子正低頭凝視著你。
 ui_h	4:ce080394738f4cb6	se_l_awk2_raw	你感覺自己彷彿漂浮在半空中，四肢動彈不得。這就像一場夢……但你隱約知道這並非夢境。
@@ -3692,3 +3692,4 @@ ui	1:Yami	se_gn_yami	雅米（Yami）
 ui	1:Zara	se_gn_zara	札拉（Zara）
 ui	3:Ready-	se_cmd_ready	裝備-
 ui	3:Unready-	se_cmd_unready	卸下-
+ui	3:Unready-%s\n	se_cmd_unready_s	卸下-%s

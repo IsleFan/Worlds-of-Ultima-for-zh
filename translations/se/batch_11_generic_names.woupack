@@ -64,3 +64,4 @@ ui	1:Yami	se_gn_yami	雅米（Yami）
 ui	1:Zara	se_gn_zara	札拉（Zara）
 ui	3:Ready-	se_cmd_ready	裝備-
 ui	3:Unready-	se_cmd_unready	卸下-
+ui	3:Unready-%s\n	se_cmd_unready_s	卸下-%s

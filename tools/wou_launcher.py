@@ -11,9 +11,11 @@ Inspired by the Ultima Underworld Traditional Chinese launcher front page:
 from __future__ import annotations
 
 import copy
+import datetime
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -310,6 +312,79 @@ def build_launch_command(gid: str, cfg: dict[str, Any]) -> list[str]:
     return cmd
 
 
+def resolve_initial_savegame_source(
+    gid: str,
+    game_dir: str | Path,
+    *,
+    work_root: Path | None = None,
+) -> Path | None:
+    """Locate a pristine initial SAVEGAME folder (read-only GOG dir, or local SAVEGAME_INIT fallback)."""
+    subdir = GAME_META[gid]["subdir"]
+    wdir = work_root if work_root is not None else (ROOT / "local" / "play" / gid)
+    candidates: list[Path] = []
+    gstr = str(game_dir).strip()
+    if gstr:
+        src_root = Path(gstr)
+        if src_root.name.upper() == subdir:
+            candidates.append(src_root / "SAVEGAME")
+        candidates.append(src_root / subdir / "SAVEGAME")
+    candidates.append(wdir / "SAVEGAME_INIT")
+    if work_root is None:
+        candidates.append(ROOT / "local" / "work-copy" / gid / "SAVEGAME_INIT")
+
+    for cand in candidates:
+        if cand.is_dir() and (cand / "OBJLIST").is_file():
+            return cand
+    return None
+
+
+def backup_and_reset_savegame(
+    gid: str,
+    game_dir: str | Path,
+    *,
+    work_root: Path | None = None,
+) -> tuple[Path | None, Path]:
+    """Safely back up existing isolated SAVEGAME (+ discovered_topics.txt) and restore a
+    clean initial SAVEGAME so 'Create New Character' works (never modifies GOG originals)."""
+    meta = GAME_META[gid]
+    subdir = meta["subdir"]
+    src_save = resolve_initial_savegame_source(gid, game_dir, work_root=work_root)
+    if src_save is None:
+        raise FileNotFoundError(
+            f"找不到《{meta['name']}》的乾淨初始存檔資料夾（已檢查原版遊戲目錄與本機 SAVEGAME_INIT）。\n"
+            "請確認第一節的 GOG 遊戲安裝路徑是否可存取。"
+        )
+
+    wdir = work_root if work_root is not None else (ROOT / "local" / "play" / gid)
+    dst_sub = wdir / subdir
+    dst_save = dst_sub / "SAVEGAME"
+    topics_file = wdir / "discovered_topics.txt"
+
+    backup_dir: Path | None = None
+    stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    if dst_save.exists() or topics_file.exists():
+        cand = wdir / f"SAVEGAME_BACKUP_{stamp}"
+        idx = 1
+        while cand.exists():
+            cand = wdir / f"SAVEGAME_BACKUP_{stamp}_{idx}"
+            idx += 1
+        cand.mkdir(parents=True, exist_ok=True)
+        if dst_save.exists():
+            shutil.copytree(dst_save, cand / "SAVEGAME")
+        if topics_file.is_file():
+            shutil.copy2(topics_file, cand / "discovered_topics.txt")
+        backup_dir = cand
+
+    dst_sub.mkdir(parents=True, exist_ok=True)
+    if dst_save.exists():
+        shutil.rmtree(dst_save)
+    shutil.copytree(src_save, dst_save)
+    if topics_file.is_file():
+        topics_file.unlink()
+
+    return backup_dir, dst_save
+
+
 def discover_system_fonts(current_font: str = "") -> list[str]:
     """Find common Traditional Chinese TTF/OTF/TTC fonts on the local system."""
     found: list[str] = []
@@ -372,8 +447,8 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
             super().__init__()
             self.title("創世紀外傳 繁體中文版 — 啟動器與設定")
             self.configure(bg=BG)
-            self.minsize(1040, 700)
-            self.geometry("1220x790")
+            self.minsize(1040, 740)
+            self.geometry("1240x860")
             if headless_test:
                 self.withdraw()
 
@@ -410,6 +485,23 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
             else:
                 self.show_home()
 
+            if not headless_test:
+                self._fit_initial_window_to_dpi()
+
+        def _fit_initial_window_to_dpi(self) -> None:
+            """Ensure initial window height fits High-DPI rendered home page without clipping footer."""
+            self.update_idletasks()
+            scr_w = self.winfo_screenwidth()
+            scr_h = self.winfo_screenheight()
+            req_w = max(1240, self.home_frame.winfo_reqwidth() + 24)
+            req_h = max(860, self.home_frame.winfo_reqheight() + 28)
+            w = min(req_w, max(960, int(scr_w * 0.94)))
+            h = min(req_h, max(680, int(scr_h * 0.90)))
+            x = max(0, (scr_w - w) // 2)
+            y = max(0, (scr_h - h) // 2 - 16)
+            self.minsize(min(1040, w), min(740, h))
+            self.geometry(f"{w}x{h}+{x}+{y}")
+
         def _configure_styles(self) -> None:
             style = ttk.Style(self)
             try:
@@ -444,7 +536,7 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
         # ------------------------------------------------------------------
         def _build_home_page(self) -> None:
             header = tk.Frame(self.home_frame, bg=BG)
-            header.pack(fill="x", pady=(26, 10))
+            header.pack(fill="x", pady=(18, 6))
 
             tk.Label(
                 header,
@@ -459,10 +551,44 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 bg=BG,
                 fg=GREY,
                 font=("Microsoft JhengHei UI", 11),
-            ).pack(pady=(6, 0))
+            ).pack(pady=(4, 0))
+
+            # Pack bottom footer & hint FIRST so they are never clipped on tight/High-DPI screens
+            footer = tk.Frame(self.home_frame, bg=BG)
+            footer.pack(side="bottom", pady=(0, 16))
+
+            for label, cmd in (
+                ("說明文件", self._open_readme),
+                ("回報問題", lambda: webbrowser.open(ISSUES_URL)),
+                ("結束", self.destroy),
+            ):
+                tk.Button(
+                    footer,
+                    text=label,
+                    bg=BTN_BG,
+                    fg=TEXT,
+                    activebackground=PANEL_HOVER,
+                    activeforeground=GOLD,
+                    font=("Microsoft JhengHei UI", 11),
+                    relief="flat",
+                    width=14,
+                    pady=7,
+                    highlightthickness=1,
+                    highlightbackground=DIM_GOLD,
+                    cursor="hand2",
+                    command=cmd,
+                ).pack(side="left", padx=10)
+
+            tk.Label(
+                self.home_frame,
+                text="滑鼠點選或用 ← → 選擇遊戲，Enter 開始，Esc 結束（兩款遊戲設定各自獨立保存）",
+                bg=BG,
+                fg=GREY,
+                font=("Microsoft JhengHei UI", 9),
+            ).pack(side="bottom", pady=(2, 8))
 
             cards_row = tk.Frame(self.home_frame, bg=BG)
-            cards_row.pack(fill="both", expand=True, padx=36, pady=(14, 10))
+            cards_row.pack(fill="both", expand=True, padx=36, pady=(10, 8))
             cards_row.columnconfigure(0, weight=1, uniform="card")
             cards_row.columnconfigure(1, weight=1, uniform="card")
             cards_row.rowconfigure(0, weight=1)
@@ -476,9 +602,9 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     pady=2,
                     cursor="hand2",
                 )
-                outer.grid(row=0, column=col, sticky="nsew", padx=16, pady=6)
+                outer.grid(row=0, column=col, sticky="nsew", padx=16, pady=4)
 
-                inner = tk.Frame(outer, bg=PANEL, padx=22, pady=20)
+                inner = tk.Frame(outer, bg=PANEL, padx=22, pady=16)
                 inner.pack(fill="both", expand=True)
 
                 # Top emblem banner (auto-sized for High-DPI; never clips tagline text)
@@ -488,9 +614,9 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     highlightthickness=1,
                     highlightbackground=meta["accent_color"],
                     padx=14,
-                    pady=18,
+                    pady=14,
                 )
-                banner.pack(fill="x", pady=(0, 14))
+                banner.pack(fill="x", pady=(0, 12))
 
                 tk.Label(
                     banner,
@@ -498,21 +624,21 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     bg=meta["badge_color"],
                     fg=GOLD,
                     font=("Georgia", 11, "bold"),
-                ).pack(pady=(2, 4))
+                ).pack(pady=(0, 3))
                 tk.Label(
                     banner,
                     text=meta["name"],
                     bg=meta["badge_color"],
                     fg=TEXT,
                     font=("Microsoft JhengHei UI", 19, "bold"),
-                ).pack(pady=(2, 4))
+                ).pack(pady=(2, 3))
                 tk.Label(
                     banner,
                     text=meta["subtitle"],
                     bg=meta["badge_color"],
                     fg=GOLD,
                     font=("Georgia", 11, "italic"),
-                ).pack(pady=(0, 8))
+                ).pack(pady=(0, 6))
                 tagline_lbl = tk.Label(
                     banner,
                     text=meta["tagline"],
@@ -520,7 +646,6 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     fg="#D8CEC0",
                     font=("Microsoft JhengHei UI", 9),
                     justify="center",
-                    height=2,
                     wraplength=460,
                 )
                 tagline_lbl.pack(pady=(2, 2))
@@ -624,40 +749,6 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                     "summary_lbl": summary_lbl,
                     "play_btn": play_btn,
                 }
-
-            # Hint & Footer buttons (matching Underworld.exe)
-            tk.Label(
-                self.home_frame,
-                text="滑鼠點選或用 ← → 選擇遊戲，Enter 開始，Esc 結束（兩款遊戲設定各自獨立保存）",
-                bg=BG,
-                fg=GREY,
-                font=("Microsoft JhengHei UI", 9),
-            ).pack(pady=(2, 8))
-
-            footer = tk.Frame(self.home_frame, bg=BG)
-            footer.pack(pady=(0, 22))
-
-            for label, cmd in (
-                ("說明文件", self._open_readme),
-                ("回報問題", lambda: webbrowser.open(ISSUES_URL)),
-                ("結束", self.destroy),
-            ):
-                tk.Button(
-                    footer,
-                    text=label,
-                    bg=BTN_BG,
-                    fg=TEXT,
-                    activebackground=PANEL_HOVER,
-                    activeforeground=GOLD,
-                    font=("Microsoft JhengHei UI", 11),
-                    relief="flat",
-                    width=14,
-                    pady=7,
-                    highlightthickness=1,
-                    highlightbackground=DIM_GOLD,
-                    cursor="hand2",
-                    command=cmd,
-                ).pack(side="left", padx=10)
 
         def _select_card(self, gid: str) -> None:
             self.selected_game = gid
@@ -1141,6 +1232,23 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 command=lambda g=gid: self._open_save_dir(g),
             ).pack(side="left")
 
+            tk.Button(
+                r_save_btn,
+                text="🔄 備份並重設存檔（開新遊戲）",
+                bg=BTN_BG,
+                fg=WARN_AMBER,
+                activebackground=PANEL_HOVER,
+                activeforeground="#FFD9B8",
+                font=("Microsoft JhengHei UI", 10),
+                relief="flat",
+                padx=12,
+                pady=5,
+                highlightthickness=1,
+                highlightbackground=DIM_GOLD,
+                cursor="hand2",
+                command=lambda g=gid: self._backup_and_reset_save(g),
+            ).pack(side="left", padx=(10, 0))
+
             # ---- Section 5: Cheats (all OFF by default) ----
             s5 = make_section("五、密技與除錯（預設全部關閉，會影響遊戲難度）")
             self._add_checkbox(
@@ -1377,6 +1485,46 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
             target.mkdir(parents=True, exist_ok=True)
             if sys.platform == "win32":
                 os.startfile(str(target))  # type: ignore[attr-defined]
+
+        def _backup_and_reset_save(self, gid: str) -> None:
+            gdir = self.settings_vars[gid]["game_dir"].get().strip()
+            gname = GAME_META[gid]["name"]
+            if resolve_initial_savegame_source(gid, gdir) is None:
+                messagebox.showerror(
+                    "找不到初始存檔",
+                    f"找不到《{gname}》的乾淨初始存檔資料夾（GOG 原版路徑或本機 SAVEGAME_INIT 皆不存在）。\n"
+                    "請先在第一節確認 GOG 原版遊戲資料夾路徑。",
+                    parent=self,
+                )
+                return
+            ok = messagebox.askyesno(
+                "確認備份並重設存檔（開新遊戲）",
+                f"即將為《{gname}》重設隔離工作副本存檔，以便於標題選單點選「建立新角色」開啟全新遊戲：\n\n"
+                "1. 先自動將目前存檔（與對話線索筆記）完整備份至 SAVEGAME_BACKUP_時間戳 資料夾。\n"
+                "2. 再從唯讀 GOG 原版目錄還原乾淨的初始存檔（絕不修改 GOG 原版檔案）。\n\n"
+                "確定要執行嗎？",
+                parent=self,
+            )
+            if not ok:
+                return
+            try:
+                backup_dir, _ = backup_and_reset_savegame(gid, gdir)
+            except Exception as exc:
+                messagebox.showerror("重設存檔失敗", str(exc), parent=self)
+                return
+
+            disabled_direct = False
+            if self.settings_vars[gid]["direct_game"].get():
+                self.settings_vars[gid]["direct_game"].set(False)
+                self._save_from_ui(gid, show_toast=False)
+                disabled_direct = True
+
+            msg_lines = [f"已重設《{gname}》的隔離存檔！現在啟動遊戲即可於主選單點選「建立新角色」。"]
+            if backup_dir is not None:
+                msg_lines.append(f"\n原存檔已安全備份至：\n{backup_dir}")
+            if disabled_direct:
+                msg_lines.append("\n（已自動取消「略過官方標題主選單」，確保您能看到建立新角色選單。）")
+            messagebox.showinfo("存檔已備份並重設", "\n".join(msg_lines), parent=self)
 
         def _reset_game_settings(self, gid: str) -> None:
             cur_dir = self.settings_vars[gid]["game_dir"].get().strip()

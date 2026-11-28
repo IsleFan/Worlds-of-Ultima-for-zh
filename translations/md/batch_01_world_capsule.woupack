@@ -32,6 +32,9 @@ ui	3:Empty.\n	md_ui_empty	空的。
 ui	3:You are too far away.\n	md_ui_far	距離太遠了。
 ui	3:Ready.\n	md_ui_ready	已裝備。
 ui	3:Unready.\n	md_ui_unready	已卸下。
+ui	3:Ready-	md_cmd_ready	裝備-
+ui	3:Unready-	md_cmd_unready	卸下-
+ui	3:Unready-%s\n	md_cmd_unready_s	卸下-%s
 ui	1:SOLO	md_ui_solo	獨行
 ui	1:PARTY	md_ui_party	隊伍
 ui	1:FRONT	md_ui_front	前衛

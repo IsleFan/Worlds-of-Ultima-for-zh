@@ -307,6 +307,8 @@ struct GameAdapterProfile {
     uint16_t ds_VisibilityDirty = 0;/* int16 VisibilityDirty (forces DisplayTick map redraw) */
     uint16_t ds_NPCComMode = 0;     /* uint8_t far *NPCComMode (2=CMND, 4=RANGE, 6=WILD, 7=FLEE, 8=CLOSE/ATTK) */
     uint16_t ds_NPCMode = 0;        /* uint8_t far *NPCMode (live combat AI mode) */
+    uint16_t ds_FreeObjHead = 0;    /* int16_t FreeObjHead (0x101..0xBFF free list head) */
+    uint16_t ds_FreeObjCount = 0;   /* int16_t FreeObjCount */
 };
 
 GameAdapterProfile MakeSeProfile() {
@@ -409,6 +411,8 @@ GameAdapterProfile MakeSeProfile() {
     p.ds_VisibilityDirty = 0x0D45;/* npctrack.c VisibilityDirty */
     p.ds_NPCComMode = 0x53E4;     /* status.c D_53E4: far *NPCComMode */
     p.ds_NPCMode = 0x4706;        /* console.c D_4706: far *NPCMode */
+    p.ds_FreeObjHead = 0xD98A;    /* object.c D_D98A: FreeObjHead */
+    p.ds_FreeObjCount = 0xE626;   /* object.c D_E626: FreeObjCount */
     return p;
 }
 
@@ -512,6 +516,8 @@ GameAdapterProfile MakeMdProfile() {
     p.ds_Date_D = 0x1676;         /* gamestat.c Date_D */
     p.ds_Date_M = 0x1677;         /* gamestat.c Date_M */
     p.ds_PartyListTop = 0x1A8A;   /* status.c PartyListTop */
+    p.ds_FreeObjHead = 0xDDB0;    /* object.c / BSS.ASM: FreeObjHead */
+    p.ds_FreeObjCount = 0xEA4C;   /* object.c / BSS.ASM: FreeObjCount */
     return p;
 }
 
@@ -1926,6 +1932,154 @@ bool IsEquipableObjType(uint16_t typ) {
         for (uint16_t t : kSeEquip) if (t == typ) return true;
         return false;
     }
+}
+
+/* Exact equipment slot from SE status.c STAT_GetEquipSlot / MD objtype.c STAT_GetEquipSlot.
+ * Returns: 0 head, 1 neck, 2 right hand, 3 gloves/rfinger, 4 chest, 5 left hand,
+ *          6 pants/lfinger, 7 feet, 8 two-handed, or -1 if not equipable. */
+int GetObjEquipSlot(uint16_t typ) {
+    if (g_rt.prof.game_id == "md") {
+        if (typ >= 1 && typ <= 5) return 0;
+        if ((typ >= 6 && typ <= 8) || typ == 0xea) return 1;
+        if (typ >= 9 && typ <= 0x0f) return 7;
+        if ((typ >= 0x11 && typ <= 0x17) || typ == 0x5a) return 4;
+        if (typ >= 0x19 && typ <= 0x1e) return 6;
+        if (typ >= 0x21 && typ <= 0x27) return 3;
+        static const uint16_t kMd2H[22] = {
+            0x2b,0x2c,0x2d,0x2e,0x2f,0x30,0x34,0x41,0x42,0x43,0x44,0x45,0x46,0x47,0x48,0x191,
+            0xf0,0xf1,0x139,0xa2,0xa1,0x28
+        };
+        for (uint16_t t : kMd2H) if (t == typ) return 8;
+        static const uint16_t kMd1H[14] = {
+            0x29,0x2a,0x31,0x32,0x33,0x36,0x37,0x38,0x10,0xf2,0x81,0x105,0x88,0x66
+        };
+        for (uint16_t t : kMd1H) if (t == typ) return 2;
+        static const uint16_t kMdLH[10] = {
+            0x6d,0x6f,0x71,0x73,0x75,0x6e,0x70,0x72,0x74,0x76
+        };
+        for (uint16_t t : kMdLH) if (t == typ) return 5;
+        return -1;
+    } else {
+        if (typ == 0x54 || typ == 0x55 || typ == 0x87) return 1;
+        if (typ == 7 || typ == 8 || typ == 9) return 4;
+        if (typ == 0x1f || typ == 0x20 || typ == 0x22 || typ == 0x28 ||
+            typ == 0x32 || typ == 0x5e || typ == 0x76 || typ == 0x80 ||
+            typ == 0x83 || typ == 0xaf || typ == 0xd4) return 8;
+        if (typ == 2 || typ == 0x0d || typ == 0x0e || typ == 0x0f || typ == 0x43) return 5;
+        static const uint16_t kSe1H[22] = {
+            0x01,0x18,0x19,0x1a,0x1b,0x1c,0x1d,0x21,0x25,0x27,0x2c,0x34,0x77,0x89,0xb1,0xd0,
+            0xce,0xf0,0x15,0x8a,0xd1,0xf1
+        };
+        for (uint16_t t : kSe1H) if (t == typ) return 2;
+        return -1;
+    }
+}
+
+const char *EquipSlotLabelZh(int slot) {
+    bool is_md = (g_rt.prof.game_id == "md");
+    switch (slot) {
+        case 0: return "頭部";
+        case 1: return "頸部";
+        case 2: return "單手";
+        case 3: return is_md ? "手部" : "右戒";
+        case 4: return "軀幹";
+        case 5: return is_md ? "左手" : "副手";
+        case 6: return is_md ? "腿部" : "左戒";
+        case 7: return "足部";
+        case 8: return "雙手";
+        default: return "";
+    }
+}
+
+/* Exact weapon max damage from SE combat.c GetDamagePoints / MD objtype.c GetDamagePoints (-1 if non-weapon). */
+int GetObjDamagePoints(int16_t obj_num) {
+    if (obj_num < 0 || obj_num >= 2048 || g_rt.dgroup_seg == 0) return -1;
+    uint16_t typ = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj_num * 2))) & 0x3FFu;
+    if (g_rt.prof.game_id == "md") {
+        static const uint16_t kMdWep[32] = {
+            0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,0x30,0x31,0x32,0x33,0x34,0x36,0x37,0x38,0x41,
+            0x42,0x43,0x44,0x45,0x46,0x47,0x48,0x191,0xf0,0xf1,0x66,0x81,0x105,0x139,0x28,0x10
+        };
+        static const uint8_t kMdDmg[32] = {
+            15,18,20,30,30,45,8,12,15,20,10,25,10,20,25,15,
+            8,10,10,15,12,20,10,12,20,15,12,60,60,254,1,30
+        };
+        for (int i = 0; i < 32; ++i) if (kMdWep[i] == typ) return int(kMdDmg[i]);
+        return -1;
+    } else {
+        if (typ == 0x15 && g_rt.prof.ds_Amount != 0) {
+            uint8_t qual = uint8_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + obj_num * 2))) >> 8);
+            if (qual == 1) return 40;
+        }
+        static const uint16_t kSeWep[27] = {
+            0x01,0x18,0x19,0x1a,0x1b,0x1c,0x1d,0x1f,0x20,0x21,0x22,0x25,0x27,0x28,0x2c,0x32,
+            0x76,0x77,0x80,0x89,0x8a,0xaf,0xf0,0xf1,0x15,0xd1,0x5e
+        };
+        static const uint8_t kSeDmg[27] = {
+            10, 7, 5,10, 6, 8, 6, 8, 2,12,11,14, 4,35, 7,25,
+            15, 6, 3,15,15, 3, 3, 3, 5, 5, 6
+        };
+        for (int i = 0; i < 27; ++i) if (kSeWep[i] == typ) return int(kSeDmg[i]);
+        return -1;
+    }
+}
+
+/* Exact weapon range from SE combat.c __GetWeaponRange / MD objtype.c GetWeaponRange (1 = melee). */
+int GetObjWeaponRange(int16_t obj_num) {
+    if (obj_num < 0 || obj_num >= 2048 || g_rt.dgroup_seg == 0) return 1;
+    uint16_t typ = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj_num * 2))) & 0x3FFu;
+    if (g_rt.prof.game_id == "md") {
+        static const uint16_t kMdRngT[18] = {
+            0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,0x30,0xf0,0xf1,0x81,0x105,0x139,0x28,0x16e,0x182,
+            0x16c,0x180
+        };
+        static const uint8_t kMdRngV[18] = {4,5,4,9,9,9,4,5,6,6,2,2,9,6,3,4,3,2};
+        for (int i = 0; i < 18; ++i) if (kMdRngT[i] == typ) return int(kMdRngV[i]);
+        return 1;
+    } else {
+        if (typ == 0x15 && g_rt.prof.ds_Amount != 0) {
+            uint8_t qual = uint8_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + obj_num * 2))) >> 8);
+            if (qual == 1) return 7;
+        }
+        static const uint16_t kSeRngT[14] = {
+            0x1a,0x1b,0x32,0x89,0x8a,0x1f,0x20,0x25,0x27,0x28,0x01,0x2c,0xf0,0xf1
+        };
+        static const uint8_t kSeRngV[14] = {6,4,7,6,6,6,4,7,4,8,5,4,6,6};
+        for (int i = 0; i < 14; ++i) if (kSeRngT[i] == typ) return int(kSeRngV[i]);
+        return 1;
+    }
+}
+
+/* Exact armor protection points from SE combat.c GetArmorPoints / MD objtype.c GetArmorPoints. */
+int GetObjArmorPoints(uint16_t typ) {
+    if (g_rt.prof.game_id == "md") {
+        static const uint16_t kMdArmT[14] = {0x3,0x4,0xb,0xe,0xd,0x15,0x16,0x17,0x1b,0x1e,0x22,0x24,0x26,0x27};
+        static const uint8_t  kMdArmV[14] = {1,2,1,3,2,1,2,2,1,3,1,2,1,3};
+        for (int i = 0; i < 14; ++i) if (kMdArmT[i] == typ) return int(kMdArmV[i]);
+        return 0;
+    } else {
+        static const uint16_t kSeArmT[8] = {7,8,9,0x43,2,0xd,0xe,0xf};
+        static const uint8_t  kSeArmV[8] = {1,3,2,7,4,1,2,3};
+        for (int i = 0; i < 8; ++i) if (kSeArmT[i] == typ) return int(kSeArmV[i]);
+        return 0;
+    }
+}
+
+/* Exact MD warmth value from objtype.c GetWarmth (0 in SE). */
+int GetObjWarmthPoints(uint16_t typ) {
+    if (g_rt.prof.game_id != "md") return 0;
+    static const uint16_t kMdWarmT[34] = {
+        0x1,0x2,0x3,0x4,0x5,0x6,0x7,0x8,0x9,0xa,0xb,0xe,0xd,0x11,0x12,0x13,
+        0x14,0x15,0x16,0x17,0x5a,0x19,0x1a,0x1b,0x1c,0x1d,0x1e,0x21,0x22,0x23,0x24,0x25,
+        0x26,0x27
+    };
+    static const uint8_t kMdWarmV[34] = {
+        1,2,3,3,2,1,1,2,1,1,2,4,3,2,3,3,
+        4,4,3,5,12,2,2,2,3,3,3,1,1,1,2,3,
+        1,3
+    };
+    for (int i = 0; i < 34; ++i) if (kMdWarmT[i] == typ) return int(kMdWarmV[i]);
+    return 0;
 }
 
 uint8_t ReadGuestTypeWeightRaw(uint16_t obj_typ) {
@@ -5766,17 +5920,19 @@ void CompositeAllOverlays32(
         };
 
         if (choice_count == 2) {
-            draw_launcher_btn(88,  185, 64, 13, "選擇 A", 0x1E61, true);
-            draw_launcher_btn(168, 185, 64, 13, "選擇 B", 0x3062, true);
+            draw_launcher_btn(88,  185, 64, 13, g_rt.gamepad.mode_active ? "[X] 選擇 A" : "選擇 A", 0x1E61, true);
+            draw_launcher_btn(168, 185, 64, 13, g_rt.gamepad.mode_active ? "[Y] 選擇 B" : "選擇 B", 0x3062, true);
         } else if (choice_count == 3) {
-            draw_launcher_btn(54,  185, 62, 13, "選擇 A", 0x1E61, true);
-            draw_launcher_btn(129, 185, 62, 13, "選擇 B", 0x3062, true);
-            draw_launcher_btn(204, 185, 62, 13, "選擇 C", 0x2E63, true);
+            draw_launcher_btn(54,  185, 62, 13, g_rt.gamepad.mode_active ? "[X] 選擇 A" : "選擇 A", 0x1E61, true);
+            draw_launcher_btn(129, 185, 62, 13, g_rt.gamepad.mode_active ? "[Y] 選擇 B" : "選擇 B", 0x3062, true);
+            draw_launcher_btn(204, 185, 62, 13, g_rt.gamepad.mode_active ? "[RB] 選擇 C" : "選擇 C", 0x2E63, true);
         } else if (is_name_prompt) {
-            draw_launcher_btn(178, 186, 136, 12, "鍵盤輸入英文姓名按 Enter", 0, false);
+            draw_launcher_btn(156, 186, 158, 12,
+                              g_rt.gamepad.mode_active ? "[LB] 快速輸入 Avatar 或鍵盤輸入" : "鍵盤輸入英文姓名按 Enter",
+                              0, false);
         } else {
             g_rt.launcher_click_anywhere_continue = true;
-            draw_launcher_btn(242, 186, 72, 12, "點擊繼續 →", 0x3920, true);
+            draw_launcher_btn(242, 186, 72, 12, g_rt.gamepad.mode_active ? "[A] 繼續 →" : "點擊繼續 →", 0x3920, true);
         }
         return;
     }
@@ -9007,6 +9163,8 @@ int16_t FindTopHoverObjAtWorldTile(int wx, int wy, int wz) {
     return (picked >= 0) ? picked : dead_npc;
 }
 
+std::string BuildItemStatsSummaryZh(int16_t item_obj, int16_t owner_npc, bool include_name = true);
+
 void WOU_ZH_DrawHoverTooltip32(
     uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
     double sx, double sy, int scale_factor,
@@ -9058,8 +9216,14 @@ void WOU_ZH_DrawHoverTooltip32(
     int zone = 0;
     int key = -1;
     std::string title;
+    std::string stats_line;
     std::string sub;
     uint8_t accent_r = 224, accent_g = 186, accent_b = 98;
+    int st_mem_idx = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusMember))));
+    int psz_cur = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+    int16_t panel_npc = (st_mem_idx >= 0 && st_mem_idx < psz_cur && psz_cur <= 8)
+                            ? int16_t(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + st_mem_idx))))
+                            : -1;
 
     auto append_qty = [&](int16_t obj, std::string &dst) {
         if (obj < 256 || g_rt.prof.ds_Amount == 0) return;
@@ -9079,6 +9243,7 @@ void WOU_ZH_DrawHoverTooltip32(
                 title = LookupObjDisplayNameZh(obj);
                 if (!title.empty()) {
                     append_qty(obj, title);
+                    stats_line = BuildItemStatsSummaryZh(obj, panel_npc, false);
                     zone = 2;
                     key = (slot << 16) | int(obj);
                     if (g_rt.u7_mouse_enabled) {
@@ -9100,10 +9265,10 @@ void WOU_ZH_DrawHoverTooltip32(
             title = LookupObjDisplayNameZh(obj);
             if (!title.empty()) {
                 append_qty(obj, title);
-                static const char *kSlotNames[8] = {"頭部", "頸部", "右手", "右戒", "身軀", "左手", "左戒", "足部"};
+                stats_line = BuildItemStatsSummaryZh(obj, panel_npc, false);
                 zone = 3;
                 key = (eslot << 16) | int(obj);
-                sub = std::string("已裝備（") + kSlotNames[eslot] + "）";
+                sub = std::string("已裝備（") + EquipSlotLabelZh(eslot) + "）";
                 if (g_rt.u7_mouse_enabled) {
                     sub += g_rt.context_menu_enabled ? " · 左鍵開啟選單" : " · 雙擊卸下";
                 }
@@ -9170,6 +9335,11 @@ void WOU_ZH_DrawHoverTooltip32(
                     }
                 } else {
                     append_qty(obj, title);
+                    uint16_t ot = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj * 2))) & 0x3FFu;
+                    if (GetObjDamagePoints(obj) >= 0 || GetObjArmorPoints(ot) > 0 || GetObjWarmthPoints(ot) > 0 ||
+                        ot == 0x86u || ot == 0x144u || (g_rt.prof.game_id == "md" && ot >= 0x49u && ot <= 0x4cu)) {
+                        stats_line = BuildItemStatsSummaryZh(obj, -1, false);
+                    }
                     if (g_rt.u7_mouse_enabled) {
                         sub = g_rt.context_menu_enabled
                                   ? "左鍵開啟互動選單 · 拖曳拾取／搬移"
@@ -9212,13 +9382,15 @@ void WOU_ZH_DrawHoverTooltip32(
         return w;
     };
     int tw = measure_u8(t_fpx, title);
+    int stw = stats_line.empty() ? 0 : measure_u8(s_fpx, stats_line);
     int sw = sub.empty() ? 0 : measure_u8(s_fpx, sub);
     int pad_x = 5 * scale_factor;
     int pad_y = 3 * scale_factor;
-    int box_w = std::max(tw, sw) + pad_x * 2;
+    int box_w = std::max(tw, std::max(stw, sw)) + pad_x * 2;
     int line1_h = t_fpx + 2 * scale_factor;
+    int line_st_h = stats_line.empty() ? 0 : (s_fpx + 2 * scale_factor);
     int line2_h = sub.empty() ? 0 : (s_fpx + 2 * scale_factor);
-    int box_h = pad_y * 2 + line1_h + line2_h;
+    int box_h = pad_y * 2 + line1_h + line_st_h + line2_h;
 
     int mx = g_rt.mouse_surf_x;
     int my = g_rt.mouse_surf_y;
@@ -9241,9 +9413,14 @@ void WOU_ZH_DrawHoverTooltip32(
     DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
                           px0 + pad_x, py0 + pad_y, box_w - pad_x * 2, line1_h,
                           t_fpx, title.c_str(), 0, 255, 245, 206, rs, gs, bs);
+    if (!stats_line.empty()) {
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                              px0 + pad_x, py0 + pad_y + line1_h, box_w - pad_x * 2, line_st_h,
+                              s_fpx, stats_line.c_str(), 0, 248, 224, 138, rs, gs, bs);
+    }
     if (!sub.empty()) {
         DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
-                              px0 + pad_x, py0 + pad_y + line1_h, box_w - pad_x * 2, line2_h,
+                              px0 + pad_x, py0 + pad_y + line1_h + line_st_h, box_w - pad_x * 2, line2_h,
                               s_fpx, sub.c_str(), 0, 196, 186, 162, rs, gs, bs);
     }
 }
@@ -9431,6 +9608,7 @@ bool OpenPartyStatusModal(int preferred_member = -1) {
     return true;
 }
 
+bool ExecuteQuickHeal(int preferred_member, bool from_party_modal);
 bool OpenPartyTradeModal(int preferred_left, int preferred_right);
 
 void PartyStatusActivateAction(int action_id) {
@@ -9491,6 +9669,11 @@ void PartyStatusActivateAction(int action_id) {
         OpenPartyTradeModal(sel, -1);
         return;
     }
+    if (action_id == 20204) { /* Quick Heal selected (or most wounded) party member */
+        int sel = std::max(0, std::min(psz - 1, pm.sel_member));
+        ExecuteQuickHeal(sel, true);
+        return;
+    }
 }
 
 void ClosePartyTradeModal() {
@@ -9524,6 +9707,334 @@ std::vector<int16_t> CollectEquippedItems(int16_t npc_obj) {
         cur = nxt;
     }
     return out;
+}
+
+/* Recursively count total quantity of items of type `target_typ` carried by `npc_obj` (including inside bags). */
+int CountActorItemsByType(int16_t npc_obj, uint16_t target_typ) {
+    if (npc_obj < 0 || npc_obj >= 256 || g_rt.dgroup_seg == 0 || g_rt.prof.ds_Link == 0) return 0;
+    int total = 0;
+    int16_t cur = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + npc_obj * 2))));
+    for (int guard = 0; cur >= 0 && cur < 2048 && guard < 1024; ++guard) {
+        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + cur)));
+        if ((ost & 0x18u) == 0) break;
+        uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + cur * 2)));
+        uint16_t typ = shape & 0x3FFu;
+        if (typ == target_typ) {
+            int qty = 1;
+            if (IsStackableObjType(typ) && g_rt.prof.ds_Amount != 0) {
+                qty = int(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + cur * 2))) & 0xFFu);
+                if (qty <= 0) qty = 1;
+            }
+            total += qty;
+        }
+        int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + cur * 2))));
+        if (nxt == cur) break;
+        cur = nxt;
+    }
+    return total;
+}
+
+struct ActorCombatSummary {
+    int total_ac = 0;
+    int total_warmth = 0;
+    int best_dmg = 0;
+    std::string best_weapon_name;
+};
+
+ActorCombatSummary ComputeActorCombatSummary(uint8_t npc) {
+    ActorCombatSummary out;
+    if (g_rt.dgroup_seg == 0) return out;
+    bool is_md = (g_rt.prof.game_id == "md");
+    auto eq = CollectEquippedItems(int16_t(npc));
+    for (int16_t item : eq) {
+        uint16_t typ = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + item * 2))) & 0x3FFu;
+        out.total_ac += GetObjArmorPoints(typ);
+        if (is_md) out.total_warmth += GetObjWarmthPoints(typ);
+        int dmg = GetObjDamagePoints(item);
+        if (dmg > out.best_dmg) {
+            out.best_dmg = dmg;
+            out.best_weapon_name = LookupObjDisplayNameZh(item);
+        }
+    }
+    if (!is_md) {
+        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + npc)));
+        if (ost & 0x40u) out.total_ac -= 3; /* Cursed */
+        if (ost & 0x80u) out.total_ac += 3; /* Protected */
+        if (out.total_ac < 0) out.total_ac = 0;
+    }
+    return out;
+}
+
+/* Build a concise, authentic 1-line stats & usage summary for an item in Trade / Equip / Container / Hover tooltip. */
+std::string BuildItemStatsSummaryZh(int16_t item_obj, int16_t owner_npc, bool include_name) {
+    if (item_obj < 0x100 || item_obj >= 2048 || g_rt.dgroup_seg == 0) return "";
+    uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + item_obj * 2)));
+    uint16_t typ = shape & 0x3FFu;
+    uint16_t frm = shape >> 10;
+    if (typ == 0) return "";
+    uint16_t amt_raw = (g_rt.prof.ds_Amount != 0)
+                           ? mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + item_obj * 2)))
+                           : 0;
+    uint8_t qty = uint8_t(amt_raw & 0xFFu);
+    uint8_t qual = uint8_t(amt_raw >> 8);
+    bool is_md = (g_rt.prof.game_id == "md");
+
+    std::string nm = LookupObjDisplayNameZh(item_obj);
+    if (nm.empty()) nm = "物品";
+    std::vector<std::string> parts;
+
+    int slot = GetObjEquipSlot(typ);
+    if (slot >= 0) parts.push_back(EquipSlotLabelZh(slot));
+
+    int dmg = GetObjDamagePoints(item_obj);
+    if (dmg >= 0) {
+        int rng = GetObjWeaponRange(item_obj);
+        parts.push_back("傷害 " + std::to_string(dmg));
+        parts.push_back((rng > 1) ? ("射程 " + std::to_string(rng)) : "近戰");
+    }
+    int ac = GetObjArmorPoints(typ);
+    if (ac > 0) parts.push_back("防禦 +" + std::to_string(ac));
+    int warm = GetObjWarmthPoints(typ);
+    if (warm > 0) parts.push_back("保暖 +" + std::to_string(warm));
+
+    auto ammo_tag = [&](const char *label, uint16_t ammo_typ) -> std::string {
+        if (owner_npc >= 0 && owner_npc < 256) {
+            int c = CountActorItemsByType(owner_npc, ammo_typ);
+            return std::string(label) + "(" + std::to_string(c) + ")";
+        }
+        return std::string(label);
+    };
+
+    if (!is_md) {
+        if (typ == 0x1f) parts.push_back("彈藥：" + ammo_tag("箭矢", 0x2d));
+        else if (typ == 0x20) parts.push_back("彈藥：" + ammo_tag("毒鏢", 0x24));
+        else if (typ == 0x25) parts.push_back("彈藥：" + ammo_tag("長矛", 0x1a));
+        else if (typ == 0x28) parts.push_back("彈藥：" + ammo_tag("步槍子彈", 0x29));
+        else if (typ == 0x32) {
+            parts.push_back((frm > 0) ? "已裝填" : ("未裝填（按 U 裝填" + ammo_tag("火藥", 0xcc) + "）"));
+        } else if (typ == 0x01 || typ == 0x1a || typ == 0x1b || typ == 0x2c) {
+            parts.push_back("可投擲");
+        } else if (typ == 0x89 || typ == 0x8a || typ == 0xf0 || typ == 0xf1) {
+            parts.push_back("投擲爆炸物");
+        } else if (typ == 0x86) {
+            parts.push_back("醫療：按 U 或 H 鍵包紮回復 1~5 HP");
+        } else if (typ == 0xd0) {
+            parts.push_back("照明：按 U 點燃並裝備");
+        } else if (typ == 0xcc) {
+            parts.push_back("供竹製燧發槍裝填火藥");
+        } else if (IsContainerObjType(typ)) {
+            parts.push_back("容器：按 E 展開檢視內部");
+        }
+    } else {
+        if (typ == 0x29 || typ == 0x2a) parts.push_back("彈藥：" + ammo_tag("手槍子彈", 0x39));
+        else if (typ == 0x2b) parts.push_back("彈藥：" + ammo_tag("霰彈", 0x3a) + " · 扇形散射");
+        else if (typ == 0x2c) parts.push_back("彈藥：" + ammo_tag("步槍子彈", 0x3b));
+        else if (typ == 0x2d) {
+            const char *m = (qual == 0) ? "複合" : ((qual == 1) ? "步槍" : "霰彈");
+            parts.push_back("模式：" + std::string(m) + "（按 U 切換）");
+            parts.push_back(ammo_tag("步槍", 0x3b) + "/" + ammo_tag("霰彈", 0x3a));
+        } else if (typ == 0x2e) parts.push_back("彈藥：" + ammo_tag("獵象槍子彈", 0x3c));
+        else if (typ == 0x2f) parts.push_back("彈藥：" + ammo_tag("投石彈丸", 0x3f));
+        else if (typ == 0x30) parts.push_back("彈藥：" + ammo_tag("箭矢", 0x40));
+        else if (typ == 0xf0 || typ == 0xf1) {
+            parts.push_back("能量剩 " + std::to_string(int(qty)) + "（鐳碎片補充）");
+        } else if (typ == 0x139) parts.push_back("無限彈藥 · 超高火力");
+        else if (typ == 0x144) parts.push_back("醫療：按 U 或 H 鍵回滿體力／復活隊員");
+        else if (typ == 0x49) parts.push_back("火星漿果：提升感知距離潛能");
+        else if (typ == 0x4a) parts.push_back("火星漿果：開啟精神感應潛能");
+        else if (typ == 0x4b) parts.push_back("火星漿果：開啟空間定位潛能");
+        else if (typ == 0x4c) parts.push_back("火星漿果：解除中毒（但會扣血暈眩）");
+        else if (typ == 0x6d || typ == 0x6f || typ == 0x71 || typ == 0x73 || typ == 0x75) {
+            parts.push_back("照明：按 U 點燃裝備");
+        } else if (IsContainerObjType(typ)) {
+            parts.push_back("容器：按 E 展開檢視內部");
+        }
+    }
+
+    if (parts.empty()) {
+        parts.push_back("重量 " + FormatWeightTenthsZh(GetSubtreeWeightTenths(item_obj)));
+        if (IsUsableObjType(typ)) parts.push_back("按 U 可使用");
+        else parts.push_back("按 L 可察看詳情");
+    } else if (dmg < 0 && ac <= 0 && warm <= 0) {
+        parts.push_back("重 " + FormatWeightTenthsZh(GetSubtreeWeightTenths(item_obj)));
+    }
+
+    std::string res = include_name ? (nm + "  ｜  ") : "";
+    for (size_t i = 0; i < parts.size(); ++i) {
+        if (i > 0) res += include_name ? "  ·  " : " · ";
+        res += parts[i];
+    }
+    return res;
+}
+
+/* Exact DOS DeleteObj() for a non-container inventory item (obj >= 0x101) returning it to FreeObjHead. */
+bool DeleteGuestInventoryObj(int16_t item_obj, int16_t owner_npc) {
+    if (item_obj < 0x101 || item_obj >= 2048 || owner_npc < 0 || owner_npc >= 256 ||
+        g_rt.dgroup_seg == 0 || g_rt.prof.ds_Link == 0 ||
+        g_rt.prof.ds_FreeObjHead == 0 || g_rt.prof.ds_FreeObjCount == 0) {
+        return false;
+    }
+    /* Find previous node in owner_npc's inventory Link chain */
+    int16_t prev = owner_npc;
+    bool found = false;
+    for (int guard = 0; guard < 1024; ++guard) {
+        int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + prev * 2))));
+        if (nxt == item_obj) { found = true; break; }
+        if (nxt < 0 || nxt >= 2048 || nxt == prev) break;
+        uint8_t nost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + nxt)));
+        if ((nost & 0x18u) == 0) break;
+        prev = nxt;
+    }
+    if (!found) return false;
+
+    int16_t after = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + item_obj * 2))));
+    mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + item_obj * 2)), 0);
+    mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + prev * 2)), uint16_t(after));
+    int16_t free_head = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_FreeObjHead)));
+    int16_t free_cnt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_FreeObjCount)));
+    mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + item_obj * 2)), uint16_t(free_head));
+    mem_writew(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_FreeObjHead), uint16_t(item_obj));
+    mem_writew(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_FreeObjCount), uint16_t(free_cnt + 1));
+    return true;
+}
+
+int CountPartyHealingSupplies() {
+    if (g_rt.dgroup_seg == 0) return 0;
+    int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+    if (psz < 1) return 0;
+    if (psz > 8) psz = 8;
+    uint16_t heal_typ = (g_rt.prof.game_id == "md") ? 0x144u : 0x86u;
+    int total = 0;
+    for (int i = 0; i < psz; ++i) {
+        uint8_t npc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + i)));
+        uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + npc)));
+        if (nst & 0x10u) continue;
+        total += CountActorItemsByType(int16_t(npc), heal_typ);
+    }
+    return total;
+}
+
+/* Authentic 1-key Quick Heal: consumes 1 real bandage (SE 0x86, +1..5 HP) or 1 real oxygenated air bottle
+ * (MD 0x144, full HP) from party inventories to heal `preferred_member` (if wounded) or the most wounded member. */
+bool ExecuteQuickHeal(int preferred_member, bool from_party_modal) {
+    auto show_msg = [&](const std::string &msg) {
+        if (from_party_modal && g_rt.party_modal.open) {
+            PartyStatusShowToast(msg);
+        } else {
+            g_rt.hud_toast_msg = msg;
+            g_rt.hud_toast_frames = 120;
+        }
+    };
+    if (g_rt.dgroup_seg == 0 || g_rt.prof.ds_HitPoints == 0) return false;
+    int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+    if (psz < 1) return false;
+    if (psz > 8) psz = 8;
+
+    bool is_md = (g_rt.prof.game_id == "md");
+    uint16_t heal_typ = is_md ? 0x144u : 0x86u;
+
+    int target_idx = -1;
+    if (preferred_member >= 0 && preferred_member < psz) {
+        uint8_t npc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + preferred_member)));
+        uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + npc)));
+        uint8_t hp = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_HitPoints + npc)));
+        uint8_t mhp = ComputeNpcMaxHp(npc);
+        if ((nst & 0x10u) == 0 && hp < mhp) target_idx = preferred_member;
+    }
+    if (target_idx < 0) {
+        int worst_pct = 101;
+        for (int i = 0; i < psz; ++i) {
+            uint8_t npc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + i)));
+            uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + npc)));
+            if (nst & 0x10u) continue;
+            uint8_t hp = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_HitPoints + npc)));
+            uint8_t mhp = ComputeNpcMaxHp(npc);
+            if (hp < mhp && mhp > 0) {
+                int pct = (int(hp) * 100) / int(mhp);
+                if (pct < worst_pct) {
+                    worst_pct = pct;
+                    target_idx = i;
+                }
+            }
+        }
+    }
+    if (target_idx < 0) {
+        show_msg("全隊體力皆已全滿，無需治療");
+        return false;
+    }
+
+    /* Search living party members' inventories (and bags) for a real healing item */
+    int16_t found_obj = -1;
+    int16_t found_owner = -1;
+    for (int i = 0; i < psz && found_obj < 0; ++i) {
+        uint8_t npc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + i)));
+        uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + npc)));
+        if (nst & 0x10u) continue;
+        int16_t cur = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + npc * 2))));
+        for (int guard = 0; cur >= 0 && cur < 2048 && guard < 1024; ++guard) {
+            uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + cur)));
+            if ((ost & 0x18u) == 0) break;
+            uint16_t typ = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + cur * 2))) & 0x3FFu;
+            if (typ == heal_typ && cur >= 0x101) {
+                found_obj = cur;
+                found_owner = int16_t(npc);
+                break;
+            }
+            int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + cur * 2))));
+            if (nxt == cur) break;
+            cur = nxt;
+        }
+    }
+    if (found_obj < 0) {
+        show_msg(is_md ? "隊伍中沒有含氧氣瓶，可按 R（手把 LT）休息回血"
+                       : "隊伍中沒有布條（繃帶），可按 R（手把 LT）紮營回血");
+        return false;
+    }
+
+    /* Consume 1 unit cleanly (exact SetQuan / DeleteObj) */
+    uint16_t amt_raw = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + found_obj * 2)));
+    uint8_t qty = uint8_t(amt_raw & 0xFFu);
+    if (qty > 1) {
+        uint16_t new_amt = uint16_t((amt_raw & 0xFF00u) | uint16_t(qty - 1));
+        mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + found_obj * 2)), new_amt);
+    } else {
+        if (!DeleteGuestInventoryObj(found_obj, found_owner)) {
+            show_msg("無法消耗治療道具");
+            return false;
+        }
+    }
+
+    /* Apply exact authentic DOS heal formula */
+    uint8_t t_npc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + target_idx)));
+    uint8_t old_hp = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_HitPoints + t_npc)));
+    uint8_t mhp = ComputeNpcMaxHp(t_npc);
+    int heal_amt = is_md ? int(mhp - old_hp) : (1 + int((U7NowMs() ^ uint64_t(t_npc * 17)) % 5));
+    uint8_t new_hp = uint8_t(std::min<int>(mhp, int(old_hp) + heal_amt));
+    int gained = int(new_hp) - int(old_hp);
+    mem_writeb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_HitPoints + t_npc)), new_hp);
+
+    if (g_rt.prof.ds_StatusDirty != 0) {
+        mem_writeb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDirty), 1);
+    }
+    if (from_party_modal && g_rt.party_modal.open) {
+        g_rt.party_modal.dirty = true;
+    } else {
+        TriggerGuestStatusRefresh();
+    }
+
+    std::string pnm = ReadPartyMemberNameZh(target_idx);
+    if (pnm.empty()) pnm = "隊員" + std::to_string(target_idx + 1);
+    int rem = CountPartyHealingSupplies();
+    char msg[160];
+    if (is_md) {
+        snprintf(msg, sizeof(msg), "✓ 已用含氧氣瓶為 %s 回滿體力（+%d，%d/%d，剩 %d 瓶）",
+                 pnm.c_str(), gained, int(new_hp), int(mhp), rem);
+    } else {
+        snprintf(msg, sizeof(msg), "✓ 已用布條為 %s 包紮（+%d HP，%d/%d，剩 %d 條）",
+                 pnm.c_str(), gained, int(new_hp), int(mhp), rem);
+    }
+    show_msg(msg);
+    return true;
 }
 
 void U7StartInventoryItemAction(int mem_idx, int16_t item_obj, bool is_equip, int cmd_id) {
@@ -10737,7 +11248,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
         /* Soft dim backdrop */
         FillRectAlpha32(out_base, out_w, out_h, out_pitch, 0, 0, int(out_w), int(out_h), 0, 0, 0, 124, rs, gs, bs);
 
-        int px0 = int(12 * sx), py0 = int(10 * sy), pw = int(296 * sx), ph = int(180 * sy);
+        int px0 = int(12 * sx), py0 = int(8 * sy), pw = int(296 * sx), ph = int(184 * sy);
         cm.panel_x0 = px0; cm.panel_y0 = py0; cm.panel_x1 = px0 + pw; cm.panel_y1 = py0 + ph;
 
         FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph, 24, 20, 16, rs, gs, bs);
@@ -10749,7 +11260,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
         char hdr_buf[128];
         snprintf(hdr_buf, sizeof(hdr_buf), "容器內容清單 — %s（%zu/16）", cname.c_str(), cont_items.size());
 
-        int hdr_h = int(16 * sy);
+        int hdr_h = int(15 * sy);
         FillRect32(out_base, out_w, out_h, out_pitch, px0 + bd_t, py0 + bd_t, pw - 2 * bd_t, hdr_h, 46, 35, 22, rs, gs, bs);
         FillRect32(out_base, out_w, out_h, out_pitch, px0 + bd_t, py0 + hdr_h, pw - 2 * bd_t, 1, 136, 106, 56, rs, gs, bs);
         DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
@@ -10774,8 +11285,8 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
         if (psz < 1 || psz > 8) psz = 1;
         if (cm.recipient_member < 0 || cm.recipient_member >= psz) cm.recipient_member = 0;
 
-        int bar_y = py0 + int(19 * sy);
-        int bar_h = int(15 * sy);
+        int bar_y = py0 + int(18 * sy);
+        int bar_h = int(14 * sy);
         int bar_x = px0 + int(6 * sx);
         int bar_w = pw - int(12 * sx);
         int gap_x = int(3 * sx);
@@ -10807,15 +11318,15 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
         }
 
         /* Two Side-by-Side Panes: Left = Container Contents (Take), Right = Recipient Backpack (Deposit) */
-        int pane_y = py0 + int(37 * sy);
-        int pane_h = int(125 * sy);
+        int pane_y = py0 + int(34 * sy);
+        int pane_h = int(122 * sy);
         int pane_gap = int(6 * sx);
         int pane_w = (bar_w - pane_gap) / 2;
         int lp_x = bar_x;
         int rp_x = bar_x + pane_w + pane_gap;
-        int sub_h = int(13 * sy);
+        int sub_h = int(12 * sy);
         int list_y = pane_y + sub_h + int(2 * sy);
-        int row_h = int(13 * sy);
+        int row_h = int(12 * sy);
         const int kVisRows = 7;
         int sfpx = std::max(10, 5 * scale_factor + scale_factor / 4);
         int rfpx = std::max(10, 5 * scale_factor);
@@ -11019,8 +11530,30 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
             cm.hitboxes.push_back({dx_p, lf_y, dx_p + sw, lf_y + lf_h, 971});
         }
 
+        /* Selected Item Stats Inspector Strip */
+        {
+            int16_t ins_item = -1;
+            int16_t ins_owner = int16_t(rec_npc);
+            if (!cm.focus_right && cm.left_sel >= 0 && cm.left_sel < int(cont_items.size())) {
+                ins_item = cont_items[size_t(cm.left_sel)];
+            } else if (cm.focus_right && cm.right_sel >= 0 && cm.right_sel < int(bag_items.size())) {
+                ins_item = bag_items[size_t(cm.right_sel)];
+            } else if (!cont_items.empty()) {
+                ins_item = cont_items[0];
+            } else if (!bag_items.empty()) {
+                ins_item = bag_items[0];
+            }
+            int info_y = pane_y + pane_h + int(2 * sy);
+            int info_h = int(12 * sy);
+            FillRect32(out_base, out_w, out_h, out_pitch, bar_x, info_y, bar_w, info_h, 30, 26, 20, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bar_x, info_y, bar_w, info_h, 1, 108, 92, 58, rs, gs, bs);
+            std::string stats = (ins_item >= 0) ? BuildItemStatsSummaryZh(ins_item, ins_owner) : "（選取物品可檢視傷害、防禦、彈藥與用途）";
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bar_x + int(5 * sx), info_y, bar_w - int(10 * sx), info_h,
+                                  bfpx, stats.c_str(), 0, 246, 228, 168, rs, gs, bs);
+        }
+
         /* Bottom Toast / Hint Bar */
-        int fy = py0 + ph - int(15 * sy), fh = int(13 * sy);
+        int fy = py0 + ph - int(13 * sy), fh = int(12 * sy);
         int ffpx = std::max(10, 5 * scale_factor);
         if (!cm.toast_msg.empty()) {
             bool ok_t = (cm.toast_msg.rfind("✓", 0) == 0);
@@ -11059,14 +11592,14 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
 
         FillRectAlpha32(out_base, out_w, out_h, out_pitch, 0, 0, int(out_w), int(out_h), 0, 0, 0, 124, rs, gs, bs);
 
-        int px0 = int(12 * sx), py0 = int(10 * sy), pw = int(296 * sx), ph = int(180 * sy);
+        int px0 = int(12 * sx), py0 = int(8 * sy), pw = int(296 * sx), ph = int(184 * sy);
         tm.panel_x0 = px0; tm.panel_y0 = py0; tm.panel_x1 = px0 + pw; tm.panel_y1 = py0 + ph;
 
         FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph, 24, 20, 16, rs, gs, bs);
         DrawBoxOutline32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph, bd_t, 212, 174, 88, rs, gs, bs);
 
         /* Header Bar */
-        int hdr_h = int(16 * sy);
+        int hdr_h = int(15 * sy);
         FillRect32(out_base, out_w, out_h, out_pitch, px0 + bd_t, py0 + bd_t, pw - 2 * bd_t, hdr_h, 46, 35, 22, rs, gs, bs);
         FillRect32(out_base, out_w, out_h, out_pitch, px0 + bd_t, py0 + hdr_h, pw - 2 * bd_t, 1, 136, 106, 56, rs, gs, bs);
         DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
@@ -11136,10 +11669,12 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
 
         int bar_x = px0 + int(6 * sx);
         int bar_w = pw - int(12 * sx);
-        int pane_y = py0 + int(19 * sy);
-        int pane_h = int(143 * sy);
+        int pane_y = py0 + int(18 * sy);
+        int pane_h = int(138 * sy);
         int pane_gap = int(6 * sx);
         int pane_w = (bar_w - pane_gap) / 2;
+        int16_t hover_item = -1, hover_owner = -1;
+        int16_t kbd_item = -1, kbd_owner = -1;
 
         auto draw_member_pane = [&](bool is_left, int pane_x) {
             int mem_idx = is_left ? tm.left_member : tm.right_member;
@@ -11160,7 +11695,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
 
             /* Member Selector Strip inside Pane */
             int sel_y = pane_y + int(2 * sy);
-            int sel_h = int(14 * sy);
+            int sel_h = int(13 * sy);
             int sel_x = pane_x + int(3 * sx);
             int sel_w = pane_w - int(6 * sx);
             int sgap = int(2 * sx);
@@ -11208,8 +11743,8 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
             int max_st = std::max(1, int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_STREN + npc)))) * 2);
             int pct = (cur_st * 100) / max_st;
 
-            int wb_y = pane_y + int(18 * sy);
-            int wb_h = int(11 * sy);
+            int wb_y = pane_y + int(17 * sy);
+            int wb_h = int(10 * sy);
             FillRect32(out_base, out_w, out_h, out_pitch, sel_x, wb_y, sel_w, wb_h, 30, 25, 20, rs, gs, bs);
             DrawBoxOutline32(out_base, out_w, out_h, out_pitch, sel_x, wb_y, sel_w, wb_h, 1, 78, 66, 48, rs, gs, bs);
             int fw = ((sel_w - 2) * std::min(cur_st, max_st)) / max_st;
@@ -11228,15 +11763,15 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
                                   tfpx, wbuf, 1, 248, 240, 214, rs, gs, bs);
 
             /* Breadcrumb & "回上一層" Bar when drilled into a nested container */
-            int list_y = pane_y + int(31 * sy);
+            int list_y = pane_y + int(29 * sy);
             int row_h = int(13 * sy);
             int kVisRows = 7;
             int rfpx = std::max(10, 5 * scale_factor);
             int bfpx = std::max(9,  4 * scale_factor + scale_factor / 2);
 
             if (in_cont) {
-                int bc_y = pane_y + int(31 * sy);
-                int bc_h = int(13 * sy);
+                int bc_y = pane_y + int(29 * sy);
+                int bc_h = int(12 * sy);
                 FillRect32(out_base, out_w, out_h, out_pitch, sel_x, bc_y, sel_w, bc_h,
                            is_left ? 44 : 26, is_left ? 35 : 44, is_left ? 22 : 42, rs, gs, bs);
                 DrawBoxOutline32(out_base, out_w, out_h, out_pitch, sel_x, bc_y, sel_w, bc_h, 1,
@@ -11302,6 +11837,12 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
                                             g_rt.mouse_surf_y >= ry && g_rt.mouse_surf_y < ry + row_h);
                     bool rsel = is_cont && (tm.last_row_action == row_act);
                     bool kbd_sel = (pane_focused && idx == sel_idx);
+                    if (kbd_sel) { kbd_item = item; kbd_owner = int16_t(npc); }
+                    if (g_rt.mouse_surf_x >= pane_x + 2 && g_rt.mouse_surf_x < pane_x + pane_w - 2 &&
+                        g_rt.mouse_surf_y >= ry && g_rt.mouse_surf_y < ry + row_h) {
+                        hover_item = item;
+                        hover_owner = int16_t(npc);
+                    }
 
                     if (kbd_sel) {
                         FillRect32(out_base, out_w, out_h, out_pitch, pane_x + 2, ry, pane_w - 4, row_h,
@@ -11376,8 +11917,8 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
             }
 
             if (max_sc > 0) {
-                int fy = pane_y + pane_h - int(15 * sy);
-                int fh = int(12 * sy);
+                int fy = pane_y + pane_h - int(14 * sy);
+                int fh = int(11 * sy);
                 int sw = int(16 * sx);
                 int ux = pane_x + pane_w - sw * 2 - int(6 * sx);
                 int dx_p = pane_x + pane_w - sw - int(4 * sx);
@@ -11404,7 +11945,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
                              pane_focused ? bd_t : 1,
                              pane_focused ? 124 : 92, pane_focused ? 216 : 122, pane_focused ? 196 : 112, rs, gs, bs);
 
-            int sub_h = int(15 * sy);
+            int sub_h = int(14 * sy);
             FillRect32(out_base, out_w, out_h, out_pitch, pane_x + 1, pane_y + 1, pane_w - 2, sub_h, 24, 38, 36, rs, gs, bs);
             auto eq_items = CollectEquippedItems(int16_t(npc));
             std::string pnm = ReadPartyMemberNameZh(mem_idx);
@@ -11420,7 +11961,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
                 if (tm.right_sel < 0) tm.right_sel = 0;
                 if (tm.right_sel >= int(eq_items.size())) tm.right_sel = int(eq_items.size()) - 1;
             }
-            int list_y = pane_y + sub_h + int(4 * sy);
+            int list_y = pane_y + sub_h + int(3 * sy);
             int row_h = int(13 * sy);
             int kVisRows = 8;
             int rfpx = std::max(10, 5 * scale_factor);
@@ -11442,6 +11983,12 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
                     int16_t item = eq_items[size_t(idx)];
                     int ry = list_y + r * row_h;
                     bool kbd_sel = (pane_focused && idx == tm.right_sel);
+                    if (kbd_sel) { kbd_item = item; kbd_owner = int16_t(npc); }
+                    if (g_rt.mouse_surf_x >= pane_x + 2 && g_rt.mouse_surf_x < pane_x + pane_w - 2 &&
+                        g_rt.mouse_surf_y >= ry && g_rt.mouse_surf_y < ry + row_h) {
+                        hover_item = item;
+                        hover_owner = int16_t(npc);
+                    }
                     if (kbd_sel) {
                         FillRect32(out_base, out_w, out_h, out_pitch, pane_x + 2, ry, pane_w - 4, row_h, 28, 60, 54, rs, gs, bs);
                         FillRect32(out_base, out_w, out_h, out_pitch, pane_x + 2, ry, std::max(2, scale_factor), row_h, 124, 224, 202, rs, gs, bs);
@@ -11480,8 +12027,24 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
             draw_member_pane(false, bar_x + pane_w + pane_gap);
         }
 
+        /* Selected / Hovered Item Stats Inspector Strip */
+        {
+            int16_t ins_item = (hover_item >= 0) ? hover_item : kbd_item;
+            int16_t ins_owner = (hover_item >= 0) ? hover_owner : kbd_owner;
+            int info_y = pane_y + pane_h + int(2 * sy);
+            int info_h = int(12 * sy);
+            FillRect32(out_base, out_w, out_h, out_pitch, bar_x, info_y, bar_w, info_h, 30, 26, 20, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bar_x, info_y, bar_w, info_h, 1, 108, 92, 58, rs, gs, bs);
+            std::string stats = (ins_item >= 0)
+                                    ? BuildItemStatsSummaryZh(ins_item, ins_owner)
+                                    : "（選取或滑鼠指向物品可檢視傷害、防禦、彈藥與用途）";
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bar_x + int(5 * sx), info_y, bar_w - int(10 * sx), info_h,
+                                  std::max(9, 4 * scale_factor + scale_factor / 2), stats.c_str(), 0,
+                                  246, 228, 168, rs, gs, bs);
+        }
+
         /* Bottom Toast / Hint Bar */
-        int fy = py0 + ph - int(15 * sy), fh = int(13 * sy);
+        int fy = py0 + ph - int(13 * sy), fh = int(12 * sy);
         int ffpx = std::max(10, 5 * scale_factor);
         if (!tm.toast_msg.empty()) {
             bool ok_t = (tm.toast_msg.rfind("✓", 0) == 0);
@@ -11739,7 +12302,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
 
         /* HP Bar + Status Badge */
         {
-            int bh = int(11 * sy);
+            int bh = int(10 * sy);
             int eff_hp = dead ? 0 : std::min<int>(hp, max_hp);
             int pct = (max_hp > 0) ? ((eff_hp * 100) / int(max_hp)) : 0;
             FillRect32(out_base, out_w, out_h, out_pitch, ix, cy, iw, bh, 34, 26, 20, rs, gs, bs);
@@ -11757,18 +12320,18 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
             else snprintf(hline, sizeof(hline), "體力 %d / %d（狀態良好）", int(hp), int(max_hp));
             DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, ix + 2, cy, iw - 4, bh,
                                   rfpx, hline, 1, 255, 246, 224, rs, gs, bs);
-            cy += bh + int(3 * sy);
+            cy += bh + int(2 * sy);
         }
 
         /* STR / DEX / INT Stat Bars (0..30) */
         auto draw_attr_bar = [&](const char *lbl, int val, uint8_t br, uint8_t bg, uint8_t bb) {
-            int rh = int(10 * sy);
+            int rh = int(9 * sy);
             int lw = int(26 * sx);
             int vw = int(22 * sx);
             int bw = std::max(24, iw - lw - vw - int(6 * sx));
             int bx = ix + lw + int(2 * sx);
             DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, ix, cy, lw, rh, rfpx, lbl, 0, 232, 218, 186, rs, gs, bs);
-            int by = cy + int(2 * sy), bh = std::max(5, rh - int(4 * sy));
+            int by = cy + int(2 * sy), bh = std::max(4, rh - int(4 * sy));
             FillRect32(out_base, out_w, out_h, out_pitch, bx, by, bw, bh, 32, 26, 20, rs, gs, bs);
             DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx, by, bw, bh, 1, 76, 66, 50, rs, gs, bs);
             int fw = ((bw - 2) * std::max(0, std::min(30, val))) / 30;
@@ -11783,7 +12346,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
 
         /* Carry Weight & Backpack Slots Bar */
         {
-            cy += int(2 * sy);
+            cy += int(1 * sy);
             int bh = int(10 * sy);
             int pct = (cur_st * 100) / max_st;
             FillRect32(out_base, out_w, out_h, out_pitch, ix, cy, iw, bh, 30, 25, 20, rs, gs, bs);
@@ -11799,21 +12362,37 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
             char wbuf[64];
             snprintf(wbuf, sizeof(wbuf), "負重 %d/%ds  ·  背包 %zu/16 格", cur_st, max_st, bag_items.size());
             DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, ix + 2, cy, iw - 4, bh, bfpx, wbuf, 1, 248, 240, 214, rs, gs, bs);
-            cy += bh + int(4 * sy);
+            cy += bh + int(2 * sy);
+        }
+
+        /* Authentic Combat Stats Strip: Weapon ATK + Total Armor AC (+ MD Warmth) */
+        {
+            ActorCombatSummary cs = ComputeActorCombatSummary(npc);
+            int sh = int(10 * sy);
+            FillRect32(out_base, out_w, out_h, out_pitch, ix, cy, iw, sh, 28, 30, 26, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, ix, cy, iw, sh, 1, 92, 102, 76, rs, gs, bs);
+            std::string atk_s = (cs.best_dmg > 0)
+                                    ? ("攻擊 " + std::to_string(cs.best_dmg) + "（" + (cs.best_weapon_name.empty() ? "武器" : cs.best_weapon_name) + "）")
+                                    : "攻擊 徒手";
+            std::string cbuf = atk_s + "  ·  防禦 AC " + std::to_string(cs.total_ac);
+            if (is_md) cbuf += "  ·  保暖 " + std::to_string(cs.total_warmth);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, ix + int(3 * sx), cy, iw - int(6 * sx), sh,
+                                  bfpx, cbuf.c_str(), 1, 246, 234, 178, rs, gs, bs);
+            cy += sh + int(2 * sy);
         }
 
         /* Combat AI Tactical Card */
         {
-            int ch = int(20 * sy);
+            int ch = int(18 * sy);
             FillRect32(out_base, out_w, out_h, out_pitch, ix, cy, iw, ch, 30, 26, 20, rs, gs, bs);
             DrawBoxOutline32(out_base, out_w, out_h, out_pitch, ix, cy, iw, ch, 1, 86, 108, 98, rs, gs, bs);
-            int bt_w = int(46 * sx), bt_h = int(10 * sy);
+            int bt_w = int(46 * sx), bt_h = int(9 * sy);
             int bt_x = ix + iw - bt_w - int(3 * sx), bt_y = cy + int(2 * sy);
             std::string t1 = std::string("戰鬥戰術：") + ComModeShortLabelZh(cmode, is_wild);
             DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, ix + int(4 * sx), cy + int(1 * sy),
-                                  iw - bt_w - int(10 * sx), int(10 * sy), rfpx, t1.c_str(), 0, 255, 230, 154, rs, gs, bs);
-            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, ix + int(4 * sx), cy + int(10 * sy),
-                                  iw - int(8 * sx), int(9 * sy), bfpx, ComModeDescZh(cmode, is_wild), 0, 190, 204, 192, rs, gs, bs);
+                                  iw - bt_w - int(10 * sx), int(9 * sy), rfpx, t1.c_str(), 0, 255, 230, 154, rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, ix + int(4 * sx), cy + int(9 * sy),
+                                  iw - int(8 * sx), int(8 * sy), bfpx, ComModeDescZh(cmode, is_wild), 0, 190, 204, 192, rs, gs, bs);
             bool chov = (g_rt.mouse_surf_x >= bt_x && g_rt.mouse_surf_x < bt_x + bt_w &&
                          g_rt.mouse_surf_y >= bt_y && g_rt.mouse_surf_y < bt_y + bt_h);
             FillRect32(out_base, out_w, out_h, out_pitch, bt_x, bt_y, bt_w, bt_h,
@@ -11823,7 +12402,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
             DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bt_x, bt_y, bt_w, bt_h,
                                   bfpx, "切換戰術 (C)", 1, 232, 255, 242, rs, gs, bs);
             pm.hitboxes.push_back({bt_x, bt_y, bt_x + bt_w, bt_y + bt_h, 20201});
-            cy += ch + int(3 * sy);
+            cy += ch + int(2 * sy);
         }
 
         /* MD Talents (if present) + Multi-line Wrapped Equipped Gear Summary */
@@ -11882,34 +12461,58 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
             }
         }
 
-        /* Bottom Action Buttons inside Right Pane: Solo/Party Toggle + Open Backpack */
+        /* Bottom Action Buttons inside Right Pane: Quick Heal + Solo/Party Toggle + Open Backpack */
         {
-            int by = pane_y + pane_h - int(16 * sy);
+            int by = pane_y + pane_h - int(15 * sy);
             int bh = int(12 * sy);
-            int gap = int(5 * sx);
-            int bw = (iw - gap) / 2;
-            bool is_solo_this = (solo_mem == sm);
-            const char *solo_lbl = is_solo_this ? "恢復全隊行動 (S)" : "單人操控此隊員 (S)";
-            bool shov = !in_cbt && (g_rt.mouse_surf_x >= ix && g_rt.mouse_surf_x < ix + bw &&
-                                    g_rt.mouse_surf_y >= by && g_rt.mouse_surf_y < by + bh);
-            FillRect32(out_base, out_w, out_h, out_pitch, ix, by, bw, bh,
-                       in_cbt ? 28 : (shov ? 92 : 52), in_cbt ? 24 : (shov ? 70 : 42), in_cbt ? 20 : (shov ? 28 : 22), rs, gs, bs);
-            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, ix, by, bw, bh, 1,
-                             in_cbt ? 68 : (shov ? 246 : 158), in_cbt ? 60 : (shov ? 208 : 126), in_cbt ? 46 : (shov ? 104 : 68), rs, gs, bs);
-            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, ix, by, bw, bh,
-                                  bfpx, solo_lbl, 1, in_cbt ? 124 : 252, in_cbt ? 114 : 238, in_cbt ? 96 : 186, rs, gs, bs);
-            pm.hitboxes.push_back({ix, by, ix + bw, by + bh, 20202});
+            int gap = int(3 * sx);
+            int bw = (iw - gap * 2) / 3;
 
-            int bx2 = ix + bw + gap;
-            bool ihov = !in_cbt && (g_rt.mouse_surf_x >= bx2 && g_rt.mouse_surf_x < bx2 + bw &&
+            /* Button 1: Quick Heal (H) */
+            int heal_cnt = CountPartyHealingSupplies();
+            char hlbl[48];
+            snprintf(hlbl, sizeof(hlbl), "快速治療(%d)", heal_cnt);
+            bool hhov = (g_rt.mouse_surf_x >= ix && g_rt.mouse_surf_x < ix + bw &&
+                         g_rt.mouse_surf_y >= by && g_rt.mouse_surf_y < by + bh);
+            FillRect32(out_base, out_w, out_h, out_pitch, ix, by, bw, bh,
+                       heal_cnt <= 0 ? 30 : (hhov ? 44 : 28),
+                       heal_cnt <= 0 ? 28 : (hhov ? 98 : 66),
+                       heal_cnt <= 0 ? 24 : (hhov ? 52 : 36), rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, ix, by, bw, bh, 1,
+                             heal_cnt <= 0 ? 74 : (hhov ? 142 : 86),
+                             heal_cnt <= 0 ? 68 : (hhov ? 236 : 168),
+                             heal_cnt <= 0 ? 54 : (hhov ? 148 : 98), rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, ix, by, bw, bh,
+                                  bfpx, hlbl, 1,
+                                  heal_cnt <= 0 ? 136 : 216, heal_cnt <= 0 ? 128 : 255, heal_cnt <= 0 ? 112 : 218, rs, gs, bs);
+            pm.hitboxes.push_back({ix, by, ix + bw, by + bh, 20204});
+
+            /* Button 2: Solo/Party Toggle (S) */
+            int bx1 = ix + bw + gap;
+            bool is_solo_this = (solo_mem == sm);
+            const char *solo_lbl = is_solo_this ? "恢復全隊 (S)" : "單人操控 (S)";
+            bool shov = !in_cbt && (g_rt.mouse_surf_x >= bx1 && g_rt.mouse_surf_x < bx1 + bw &&
                                     g_rt.mouse_surf_y >= by && g_rt.mouse_surf_y < by + bh);
-            FillRect32(out_base, out_w, out_h, out_pitch, bx2, by, bw, bh,
+            FillRect32(out_base, out_w, out_h, out_pitch, bx1, by, bw, bh,
+                       in_cbt ? 28 : (shov ? 92 : 52), in_cbt ? 24 : (shov ? 70 : 42), in_cbt ? 20 : (shov ? 28 : 22), rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx1, by, bw, bh, 1,
+                             in_cbt ? 68 : (shov ? 246 : 158), in_cbt ? 60 : (shov ? 208 : 126), in_cbt ? 46 : (shov ? 104 : 68), rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bx1, by, bw, bh,
+                                  bfpx, solo_lbl, 1, in_cbt ? 124 : 252, in_cbt ? 114 : 238, in_cbt ? 96 : 186, rs, gs, bs);
+            pm.hitboxes.push_back({bx1, by, bx1 + bw, by + bh, 20202});
+
+            /* Button 3: Open Backpack / Equip (I) */
+            int bx2 = bx1 + bw + gap;
+            int bw2 = (ix + iw) - bx2;
+            bool ihov = !in_cbt && (g_rt.mouse_surf_x >= bx2 && g_rt.mouse_surf_x < bx2 + bw2 &&
+                                    g_rt.mouse_surf_y >= by && g_rt.mouse_surf_y < by + bh);
+            FillRect32(out_base, out_w, out_h, out_pitch, bx2, by, bw2, bh,
                        in_cbt ? 28 : (ihov ? 42 : 28), in_cbt ? 24 : (ihov ? 88 : 56), in_cbt ? 20 : (ihov ? 78 : 52), rs, gs, bs);
-            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx2, by, bw, bh, 1,
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx2, by, bw2, bh, 1,
                              in_cbt ? 68 : (ihov ? 132 : 76), in_cbt ? 60 : (ihov ? 224 : 148), in_cbt ? 46 : (ihov ? 198 : 134), rs, gs, bs);
-            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bx2, by, bw, bh,
-                                  bfpx, "開啟背包／裝備 (I)", 1, in_cbt ? 124 : 230, in_cbt ? 114 : 252, in_cbt ? 96 : 238, rs, gs, bs);
-            pm.hitboxes.push_back({bx2, by, bx2 + bw, by + bh, 20203});
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bx2, by, bw2, bh,
+                                  bfpx, "背包裝備 (I)", 1, in_cbt ? 124 : 230, in_cbt ? 114 : 252, in_cbt ? 96 : 238, rs, gs, bs);
+            pm.hitboxes.push_back({bx2, by, bx2 + bw2, by + bh, 20203});
         }
 
         /* Bottom Toast / Hint Bar */
@@ -11924,8 +12527,8 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
             DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, px0 + int(8 * sx), fy, pw - int(16 * sx), fh,
                                   ffpx,
                                   g_rt.gamepad.mode_active
-                                      ? "↑↓ / [LB/RB] 選隊員  ·  [A] 切換戰鬥AI  ·  [X] 單人/全隊  ·  [Y] 背包裝備  ·  [B] 關閉"
-                                      : "↑↓ 選隊員  ·  C/Enter 切換戰鬥AI  ·  S 單人/全隊  ·  I 背包裝備  ·  O 切右上角  ·  Esc 關閉",
+                                      ? "↑↓/[LB RB] 選隊員  ·  [A] 切戰術  ·  [RT] 快速治療  ·  [X] 單人/全隊  ·  [Y] 背包  ·  [B] 關閉"
+                                      : "↑↓ 選隊員  ·  C/Enter 切戰術  ·  H 快速治療  ·  S 單人/全隊  ·  I 背包裝備  ·  Esc 關閉",
                                   1, 166, 152, 130, rs, gs, bs);
         }
     }
@@ -13620,7 +14223,7 @@ void WOU_ZH_TickAndDrawEscMenu32(
             rows.push_back({"中文輸入法",   "對話時直打中文詞按 Enter 自動轉譯成英文關鍵詞"});
             rows.push_back({"方向鍵 / E 鍵", "方向鍵遇阻也會原地轉向；按 E 開啟正前方一格互動選單"});
             rows.push_back({"純鍵盤導覽",   "對話 ←/→ 選詞 Enter 送出；瞄準時 Q 切換鎖定、E 確認"});
-            rows.push_back({"P / O / I 鍵", "P 全隊狀態與個人屬性；O 循環切右上角；I 背包／裝備／交換"});
+            rows.push_back({"P / O / I / H","P 全隊狀態屬性；O 切右上角；I 背包裝備交換；H 一鍵治療"});
             rows.push_back({"Tab / J / [ ]", "Tab 探索地圖；J 冒險日誌；[ ] 換隊員（Esc 系統總選單）"});
             rows.push_back({"Ctrl + S / R", "原版快速存檔／讀檔（Esc 選單另提供 6+2 多槽管理）"});
             rows.push_back({"Ctrl+Q / Alt+X","結束並離開遊戲（建議先儲存進度）"});
@@ -13632,9 +14235,9 @@ void WOU_ZH_TickAndDrawEscMenu32(
             rows.push_back({"A / B 鍵",       "地圖：A 正前方互動、B 待機；選單/對話：A 確認、B 返回或再見"});
             rows.push_back({"X / Y 鍵",       "地圖：X 攻擊（自動鎖定敵人）、Y 背包與裝備交換"});
             rows.push_back({"LB / RB 鍵",     "地圖：LB 戰鬥模式開關、RB 全隊狀態與個人屬性；瞄準時切換鎖定"});
-            rows.push_back({"LT / RT 鍵",     "地圖：LT 休息紮營、RT 備用游標點擊；背包中 LT 察看、RT 穿脫"});
+            rows.push_back({"LT / RT 鍵",     "地圖：LT 休息紮營、RT 一鍵治療（啟用游標時點擊）；背包：LT 察看、RT 穿脫"});
             rows.push_back({"Back / Start",   "Back 開啟探索地圖（Tab）；Start 開啟系統總選單（Esc）"});
-            rows.push_back({"L3 左搖桿按壓",  "循環切換原版右上區塊視圖（全隊狀態 / 紙娃娃背包 / 個人屬性）"});
+            rows.push_back({"L3 / 原生提示",  "L3 切右上區塊；休息／槍枝模式／創角等提示會自動顯示手把對應鍵"});
             rows.push_back({"右搖桿 / R3",    "備用虛擬游標（R3 或 RT 左鍵點擊）；對話與日誌中上下捲動"});
             rows.push_back({"手把支援狀態",   g_rt.gamepad.connected ? "已偵測到 XInput 控制器（隨插即玩）" : "未偵測到手把（接上 Xbox / XInput 手把即自動啟用）"});
         } else {
@@ -14425,6 +15028,8 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
             PartyStatusActivateAction(20202);
         } else if (sdl_sym == 'i' || sdl_sym == 'I' || sdl_sym == 'e' || sdl_sym == 'E') {
             PartyStatusActivateAction(20203);
+        } else if (sdl_sym == 'h' || sdl_sym == 'H') {
+            PartyStatusActivateAction(20204);
         }
         return true;
     }
@@ -14726,6 +15331,19 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
             }
             g_rt.u7.Reset();
             OpenPartyStatusModal();
+            return true;
+        }
+    }
+    /* Hotkey H: Authentic 1-key Quick Heal (consumes SE bandage 0x86 / MD O2 bottle 0x144 for most wounded member) */
+    if ((sdl_sym == 'h' || sdl_sym == 'H') && EscMenuCanOpen()) {
+#ifdef _WIN32
+        bool mod_held = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
+                        ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
+#else
+        bool mod_held = false;
+#endif
+        if (!mod_held) {
+            ExecuteQuickHeal(-1, false);
             return true;
         }
     }
@@ -15081,6 +15699,28 @@ void GamepadDispatchVirtualClick() {
     g_rt.gamepad.in_dispatch = false;
 }
 
+/* Inspect last 2 lines of Window 3 (Message Log) to classify native DOS prompts
+ * (Rest Y/N, Rest hours 1-9, Guard selection, MD gun setting R/S/C) for gamepad hints. */
+int DetectNativeDosPromptKind() {
+    if (!g_rt.win[3].active || g_rt.win[3].lines.empty()) return 0;
+    std::string tail;
+    size_t n = g_rt.win[3].lines.size();
+    size_t start = (n >= 2) ? (n - 2) : 0;
+    for (size_t i = start; i < n; ++i) {
+        for (const auto &sc : g_rt.win[3].lines[i].chars) {
+            AppendUtf8Codepoint(tail, sc.cp);
+        }
+        tail.push_back(' ');
+    }
+    auto has = [&](const char *sub) -> bool { return tail.find(sub) != std::string::npos; };
+    if (has("How many hours") || has("幾小時") || has("幾個小時") || has("多久")) return 2;
+    if (has("Who will guard") || has("守夜") || has("警戒") || has("站崗")) return 3;
+    if (has("New setting") || has("Shotgun") || has("Combination") || has("射擊模式") || has("新設定")) return 4;
+    if (has("sunrise") || has("sunset") || has("Rest until") || has("休息至") || has("日出") || has("日落") ||
+        has("(Y/N)") || has("是否")) return 1;
+    return 5;
+}
+
 void WOU_ZH_TickGamepad() {
 #ifdef _WIN32
     auto &gp = g_rt.gamepad;
@@ -15275,6 +15915,8 @@ void WOU_ZH_TickGamepad() {
         int step = poll_nav_step();
         if (step == 0) BIOS_AddKeyToBuffer(0x4800); /* Up */
         else if (step == 2) BIOS_AddKeyToBuffer(0x5000); /* Down */
+        else if (step == 3) BIOS_AddKeyToBuffer(0x4B00); /* Left */
+        else if (step == 1) BIOS_AddKeyToBuffer(0x4D00); /* Right */
         if (pressed & kA) {
             BIOS_AddKeyToBuffer(g_rt.launcher_click_anywhere_continue ? 0x3920 : 0x1C0D);
         } else if (pressed & kStart) {
@@ -15285,6 +15927,15 @@ void WOU_ZH_TickGamepad() {
             BIOS_AddKeyToBuffer(0x1E61); /* 'a' */
         } else if (pressed & kY) {
             BIOS_AddKeyToBuffer(0x3062); /* 'b' */
+        } else if (pressed & kRB) {
+            BIOS_AddKeyToBuffer(0x2E63); /* 'c' (for 3-choice character creation) */
+        } else if (pressed & kLB) {
+            /* Quick default name entry ("Avatar" + Enter) for zero-keyboard character creation */
+            static const uint16_t kAvatarKeys[7] = {
+                0x1E41 /* A */, 0x2F76 /* v */, 0x1E61 /* a */, 0x1474 /* t */,
+                0x1E61 /* a */, 0x1372 /* r */, 0x1C0D /* Enter */
+            };
+            for (uint16_t k : kAvatarKeys) BIOS_AddKeyToBuffer(k);
         }
         return;
     }
@@ -15343,6 +15994,7 @@ void WOU_ZH_TickGamepad() {
         if (pressed & kA) GamepadDispatchKey('c');
         if (pressed & kX) GamepadDispatchKey('s');
         if (pressed & kY) GamepadDispatchKey('i');
+        if (rt_pressed) GamepadDispatchKey('h'); /* Quick Heal */
         if (pressed & (kB | kStart)) GamepadDispatchKey(27);
         return;
     }
@@ -15493,7 +16145,7 @@ void WOU_ZH_TickGamepad() {
         } else if (lt_pressed) {
             BIOS_AddKeyToBuffer(0x1372); /* 'r': Rest / Camp */
         } else if (rt_pressed) {
-            GamepadDispatchKey(']'); /* Cycle right-panel party member */
+            GamepadDispatchKey('h'); /* Quick Heal most wounded party member */
         } else if (pressed & kL3) {
             GamepadDispatchKey('o'); /* Cycle top-right native view */
         } else if (pressed & kBack) {
@@ -15502,9 +16154,33 @@ void WOU_ZH_TickGamepad() {
             GamepadDispatchKey(27); /* Esc: System Menu */
         }
     } else {
-        /* Fallback during native DOS prompts (e.g. Rest hours / Save Y/N) */
-        if (pressed & kA) BIOS_AddKeyToBuffer(0x1C0D);
-        else if (pressed & kB) BIOS_AddKeyToBuffer(0x011B);
+        /* Context-aware native DOS prompt helper (Rest Y/N, Rest hours, Guard, MD gun setting R/S/C) */
+        int pkind = DetectNativeDosPromptKind();
+        if (pkind == 1) { /* Rest until sunrise/sunset or Y/N */
+            if (pressed & kA) BIOS_AddKeyToBuffer(0x1579); /* 'y' */
+            else if (pressed & kX) BIOS_AddKeyToBuffer(0x316E); /* 'n' */
+            else if (pressed & kB) BIOS_AddKeyToBuffer(0x011B); /* Esc */
+        } else if (pkind == 2) { /* How many hours? (1-9) */
+            if (pressed & kA) BIOS_AddKeyToBuffer(0x0938); /* '8' */
+            else if (pressed & kX) BIOS_AddKeyToBuffer(0x0534); /* '4' */
+            else if (pressed & kY) BIOS_AddKeyToBuffer(0x0231); /* '1' */
+            else if (pressed & kB) BIOS_AddKeyToBuffer(0x011B); /* Esc */
+        } else if (pkind == 3) { /* Who will guard? */
+            if (pressed & kA) BIOS_AddKeyToBuffer(0x1C0D); /* Enter: no guard */
+            else if (pressed & kX) BIOS_AddKeyToBuffer(0x0231); /* '1' */
+            else if (pressed & kY) BIOS_AddKeyToBuffer(0x0332); /* '2' */
+            else if (pressed & kB) BIOS_AddKeyToBuffer(0x011B); /* Esc */
+        } else if (pkind == 4) { /* MD Belgian Combine / Ray Gun setting (C/R/S) */
+            if (pressed & kA) BIOS_AddKeyToBuffer(0x2E63); /* 'c' Combination */
+            else if (pressed & kX) BIOS_AddKeyToBuffer(0x1372); /* 'r' Rifle */
+            else if (pressed & kY) BIOS_AddKeyToBuffer(0x1F73); /* 's' Shotgun */
+            else if (pressed & kB) BIOS_AddKeyToBuffer(0x1C0D); /* Enter: keep current */
+        } else {
+            if (pressed & kA) BIOS_AddKeyToBuffer(0x1C0D);
+            else if (pressed & kX) BIOS_AddKeyToBuffer(0x1579); /* 'y' */
+            else if (pressed & kY) BIOS_AddKeyToBuffer(0x316E); /* 'n' */
+            else if (pressed & kB) BIOS_AddKeyToBuffer(0x011B);
+        }
     }
 #endif
 }
@@ -15513,35 +16189,46 @@ void WOU_ZH_DrawGamepadHudBar32(
     uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
     double sx, double sy, int scale_factor,
     unsigned int rs, unsigned int gs, unsigned int bs) {
-    if (!g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) return;
-    if (!g_rt.gamepad.mode_active) return;
-    /* Modals already adapt their own footer bars to gamepad legends */
-    if (g_rt.esc_menu.IsOpen() || g_rt.party_modal.open || g_rt.trade_modal.open ||
-        g_rt.cont_modal.open || g_rt.ctx_menu.open) {
-        return;
-    }
+    if (!g_wou_zh_hooks_active || !g_rt.gamepad.mode_active) return;
 
     const char *hint = nullptr;
-    bool in_talk_gets = WOU_ZH_IsInTalkInput();
-    bool in_win2 = g_rt.win[2].active &&
-                   (in_talk_gets ||
-                    mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0 ||
-                    ReadCurrentClip().win_idx == 2);
-    if (in_win2) {
-        hint = (!in_talk_gets && g_rt.win2_waiting_pause)
-                   ? "[A] 繼續  ·  [右搖桿] 捲動對話紀錄"
-                   : "[←→] 選話題  ·  [A] 送出  ·  [B] 再見/取消  ·  [LB/RB] 翻頁  ·  [右搖桿] 捲動";
-    } else if (g_rt.prof.ds_SelectMode != 0 &&
-               mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_SelectMode)) == 1 &&
-               mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)) != 0) {
-        /* Aiming reticle draws its own gamepad legend directly on map viewport */
-        return;
-    } else if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) == 0 &&
-               mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) == 0 &&
-               mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseOn)) != 0) {
-        hint = (g_rt.gamepad.vcur_vis_frames > 0)
-                   ? "[右搖桿] 移動游標  ·  [R3 / RT] 左鍵點擊  ·  [A] 前方互動  ·  [Start] 選單"
-                   : "[A] 互動  [X] 攻擊  [Y] 背包  [RB] 隊伍  [LB] 戰鬥  [LT] 休息  [Back] 地圖  [Start] 選單";
+    if (g_rt.is_launcher) {
+        hint = "[十字鍵/搖桿] 選單  ·  [A] 確認/繼續  ·  [B] 返回  ·  [X/Y] 選項 A/B  ·  [LB] 輸入預設名稱 Avatar";
+    } else {
+        if (g_rt.dgroup_seg == 0) return;
+        /* Modals already adapt their own footer bars to gamepad legends */
+        if (g_rt.esc_menu.IsOpen() || g_rt.party_modal.open || g_rt.trade_modal.open ||
+            g_rt.cont_modal.open || g_rt.ctx_menu.open) {
+            return;
+        }
+        bool in_talk_gets = WOU_ZH_IsInTalkInput();
+        bool in_win2 = g_rt.win[2].active &&
+                       (in_talk_gets ||
+                        mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0 ||
+                        ReadCurrentClip().win_idx == 2);
+        if (in_win2) {
+            hint = (!in_talk_gets && g_rt.win2_waiting_pause)
+                       ? "[A] 繼續  ·  [右搖桿] 捲動對話紀錄"
+                       : "[←→] 選話題  ·  [A] 送出  ·  [B] 再見/取消  ·  [LB/RB] 翻頁  ·  [右搖桿] 捲動";
+        } else if (g_rt.prof.ds_SelectMode != 0 &&
+                   mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_SelectMode)) == 1 &&
+                   mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)) != 0) {
+            /* Aiming reticle draws its own gamepad legend directly on map viewport */
+            return;
+        } else if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) == 0 &&
+                   mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) == 0 &&
+                   mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseOn)) != 0 &&
+                   mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)) == 0) {
+            hint = (g_rt.gamepad.vcur_vis_frames > 0)
+                       ? "[右搖桿] 移動游標  ·  [R3 / RT] 左鍵點擊  ·  [A] 前方互動  ·  [Start] 選單"
+                       : "[A] 互動  [X] 攻擊  [Y] 背包  [RB] 隊伍  [LB] 戰鬥  [LT] 休息  [RT] 治療  [Back] 地圖  [Start] 選單";
+        } else if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) == 0) {
+            int pkind = DetectNativeDosPromptKind();
+            if (pkind == 1) hint = "[A] 是 (Y)  ·  [X] 否 (N)  ·  [B] 取消";
+            else if (pkind == 2) hint = "[A] 休息 8 小時  ·  [X] 4 小時  ·  [Y] 1 小時  ·  [B] 取消";
+            else if (pkind == 3) hint = "[A] 無人守夜 (Enter)  ·  [X] 1號隊員守夜  ·  [Y] 2號隊員守夜  ·  [B] 取消";
+            else if (pkind == 4) hint = "[A] 複合模式 (C)  ·  [X] 步槍模式 (R)  ·  [Y] 霰彈模式 (S)  ·  [B] 保持原狀";
+        }
     }
     if (!hint) return;
 

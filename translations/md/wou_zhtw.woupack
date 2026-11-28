@@ -258,7 +258,7 @@ ui	1:Xichak_	md_npc_xichak_	西查克
 ui	1:Yellin	md_npc_yellin	耶林
 obj_name	"sandbar&	md_look_sandbar	沙洲
 obj_name	acid	md_look_acid	強酸
-obj_name	belgian combine	md_look_belgian_combine	比利時聯合農機
+obj_name	belgian combine	md_look_belgian_combine	比利時複合槍
 obj_name	cupid's bow and arrows	md_look_cupid_s_bow_and_arrows	邱比特弓箭
 obj_name	dibbs	md_look_dibbs	迪布斯
 obj_name	m60 machine gun	md_look_m60_machine_gun	M60 機關槍
@@ -675,9 +675,9 @@ obj_name	silk scarf	md_look_silk_scarf	絲巾
 obj_name	sledge hammer	md_look_sledge_hammer	長柄大鎚
 obj_name	sleeping person	md_look_sleeping_person	沉睡的人
 obj_name	sling	md_look_sling	投石索
-obj_name	sling stone\s	md_look_sling_stone_s	投石子彈
-obj_name	sling stone	md_look_sling_stone	投石子彈
-obj_name	sling stones	md_look_sling_stones	投石子彈
+obj_name	sling stone\s	md_look_sling_stone_s	投石彈丸
+obj_name	sling stone	md_look_sling_stone	投石彈丸
+obj_name	sling stones	md_look_sling_stones	投石彈丸
 obj_name	sloping ground	md_look_sloping_ground	斜坡地面
 obj_name	small crater	md_look_small_crater	小隕石坑
 obj_name	small pouch	md_look_small_pouch	小皮袋
@@ -2359,7 +2359,7 @@ dlg_txt	28:dead7c109e68dded	bill_pc0517	「十顆小氧礦石\n換十發手槍�
 dlg_txt	28:9a7be4188091fb6b	bill_pc058e	「每組十發霰彈槍子彈\n要價二十顆小氧礦石。\n請問你要幾組（每組十發）？」\n
 dlg_txt	28:5a26c2ac15c19c32	bill_pc0603	「三十顆小氧礦石\n跟你換一組十發步槍子彈。\n請問你要幾組（每組十發）？」\n
 dlg_txt	28:852cd59f63376e94	bill_pc067e	「四十顆小氧礦石\n我給你十發獵象槍子彈。\n請問你要幾組（每組十發）？」\n
-dlg_txt	28:031bec7e4f5ee2f8	bill_pc06f7	「這投石子彈十顆\n要價五顆小氧礦石。\n請問你要換幾份？」\n
+dlg_txt	28:031bec7e4f5ee2f8	bill_pc06f7	「這投石彈丸十顆\n要價五顆小氧礦石。\n請問你要換幾份？」\n
 dlg_txt	28:d8a9f66da100c99c	bill_pc0773	「十顆小氧礦石\n換一打箭矢。\n請問你要幾打？」\n
 dlg_txt	28:5295886e2eb09da7	bill_pc07e0	他朝災星簡點了點頭。\n「那些東西你得去問簡小姐才行。」\n
 dlg_txt	28:c99daa31388b089c	bill_pc083b	「這點我幫不上忙，夥伴。不過你可以去問問簡小姐。」\n
@@ -2379,8 +2379,8 @@ dlg_txt	28:63aac495a8f522e3	bill_pc0cba	「你買不起 #0 發步槍子彈。
 dlg_txt	28:8c479b9e4d16eda0	bill_pc0cfe	他收下你 #1 顆氧礦石，並交給你 #0 發步槍子彈。\n
 dlg_txt	28:a337bf1c7cc690c4	bill_pc0d74	「你買不起 #0 發獵象槍子彈。
 dlg_txt	28:964ab241985d0989	bill_pc0dbe	他收下你 #1 顆氧礦石，並交給你 #0 發獵象槍子彈。\n
-dlg_txt	28:05d9b27597f6b704	bill_pc0e3a	「你買不起那麼多投石子彈。
-dlg_txt	28:e11bde45f23420aa	bill_pc0e84	他收下你 #1 顆氧礦石，並交給你 #0 顆投石子彈。\n
+dlg_txt	28:05d9b27597f6b704	bill_pc0e3a	「你買不起那麼多投石彈丸。
+dlg_txt	28:e11bde45f23420aa	bill_pc0e84	他收下你 #1 顆氧礦石，並交給你 #0 顆投石彈丸。\n
 dlg_txt	28:d732c00b5fc4ae71	bill_pc0ef9	「你買不起 #0 支箭矢。
 dlg_txt	28:ce8357f0e799fbc1	bill_pc0f36	他收下你 #1 顆氧礦石，並交給你 #0 支箭矢。\n
 dlg_txt	28:f2a18a31fd9d88a3	bill_pc0f9c	「你買不起 #0 頂帳篷。

@@ -150,7 +150,7 @@ ui	1:Yellin	md_npc_yellin	耶林
 # --- All 469 MD LOOK.LZC Objects, Tiles, Machines & Creatures (singular + plural keys) ---
 obj_name	"sandbar&	md_look_sandbar	沙洲
 obj_name	acid	md_look_acid	強酸
-obj_name	belgian combine	md_look_belgian_combine	比利時聯合農機
+obj_name	belgian combine	md_look_belgian_combine	比利時複合槍
 obj_name	cupid's bow and arrows	md_look_cupid_s_bow_and_arrows	邱比特弓箭
 obj_name	dibbs	md_look_dibbs	迪布斯
 obj_name	m60 machine gun	md_look_m60_machine_gun	M60 機關槍
@@ -567,9 +567,9 @@ obj_name	silk scarf	md_look_silk_scarf	絲巾
 obj_name	sledge hammer	md_look_sledge_hammer	長柄大鎚
 obj_name	sleeping person	md_look_sleeping_person	沉睡的人
 obj_name	sling	md_look_sling	投石索
-obj_name	sling stone\s	md_look_sling_stone_s	投石子彈
-obj_name	sling stone	md_look_sling_stone	投石子彈
-obj_name	sling stones	md_look_sling_stones	投石子彈
+obj_name	sling stone\s	md_look_sling_stone_s	投石彈丸
+obj_name	sling stone	md_look_sling_stone	投石彈丸
+obj_name	sling stones	md_look_sling_stones	投石彈丸
 obj_name	sloping ground	md_look_sloping_ground	斜坡地面
 obj_name	small crater	md_look_small_crater	小隕石坑
 obj_name	small pouch	md_look_small_pouch	小皮袋

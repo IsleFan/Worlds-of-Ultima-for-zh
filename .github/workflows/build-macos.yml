@@ -58,7 +58,7 @@ jobs:
           mkdir -p build
           clang++ -std=c++17 -O2 -Wall -Wextra -Iruntime/dosboxx \
             runtime/dosboxx/wou_zh_core.cpp \
-            runtime/dosboxx/test_wou_zh_core.cpp \
+            tests/test_wou_zh_core.cpp \
             -o build/test_wou_zh_core
           ./build/test_wou_zh_core
           python3 -m unittest tests.test_wou_launcher tests.test_text_event -v

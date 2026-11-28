@@ -412,6 +412,8 @@ if (![string]::IsNullOrWhiteSpace($TitleFontPath) -and (Test-Path $TitleFontPath
     Remove-Item Env:WOU_ZH_TITLE_FONT
 }
 $env:WOU_ZH_LOG            = $WouLogPath
+$env:WOU_ZH_WORK_DIR       = $WorkDir
+$env:WOU_ZH_SAVE_DIR       = $SaveDir
 $env:WOU_ZH_TOPICS_FILE    = (Join-Path $WorkDir "discovered_topics.txt")
 $env:WOU_ZH_RAW_CAPTURE    = "0"
 

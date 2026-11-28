@@ -244,6 +244,142 @@ static void TestInputAliasAndClickableKeywords() {
               << ", MD=" << md_aliases.Size() << ")\n";
 }
 
+void TestLookLzcAndCleanName() {
+    assert(CleanLookLzcSingular("kni/fe\\ves") == "knife");
+    assert(CleanLookLzcSingular("spear\\s") == "spear");
+    assert(CleanLookLzcSingular("rub/y\\ies") == "ruby");
+    assert(CleanLookLzcSingular("\"sandbar&") == "sandbar");
+    assert(CleanLookLzcSingular("pair\\s of boots") == "pair of boots");
+
+    /* Build a synthetic uncompressed LZC container with member 0 = LOOK table */
+    std::vector<uint8_t> payload;
+    auto push_entry = [&](uint16_t tid, const char *s) {
+        payload.push_back(uint8_t(tid & 0xFF));
+        payload.push_back(uint8_t((tid >> 8) & 0xFF));
+        while (*s) payload.push_back(uint8_t(*s++));
+        payload.push_back(0);
+    };
+    push_entry(10, "grass");
+    push_entry(25, "kni/fe\\ves");
+    push_entry(100, "torch\\es");
+
+    std::vector<uint8_t> lzc;
+    /* 4-byte total size header + 1x4-byte directory entry (off=8, flg=0x02 uncompressed) */
+    uint32_t total = uint32_t(8 + payload.size());
+    lzc.push_back(uint8_t(total & 0xFF));
+    lzc.push_back(uint8_t((total >> 8) & 0xFF));
+    lzc.push_back(uint8_t((total >> 16) & 0xFF));
+    lzc.push_back(uint8_t((total >> 24) & 0xFF));
+    uint32_t entry0 = 0x02000008u;
+    lzc.push_back(uint8_t(entry0 & 0xFF));
+    lzc.push_back(uint8_t((entry0 >> 8) & 0xFF));
+    lzc.push_back(uint8_t((entry0 >> 16) & 0xFF));
+    lzc.push_back(uint8_t((entry0 >> 24) & 0xFF));
+    lzc.insert(lzc.end(), payload.begin(), payload.end());
+
+    LookLzcTable tbl;
+    assert(tbl.LoadFromLzcBuffer(lzc.data(), lzc.size()));
+    assert(tbl.Size() == 3);
+    assert(tbl.LookupTile(0) == "grass");
+    assert(tbl.LookupTile(10) == "grass");
+    assert(tbl.LookupTile(11) == "kni/fe\\ves");
+    assert(tbl.LookupTile(25) == "kni/fe\\ves");
+    assert(tbl.LookupTile(99) == "torch\\es");
+    assert(tbl.LookupTile(100) == "torch\\es");
+    assert(tbl.LookupTile(101).empty());
+
+    /* Synthetic TALK.LZC with 1 NPC header: 0xFF, npc_id=24, "Garrett", 0xF1 */
+    std::vector<uint8_t> tpay = {0xFF, 24, 'G','a','r','r','e','t','t', 0xF1, 0xEE};
+    std::vector<uint8_t> tlzc;
+    uint32_t ttot = uint32_t(8 + tpay.size());
+    tlzc.push_back(uint8_t(ttot & 0xFF));
+    tlzc.push_back(uint8_t((ttot >> 8) & 0xFF));
+    tlzc.push_back(uint8_t((ttot >> 16) & 0xFF));
+    tlzc.push_back(uint8_t((ttot >> 24) & 0xFF));
+    tlzc.push_back(0x08); tlzc.push_back(0x00); tlzc.push_back(0x00); tlzc.push_back(0x02);
+    tlzc.insert(tlzc.end(), tpay.begin(), tpay.end());
+    TalkNpcNameTable tnames;
+    assert(tnames.LoadFromTalkLzcBuffer(tlzc.data(), tlzc.size()));
+    assert(tnames.LookupNpcEn(24) == "Garrett");
+    assert(tnames.LookupNpcEn(99).empty());
+
+    std::cout << "[PASS] TestLookLzcAndCleanName\n";
+}
+
+void TestAutomapWorldAndFogOfWar() {
+    /* Synthetic MAP (32256 bytes) + CHUNKS (65536 bytes) + PAL + TILEINDX + MAPTILES */
+    std::vector<uint8_t> map_b(32256, 0);
+    std::vector<uint8_t> chunks(65536, 1); /* default tile 1 */
+    std::vector<uint8_t> pal(768, 0);
+    /* Palette entry 10 = green (0, 63, 0), entry 20 = red (63, 0, 0) */
+    pal[10 * 3 + 1] = 63;
+    pal[20 * 3 + 0] = 63;
+
+    /* Pack chunk 5 at surface (cx=0, cy=0) [even] and chunk 7 at (cx=1, cy=0) [odd] */
+    map_b[0] = 5 & 0xFF;
+    map_b[1] = uint8_t(((5 >> 8) & 0x0F) | ((7 & 0x0F) << 4));
+    map_b[2] = uint8_t((7 >> 4) & 0xFF);
+
+    /* Pack chunk 9 at underground z=1 (cx=0, cy=0) */
+    map_b[0x6000 + 0] = 9;
+    map_b[0x6000 + 1] = 0;
+    map_b[0x6000 + 2] = 0;
+
+    /* Chunk 5 tile (3, 4) = tile 12; Chunk 7 tile (2, 1) = tile 13; Chunk 9 tile (0, 0) = tile 12 */
+    chunks[5 * 64 + 4 * 8 + 3] = 12;
+    chunks[7 * 64 + 1 * 8 + 2] = 13;
+    chunks[9 * 64 + 0] = 12;
+
+    std::vector<uint8_t> tidx(4096, 0);
+    std::vector<uint8_t> mtiles(256 * 256, 0);
+    for (int t = 0; t < 257; ++t) {
+        uint16_t para = uint16_t(t * 16);
+        tidx[t * 2 + 0] = uint8_t(para & 0xFF);
+        tidx[t * 2 + 1] = uint8_t((para >> 8) & 0xFF);
+    }
+    std::memset(mtiles.data() + 12 * 256, 10, 256); /* green */
+    std::memset(mtiles.data() + 13 * 256, 20, 256); /* red */
+
+    AutomapWorld world;
+    assert(world.LoadFromBuffers(map_b.data(), map_b.size(),
+                                 chunks.data(), chunks.size(),
+                                 tidx.data(), tidx.size(),
+                                 mtiles.data(), mtiles.size(),
+                                 pal.data(), pal.size()));
+    assert(world.IsLoaded());
+    assert(world.GetTileAt(3, 4, 0) == 12);
+    assert(world.GetTileAt(8 + 2, 1, 0) == 13);
+    assert(world.GetTileAt(0, 0, 1) == 12);
+    uint8_t r = 0, g = 0, b = 0;
+    world.GetTileRgb(12, r, g, b);
+    assert(r == 0 && g == 255 && b == 0);
+    world.GetTileRgb(13, r, g, b);
+    assert(r == 255 && g == 0 && b == 0);
+
+    /* Fog of war + wrap + serialization round-trip */
+    AutomapFogOfWar fow;
+    assert(!fow.IsExplored(0, 0, 0));
+    assert(!fow.HasAnyExplored(0));
+    assert(fow.RevealAround(0, 0, 0, 10));
+    assert(fow.IsExplored(0, 0, 0));
+    assert(fow.IsExplored(1022, 1022, 0)); /* wrapped edge! */
+    assert(!fow.IsExplored(512, 512, 0));
+    assert(fow.ExploredPercentTenth(0) >= 1);
+    assert(!fow.HasAnyExplored(1));
+    assert(fow.RevealAround(12, 12, 1, 8));
+    assert(fow.HasAnyExplored(1));
+
+    auto blob = fow.Serialize();
+    AutomapFogOfWar fow2;
+    assert(fow2.Deserialize(blob.data(), blob.size()));
+    assert(fow2.IsExplored(0, 0, 0));
+    assert(fow2.IsExplored(1022, 1022, 0));
+    assert(fow2.IsExplored(12, 12, 1));
+    assert(!fow2.IsExplored(512, 512, 0));
+
+    std::cout << "[PASS] TestAutomapWorldAndFogOfWar\n";
+}
+
 int main() {
     TestSha256AndVersionGuard();
     TestUtf8StrictAndCommitGate();
@@ -251,6 +387,8 @@ int main() {
     TestWindowOverlayLifecycle();
     TestRealP2PacksLoadCleanly();
     TestInputAliasAndClickableKeywords();
+    TestLookLzcAndCleanName();
+    TestAutomapWorldAndFogOfWar();
     std::cout << "ALL WOU_ZH_CORE C++ UNIT TESTS PASSED!\n";
     return 0;
 }

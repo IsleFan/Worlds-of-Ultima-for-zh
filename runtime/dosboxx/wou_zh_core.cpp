@@ -1127,4 +1127,583 @@ GameVersionMatch IdentifySupportedGameExe(const std::string &exe_sha256) {
   return {false, "", "", low, false};
 }
 
+/* ============================================================================
+ * 8. Clean-Room LZC / LZW Decompressor & LOOK.LZC Table (for Hover Tooltip)
+ * ============================================================================
+ */
+
+bool LzwDecompressBuffer(const uint8_t *data, size_t len,
+                         std::vector<uint8_t> &out) {
+  out.clear();
+  if (!data || len < 4)
+    return false;
+  uint32_t uncomp_size = uint32_t(data[0]) | (uint32_t(data[1]) << 8) |
+                         (uint32_t(data[2]) << 16) | (uint32_t(data[3]) << 24);
+  if (uncomp_size == 0)
+    return true;
+  if (uncomp_size > 4u * 1024u * 1024u)
+    return false;
+
+  const uint8_t *src = data + 4;
+  const size_t src_len = len - 4;
+  size_t bit_pos = 0;
+
+  auto read_bits = [&](int nbits) -> uint32_t {
+    size_t byte_idx = bit_pos >> 3;
+    if (byte_idx >= src_len)
+      return 0x101u;
+    uint32_t b0 = src[byte_idx];
+    uint32_t b1 = (byte_idx + 1 < src_len) ? src[byte_idx + 1] : 0u;
+    uint32_t b2 = (byte_idx + 2 < src_len) ? src[byte_idx + 2] : 0u;
+    uint32_t window = b0 | (b1 << 8) | (b2 << 16);
+    uint32_t val = (window >> (bit_pos & 7)) & ((1u << nbits) - 1u);
+    bit_pos += size_t(nbits);
+    return val;
+  };
+
+  out.reserve(uncomp_size);
+  int bits = 9;
+  std::vector<std::string> table(4096);
+  uint32_t next_code = 0x102u;
+  std::string prev;
+  std::string entry;
+
+  while (out.size() < uncomp_size) {
+    uint32_t code = read_bits(bits);
+    if (code == 0x101u)
+      break;
+    if (code == 0x100u) {
+      bits = 9;
+      next_code = 0x102u;
+      code = read_bits(bits);
+      if (code == 0x101u)
+        break;
+      if (code >= 0x100u)
+        return false;
+      prev.assign(1, char(code));
+      out.push_back(uint8_t(code));
+      continue;
+    }
+    if (code < 0x100u) {
+      entry.assign(1, char(code));
+    } else if (code < next_code && code < 4096u) {
+      entry = table[code];
+    } else if (code == next_code && !prev.empty()) {
+      entry = prev;
+      entry.push_back(prev[0]);
+    } else {
+      return false;
+    }
+
+    out.insert(out.end(), entry.begin(), entry.end());
+    if (!prev.empty() && next_code < 4096u) {
+      std::string comb = prev;
+      comb.push_back(entry[0]);
+      table[next_code] = std::move(comb);
+      next_code++;
+      if (next_code == (1u << bits) && bits < 12) {
+        bits++;
+      }
+    }
+    prev = entry;
+  }
+
+  if (out.size() > uncomp_size) {
+    out.resize(uncomp_size);
+  }
+  return !out.empty();
+}
+
+std::string CleanLookLzcSingular(const std::string &raw) {
+  std::string out;
+  out.reserve(raw.size());
+  bool skipping_plural = false;
+  for (size_t i = 0; i < raw.size(); ++i) {
+    char c = raw[i];
+    if (c == '"' || c == '&' || c == '^') {
+      continue;
+    }
+    if (c == '/') {
+      /* Singular stem continues right after '/' (e.g. "kni/fe\\ves" -> "knife") */
+      skipping_plural = false;
+      continue;
+    }
+    if (c == '\\') {
+      /* Plural suffix starts at '\\' and runs until space or end */
+      skipping_plural = true;
+      continue;
+    }
+    if (skipping_plural) {
+      if (c == ' ') {
+        skipping_plural = false;
+        out.push_back(c);
+      }
+      continue;
+    }
+    out.push_back(c);
+  }
+  size_t a = 0;
+  while (a < out.size() && (out[a] == ' ' || out[a] == '\t' || out[a] == '\r' || out[a] == '\n')) ++a;
+  size_t b = out.size();
+  while (b > a && (out[b - 1] == ' ' || out[b - 1] == '\t' || out[b - 1] == '\r' || out[b - 1] == '\n')) --b;
+  return out.substr(a, b - a);
+}
+
+void LookLzcTable::Clear() { entries_.clear(); }
+
+bool LookLzcTable::LoadFromLzcBuffer(const uint8_t *data, size_t len) {
+  entries_.clear();
+  if (!data || len < 8)
+    return false;
+  auto read_u32 = [&](size_t off) -> uint32_t {
+    return uint32_t(data[off]) | (uint32_t(data[off + 1]) << 8) |
+           (uint32_t(data[off + 2]) << 16) | (uint32_t(data[off + 3]) << 24);
+  };
+  uint32_t first_off = read_u32(4) & 0x00FFFFFFu;
+  if (first_off < 8 || first_off > len)
+    return false;
+  size_t slot_count = (first_off - 4) / 4;
+  std::vector<uint32_t> dir(slot_count);
+  for (size_t i = 0; i < slot_count; ++i) {
+    dir[i] = read_u32(4 + i * 4);
+  }
+
+  /* Find member 0 (first non-empty member) */
+  std::vector<uint8_t> payload;
+  bool found = false;
+  for (size_t i = 0; i < slot_count; ++i) {
+    uint8_t flg = uint8_t((dir[i] >> 24) & 0xFFu);
+    uint32_t off = dir[i] & 0x00FFFFFFu;
+    if (off == 0 || flg == 0x00 || flg == 0xFF || off >= len)
+      continue;
+    uint32_t nxt = uint32_t(len);
+    for (size_t j = i + 1; j < slot_count; ++j) {
+      uint32_t o2 = dir[j] & 0x00FFFFFFu;
+      if (o2 > off) {
+        nxt = o2;
+        break;
+      }
+    }
+    if (nxt <= off || nxt > len)
+      return false;
+    bool compressed = (flg == 0x01 || flg == 0x20 || flg == 0xC1);
+    if (compressed) {
+      if (!LzwDecompressBuffer(data + off, nxt - off, payload))
+        return false;
+    } else {
+      payload.assign(data + off, data + nxt);
+    }
+    found = true;
+    break;
+  }
+  if (!found || payload.size() < 4)
+    return false;
+
+  size_t pos = 0;
+  while (pos + 2 < payload.size()) {
+    uint16_t tid =
+        uint16_t(payload[pos]) | (uint16_t(payload[pos + 1]) << 8);
+    pos += 2;
+    size_t nul = pos;
+    while (nul < payload.size() && payload[nul] != 0)
+      ++nul;
+    if (nul >= payload.size())
+      break;
+    std::string text(reinterpret_cast<const char *>(payload.data() + pos),
+                     nul - pos);
+    entries_.push_back({tid, std::move(text)});
+    pos = nul + 1;
+  }
+  return !entries_.empty();
+}
+
+std::string LookLzcTable::LookupTile(uint16_t tile_id) const {
+  if (entries_.empty())
+    return {};
+  /* Exact GetTileString() semantics: scan until entry.tile_id >= tile_id */
+  for (const auto &e : entries_) {
+    if (e.tile_id >= tile_id) {
+      return e.text;
+    }
+  }
+  return {};
+}
+
+void TalkNpcNameTable::Clear() { names_.clear(); }
+
+bool TalkNpcNameTable::LoadFromTalkLzcBuffer(const uint8_t *data, size_t len) {
+  names_.clear();
+  if (!data || len < 8)
+    return false;
+  auto read_u32 = [&](size_t off) -> uint32_t {
+    return uint32_t(data[off]) | (uint32_t(data[off + 1]) << 8) |
+           (uint32_t(data[off + 2]) << 16) | (uint32_t(data[off + 3]) << 24);
+  };
+  uint32_t first_off = read_u32(4) & 0x00FFFFFFu;
+  if (first_off < 8 || first_off > len)
+    return false;
+  size_t slot_count = (first_off - 4) / 4;
+  std::vector<uint32_t> dir(slot_count);
+  for (size_t i = 0; i < slot_count; ++i) {
+    dir[i] = read_u32(4 + i * 4);
+  }
+
+  std::vector<uint8_t> payload;
+  for (size_t i = 0; i < slot_count; ++i) {
+    uint8_t flg = uint8_t((dir[i] >> 24) & 0xFFu);
+    uint32_t off = dir[i] & 0x00FFFFFFu;
+    if (off == 0 || flg == 0x00 || flg == 0xFF || off >= len)
+      continue;
+    uint32_t nxt = uint32_t(len);
+    for (size_t j = i + 1; j < slot_count; ++j) {
+      uint32_t o2 = dir[j] & 0x00FFFFFFu;
+      if (o2 > off) {
+        nxt = o2;
+        break;
+      }
+    }
+    if (nxt <= off || nxt > len)
+      continue;
+    bool compressed = (flg == 0x01 || flg == 0x20 || flg == 0xC1);
+    payload.clear();
+    if (compressed) {
+      if (!LzwDecompressBuffer(data + off, nxt - off, payload))
+        continue;
+    } else {
+      payload.assign(data + off, data + nxt);
+    }
+    /* Valid CONVERSE script starts with 0xFF, npc_id, ASCII name until byte >= 0x80 or 0 */
+    if (payload.size() < 4 || payload[0] != 0xFF)
+      continue;
+    int npc_id = int(payload[1]);
+    std::string nm;
+    for (size_t k = 2; k < payload.size() && k < 52; ++k) {
+      if (payload[k] == 0 || (payload[k] & 0x80) != 0)
+        break;
+      nm.push_back(char(payload[k]));
+    }
+    size_t a = 0;
+    while (a < nm.size() && nm[a] == ' ') ++a;
+    size_t b = nm.size();
+    while (b > a && nm[b - 1] == ' ') --b;
+    nm = nm.substr(a, b - a);
+    if (!nm.empty() && names_.find(npc_id) == names_.end()) {
+      names_[npc_id] = std::move(nm);
+    }
+  }
+  return !names_.empty();
+}
+
+std::string TalkNpcNameTable::LookupNpcEn(int npc_id) const {
+  auto it = names_.find(npc_id);
+  return (it != names_.end()) ? it->second : std::string();
+}
+
+/* ============================================================================
+ * 8. AutomapWorld & AutomapFogOfWar (MAP + CHUNKS + MAPTILES.VGA)
+ * ============================================================================
+ */
+
+namespace {
+inline uint16_t UnpackChunk12(const uint8_t *base, int idx) {
+  int pair = idx >> 1;
+  const uint8_t *p = base + pair * 3;
+  if ((idx & 1) == 0) {
+    return uint16_t(p[0]) | (uint16_t(p[1] & 0x0Fu) << 8);
+  }
+  return uint16_t(p[1] >> 4) | (uint16_t(p[2]) << 4);
+}
+} /* namespace */
+
+void AutomapWorld::Clear() {
+  loaded_ = false;
+  surface_chunks_.clear();
+  for (int i = 0; i < 5; ++i) under_chunks_[i].clear();
+  chunks_.clear();
+  std::memset(tile_rgb_, 0, sizeof(tile_rgb_));
+  std::memset(tile_quad_rgb_, 0, sizeof(tile_quad_rgb_));
+}
+
+bool AutomapWorld::LoadFromBuffers(
+    const uint8_t *map_data, size_t map_len,
+    const uint8_t *chunks_data, size_t chunks_len,
+    const uint8_t *tileindx_data, size_t tileindx_len,
+    const uint8_t *maptiles_data, size_t maptiles_len,
+    const uint8_t *pal_data, size_t pal_len) {
+  Clear();
+  if (!map_data || map_len < 32256 || !chunks_data || chunks_len < 65536) {
+    return false;
+  }
+
+  /* 1. Unpack surface (z=0): 8x8 superchunks of 16x16 chunks (0x180 bytes each) */
+  surface_chunks_.assign(128 * 128, 0);
+  for (int sc_y = 0; sc_y < 8; ++sc_y) {
+    for (int sc_x = 0; sc_x < 8; ++sc_x) {
+      size_t sc_ofs = size_t(sc_y * 8 + sc_x) * 0x180u;
+      const uint8_t *sc_ptr = map_data + sc_ofs;
+      for (int ly = 0; ly < 16; ++ly) {
+        for (int lx = 0; lx < 16; ++lx) {
+          uint16_t cidx = UnpackChunk12(sc_ptr, ly * 16 + lx) & 0x3FFu;
+          int gx = sc_x * 16 + lx;
+          int gy = sc_y * 16 + ly;
+          surface_chunks_[size_t(gy * 128 + gx)] = cidx;
+        }
+      }
+    }
+  }
+
+  /* 2. Unpack underground levels (z=1..5): 32x32 chunks (0x600 bytes each) */
+  for (int z = 1; z <= 5; ++z) {
+    size_t z_ofs = 0x6000u + size_t(z - 1) * 0x600u;
+    const uint8_t *z_ptr = map_data + z_ofs;
+    under_chunks_[z - 1].assign(32 * 32, 0);
+    for (int cy = 0; cy < 32; ++cy) {
+      for (int cx = 0; cx < 32; ++cx) {
+        uint16_t cidx = UnpackChunk12(z_ptr, cy * 32 + cx) & 0x3FFu;
+        under_chunks_[z - 1][size_t(cy * 32 + cx)] = cidx;
+      }
+    }
+  }
+
+  /* 3. Copy 1024 chunks (64 bytes each = 8x8 ground tiles) */
+  chunks_.assign(chunks_data, chunks_data + 65536);
+
+  /* 4. Build 256-entry RGB + 2x2 quadrant RGB tables from MAPTILES.VGA + PAL */
+  uint8_t pal_rgb[256][3] = {};
+  if (pal_data && pal_len >= 768) {
+    for (int i = 0; i < 256; ++i) {
+      int r = int(pal_data[i * 3 + 0] & 0x3Fu);
+      int g = int(pal_data[i * 3 + 1] & 0x3Fu);
+      int b = int(pal_data[i * 3 + 2] & 0x3Fu);
+      pal_rgb[i][0] = uint8_t((r * 255 + 31) / 63);
+      pal_rgb[i][1] = uint8_t((g * 255 + 31) / 63);
+      pal_rgb[i][2] = uint8_t((b * 255 + 31) / 63);
+    }
+  } else {
+    for (int i = 0; i < 256; ++i) {
+      pal_rgb[i][0] = uint8_t((i * 53) & 0xFF);
+      pal_rgb[i][1] = uint8_t((i * 97) & 0xFF);
+      pal_rgb[i][2] = uint8_t((i * 149) & 0xFF);
+    }
+  }
+
+  for (int t = 0; t < 256; ++t) {
+    uint8_t def_r = 22, def_g = 20, def_b = 18;
+    if (tileindx_data && tileindx_len >= 514 && maptiles_data && maptiles_len > 0) {
+      uint32_t o0 = uint32_t(uint16_t(tileindx_data[t * 2]) |
+                             (uint16_t(tileindx_data[t * 2 + 1]) << 8)) * 16u;
+      uint32_t o1 = uint32_t(uint16_t(tileindx_data[(t + 1) * 2]) |
+                             (uint16_t(tileindx_data[(t + 1) * 2 + 1]) << 8)) * 16u;
+      uint32_t sz = (o1 > o0) ? (o1 - o0) : 0u;
+      if (sz >= 256u && size_t(o0) + 256u <= maptiles_len) {
+        const uint8_t *pix = maptiles_data + o0;
+        uint32_t sum_r = 0, sum_g = 0, sum_b = 0, cnt = 0;
+        uint32_t qr[4] = {}, qg[4] = {}, qb[4] = {}, qc[4] = {};
+        for (int py = 0; py < 16; ++py) {
+          int qy = py >> 3;
+          for (int px = 0; px < 16; ++px) {
+            uint8_t idx = pix[py * 16 + px];
+            if (idx == 0xFFu) continue;
+            int qi = qy * 2 + (px >> 3);
+            uint8_t pr = pal_rgb[idx][0];
+            uint8_t pg = pal_rgb[idx][1];
+            uint8_t pb = pal_rgb[idx][2];
+            sum_r += pr; sum_g += pg; sum_b += pb; cnt++;
+            qr[qi] += pr; qg[qi] += pg; qb[qi] += pb; qc[qi]++;
+          }
+        }
+        if (cnt > 0) {
+          def_r = uint8_t(sum_r / cnt);
+          def_g = uint8_t(sum_g / cnt);
+          def_b = uint8_t(sum_b / cnt);
+        }
+        tile_rgb_[t][0] = def_r;
+        tile_rgb_[t][1] = def_g;
+        tile_rgb_[t][2] = def_b;
+        for (int qi = 0; qi < 4; ++qi) {
+          if (qc[qi] > 0) {
+            tile_quad_rgb_[t][qi][0] = uint8_t(qr[qi] / qc[qi]);
+            tile_quad_rgb_[t][qi][1] = uint8_t(qg[qi] / qc[qi]);
+            tile_quad_rgb_[t][qi][2] = uint8_t(qb[qi] / qc[qi]);
+          } else {
+            tile_quad_rgb_[t][qi][0] = def_r;
+            tile_quad_rgb_[t][qi][1] = def_g;
+            tile_quad_rgb_[t][qi][2] = def_b;
+          }
+        }
+        continue;
+      } else if (sz >= 8u && size_t(o0) + 8u <= maptiles_len) {
+        /* Compact 16-byte animated/solid terrain tiles (e.g. MD canal/ice/sand) */
+        const uint8_t *pix = maptiles_data + o0;
+        uint32_t sum_r = 0, sum_g = 0, sum_b = 0, cnt = 0;
+        for (int k = 0; k < 8; ++k) {
+          uint8_t idx = pix[k];
+          if (idx == 0xFFu) continue;
+          sum_r += pal_rgb[idx][0];
+          sum_g += pal_rgb[idx][1];
+          sum_b += pal_rgb[idx][2];
+          cnt++;
+        }
+        if (cnt > 0) {
+          def_r = uint8_t(sum_r / cnt);
+          def_g = uint8_t(sum_g / cnt);
+          def_b = uint8_t(sum_b / cnt);
+        }
+      }
+    }
+    tile_rgb_[t][0] = def_r;
+    tile_rgb_[t][1] = def_g;
+    tile_rgb_[t][2] = def_b;
+    for (int qi = 0; qi < 4; ++qi) {
+      tile_quad_rgb_[t][qi][0] = def_r;
+      tile_quad_rgb_[t][qi][1] = def_g;
+      tile_quad_rgb_[t][qi][2] = def_b;
+    }
+  }
+
+  /* Tile 0xFF is solid black void underground */
+  tile_rgb_[0xFF][0] = 12; tile_rgb_[0xFF][1] = 11; tile_rgb_[0xFF][2] = 10;
+  for (int qi = 0; qi < 4; ++qi) {
+    tile_quad_rgb_[0xFF][qi][0] = 12;
+    tile_quad_rgb_[0xFF][qi][1] = 11;
+    tile_quad_rgb_[0xFF][qi][2] = 10;
+  }
+
+  loaded_ = true;
+  return true;
+}
+
+uint8_t AutomapWorld::GetTileAt(int x, int y, int z) const {
+  if (!loaded_ || z < 0 || z >= kNumLevels) return 0xFF;
+  if (z == 0) {
+    x &= 0x3FF;
+    y &= 0x3FF;
+    uint16_t cidx = surface_chunks_[size_t((y >> 3) * 128 + (x >> 3))];
+    return chunks_[size_t(cidx) * 64u + size_t((y & 7) * 8 + (x & 7))];
+  }
+  x &= 0xFF;
+  y &= 0xFF;
+  uint16_t cidx = under_chunks_[z - 1][size_t((y >> 3) * 32 + (x >> 3))];
+  return chunks_[size_t(cidx) * 64u + size_t((y & 7) * 8 + (x & 7))];
+}
+
+void AutomapWorld::GetTileRgb(uint8_t tile, uint8_t &r, uint8_t &g, uint8_t &b) const {
+  r = tile_rgb_[tile][0];
+  g = tile_rgb_[tile][1];
+  b = tile_rgb_[tile][2];
+}
+
+void AutomapWorld::GetTileQuadRgb(uint8_t tile, int qx, int qy, uint8_t &r, uint8_t &g, uint8_t &b) const {
+  int qi = ((qy & 1) << 1) | (qx & 1);
+  r = tile_quad_rgb_[tile][qi][0];
+  g = tile_quad_rgb_[tile][qi][1];
+  b = tile_quad_rgb_[tile][qi][2];
+}
+
+AutomapFogOfWar::AutomapFogOfWar() {
+  Clear();
+}
+
+void AutomapFogOfWar::Clear() {
+  surf_bits_.assign(kSurfaceBytes, 0);
+  for (int i = 0; i < 5; ++i) under_bits_[i].assign(kUnderBytes, 0);
+}
+
+bool AutomapFogOfWar::RevealAround(int tile_x, int tile_y, int z, int radius_tiles) {
+  if (z < 0 || z >= AutomapWorld::kNumLevels) return false;
+  if (radius_tiles < 1) radius_tiles = 1;
+  int mask = (z == 0) ? 0x3FF : 0xFF;
+  int cells = (z == 0) ? kSurfaceCells : kUnderCells;
+  int cell_mask = cells - 1;
+  auto &bits = (z == 0) ? surf_bits_ : under_bits_[z - 1];
+
+  int r_cells = (radius_tiles + kCellTiles - 1) / kCellTiles;
+  int cx0 = ((tile_x & mask) / kCellTiles);
+  int cy0 = ((tile_y & mask) / kCellTiles);
+  int r2 = (radius_tiles + 2) * (radius_tiles + 2);
+  bool changed = false;
+
+  for (int dy = -r_cells; dy <= r_cells; ++dy) {
+    for (int dx = -r_cells; dx <= r_cells; ++dx) {
+      int dtx = dx * kCellTiles;
+      int dty = dy * kCellTiles;
+      if (dtx * dtx + dty * dty > r2) continue;
+      int gx = (cx0 + dx) & cell_mask;
+      int gy = (cy0 + dy) & cell_mask;
+      size_t bit_idx = size_t(gy * cells + gx);
+      uint8_t m = uint8_t(1u << (bit_idx & 7u));
+      if ((bits[bit_idx >> 3] & m) == 0) {
+        bits[bit_idx >> 3] |= m;
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+bool AutomapFogOfWar::IsExplored(int tile_x, int tile_y, int z) const {
+  if (z < 0 || z >= AutomapWorld::kNumLevels) return false;
+  int mask = (z == 0) ? 0x3FF : 0xFF;
+  int cells = (z == 0) ? kSurfaceCells : kUnderCells;
+  const auto &bits = (z == 0) ? surf_bits_ : under_bits_[z - 1];
+  int gx = (tile_x & mask) / kCellTiles;
+  int gy = (tile_y & mask) / kCellTiles;
+  size_t bit_idx = size_t(gy * cells + gx);
+  return (bits[bit_idx >> 3] & uint8_t(1u << (bit_idx & 7u))) != 0;
+}
+
+bool AutomapFogOfWar::HasAnyExplored(int z) const {
+  if (z < 0 || z >= AutomapWorld::kNumLevels) return false;
+  const auto &bits = (z == 0) ? surf_bits_ : under_bits_[z - 1];
+  for (uint8_t b : bits) {
+    if (b != 0) return true;
+  }
+  return false;
+}
+
+int AutomapFogOfWar::ExploredPercentTenth(int z) const {
+  if (z < 0 || z >= AutomapWorld::kNumLevels) return 0;
+  const auto &bits = (z == 0) ? surf_bits_ : under_bits_[z - 1];
+  size_t total = bits.size() * 8u;
+  size_t set_cnt = 0;
+  for (uint8_t b : bits) {
+    uint8_t v = b;
+    while (v) {
+      v &= uint8_t(v - 1u);
+      set_cnt++;
+    }
+  }
+  if (total == 0) return 0;
+  int tenths = int((set_cnt * 1000u + (total / 2u)) / total);
+  if (set_cnt > 0 && tenths == 0) tenths = 1;
+  return std::min(1000, tenths);
+}
+
+std::vector<uint8_t> AutomapFogOfWar::Serialize() const {
+  static const char kMagic[8] = {'W','O','U','F','O','W','0','1'};
+  std::vector<uint8_t> out;
+  out.reserve(8 + kSurfaceBytes + 5 * kUnderBytes);
+  out.insert(out.end(), kMagic, kMagic + 8);
+  out.insert(out.end(), surf_bits_.begin(), surf_bits_.end());
+  for (int i = 0; i < 5; ++i) {
+    out.insert(out.end(), under_bits_[i].begin(), under_bits_[i].end());
+  }
+  return out;
+}
+
+bool AutomapFogOfWar::Deserialize(const uint8_t *data, size_t len) {
+  static const char kMagic[8] = {'W','O','U','F','O','W','0','1'};
+  const size_t expected = 8 + kSurfaceBytes + 5 * kUnderBytes;
+  if (!data || len < expected) return false;
+  if (std::memcmp(data, kMagic, 8) != 0) return false;
+  size_t pos = 8;
+  surf_bits_.assign(data + pos, data + pos + kSurfaceBytes);
+  pos += kSurfaceBytes;
+  for (int i = 0; i < 5; ++i) {
+    under_bits_[i].assign(data + pos, data + pos + kUnderBytes);
+    pos += kUnderBytes;
+  }
+  return true;
+}
+
 } /* namespace wou_zh */

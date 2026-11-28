@@ -38,6 +38,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <string>
 #include <unordered_map>
@@ -274,8 +275,30 @@ struct GameAdapterProfile {
     uint16_t ds_AvatarNotSolid = 0;
     uint16_t ds_HitPoints = 0;
     uint16_t ds_STREN = 0;
+    uint16_t ds_DEXTE = 0;
+    uint16_t ds_INTEL = 0;
+    uint16_t ds_ExpPoints = 0;
+    uint16_t ds_Talents = 0;   /* MD only: struct tTalents Talents[16] */
     uint16_t ds_Level = 0;
     uint16_t ds_GameFlags = 0; /* MD only: bit 0x10 = in dream */
+    /* Verified Hover Tooltip, Party HUD, Weight & Clock DGROUP offsets (SE/MD decomp) */
+    uint16_t ds_Names = 0;          /* char[16][14] party names */
+    uint16_t ds_Amount = 0;         /* uint16_t[] low=quantity, high=quality */
+    uint16_t ds_BaseTile = 0;       /* uint16_t far *BaseTile */
+    uint16_t ds_OrigShapeType = 0;  /* uint16_t far *OrigShapeType */
+    uint16_t ds_Equipment = 0;      /* int16_t[8] equipped paperdoll slots */
+    uint16_t ds_InvenOwner = 0;     /* int16_t NPC or container shown in 4x4 grid */
+    uint16_t ds_WeightEquip = 0;    /* int16_t equipped weight in tenths */
+    uint16_t ds_WeightInven = 0;    /* int16_t carried inventory weight in tenths */
+    uint16_t ds_AreaX = 0;          /* int16_t 40x40 loaded area X */
+    uint16_t ds_AreaY = 0;          /* int16_t 40x40 loaded area Y */
+    uint16_t ds_Link = 0;           /* int16_t[] object link chain */
+    uint16_t ds_MapObjPtr = 0;      /* int16_t[40][40] map head obj per tile */
+    uint16_t ds_Time_M = 0;         /* uint8_t minute */
+    uint16_t ds_Time_H = 0;         /* uint8_t hour */
+    uint16_t ds_Date_D = 0;         /* uint8_t day */
+    uint16_t ds_Date_M = 0;         /* uint8_t month */
+    uint16_t ds_PartyListTop = 0;   /* uint8_t MD party list scroll top */
 };
 
 GameAdapterProfile MakeSeProfile() {
@@ -347,8 +370,29 @@ GameAdapterProfile MakeSeProfile() {
     p.ds_AvatarNotSolid = 0x2846; /* SpeakGargish (int16): 1 = walk through walls */
     p.ds_HitPoints = 0x6DF4;      /* D_6DF4: HitPoints[256] */
     p.ds_STREN = 0x53E8;          /* D_53E8: STREN[256] */
+    p.ds_DEXTE = 0x4606;          /* D_4606: DEXTE[256] */
+    p.ds_INTEL = 0x7644;          /* D_7644: INTEL[256] */
+    p.ds_ExpPoints = 0x51E4;      /* D_51E4: uint16 ExpPoints[256] */
+    p.ds_Talents = 0;
     p.ds_Level = 0x4EEC;          /* D_4EEC: unsigned char far *Level */
     p.ds_GameFlags = 0;
+    p.ds_Names = 0x5104;          /* D_5104: Names[][14] */
+    p.ds_Amount = 0x54F0;         /* D_54F0: Amount[] */
+    p.ds_BaseTile = 0x6EF4;       /* D_6EF4: int16 far *BaseTile */
+    p.ds_OrigShapeType = 0xB53E;  /* D_B53E: int16 far *OrigShapeType */
+    p.ds_Equipment = 0xE658;      /* D_E658: Equipment[8] */
+    p.ds_InvenOwner = 0xE64A;     /* D_E64A: InvenOwner */
+    p.ds_WeightEquip = 0xE668;    /* D_E668: WeightEquip */
+    p.ds_WeightInven = 0xE66A;    /* D_E66A: WeightInven */
+    p.ds_AreaX = 0xBAFE;          /* D_BAFE: AreaX */
+    p.ds_AreaY = 0xBB00;          /* D_BB00: AreaY */
+    p.ds_Link = 0xC17C;           /* D_C17C: Link[] */
+    p.ds_MapObjPtr = 0xD98C;      /* D_D98C: MapObjPtr[40][40] */
+    p.ds_Time_M = 0x27EA;         /* gamestat.c Time_M */
+    p.ds_Time_H = 0x27EB;         /* gamestat.c Time_H */
+    p.ds_Date_D = 0x27EC;         /* gamestat.c Date_D */
+    p.ds_Date_M = 0x27ED;         /* gamestat.c Date_M */
+    p.ds_PartyListTop = 0;
     return p;
 }
 
@@ -421,8 +465,29 @@ GameAdapterProfile MakeMdProfile() {
     p.ds_AvatarNotSolid = 0x1689; /* AvatarNotSolid (int16): 1 = walk through walls */
     p.ds_HitPoints = 0x6DBE;      /* HitPoints[256] */
     p.ds_STREN = 0x53B2;          /* STREN[256] */
+    p.ds_DEXTE = 0x45D0;          /* DEXTE[256] */
+    p.ds_INTEL = 0x760E;          /* INTEL[256] */
+    p.ds_ExpPoints = 0x51AE;      /* uint16 ExpPoints[256] */
+    p.ds_Talents = 0x16B0;        /* gamestat.c Talents[16] */
     p.ds_Level = 0x4EB6;          /* unsigned char far *Level */
     p.ds_GameFlags = 0x16AA;      /* int32 GameFlags: bit 0x10 = in dream */
+    p.ds_Names = 0x50CE;          /* Names[][14] */
+    p.ds_Amount = 0x54BA;         /* Amount[] */
+    p.ds_BaseTile = 0x6EBE;       /* int16 far *BaseTile */
+    p.ds_OrigShapeType = 0xB508;  /* int16 far *OrigShapeType */
+    p.ds_Equipment = 0xEB04;      /* Equipment[8] */
+    p.ds_InvenOwner = 0xEB18;     /* InvenOwner */
+    p.ds_WeightEquip = 0xEB16;    /* WeightEquip */
+    p.ds_WeightInven = 0xEB1A;    /* WeightInven */
+    p.ds_AreaX = 0xC0FA;          /* AreaX */
+    p.ds_AreaY = 0xC0FC;          /* AreaY */
+    p.ds_Link = 0xC59C;           /* Link[] */
+    p.ds_MapObjPtr = 0xDDB2;      /* MapObjPtr[40][40] */
+    p.ds_Time_M = 0x1674;         /* gamestat.c Time_M */
+    p.ds_Time_H = 0x1675;         /* gamestat.c Time_H */
+    p.ds_Date_D = 0x1676;         /* gamestat.c Date_D */
+    p.ds_Date_M = 0x1677;         /* gamestat.c Date_M */
+    p.ds_PartyListTop = 0x1A8A;   /* status.c PartyListTop */
     return p;
 }
 
@@ -486,6 +551,8 @@ struct RuntimeState {
     bool enabled = false;
     bool raw_capture = false;
     bool hud_labels_enabled = true;
+    bool hover_tooltip_enabled = true;
+    bool party_hud_enabled = true;
     bool disable_ime_on_start = true;
     bool u7_mouse_enabled = true;
     bool u7_drag_enabled = true;
@@ -508,7 +575,51 @@ struct RuntimeState {
     FreeTypeFontCache title_font;
     TranslationPack pack;
     InputAliasTable aliases;
+    LookLzcTable look_table;
+    TalkNpcNameTable talk_names;
     GameAdapterProfile prof;
+
+    /* Hover Tooltip state (Map objects/NPCs + Inventory/Equipment slots) */
+    struct HoverTooltipState {
+        int last_zone = 0;       /* 0=none, 1=map, 2=inven, 3=equip, 4=back */
+        int last_key = -1;
+        int64_t hover_since_ms = 0;
+        int64_t last_visible_ms = 0;
+        void Reset() { last_zone = 0; last_key = -1; hover_since_ms = 0; last_visible_ms = 0; }
+    } hover_tip;
+
+    /* Multi-Slot Save Manager metadata & host paths */
+    struct SaveSlotMeta {
+        int slot_id = 0; /* 0=live SAVEGAME, 1..6=manual slot_1..6, 7..8=auto_1..2 */
+        bool exists = false;
+        std::string title;
+        std::string timestamp;
+        std::string leader;
+        int party_size = 0;
+        int map_x = 0, map_y = 0, map_z = 0;
+        std::string area_label;
+        std::string game_time;
+    };
+    std::string save_dir_host;
+    std::string slots_root_host;
+    std::vector<SaveSlotMeta> cached_slots;
+    std::string hud_toast_msg;
+    int hud_toast_frames = 0;
+
+    /* Adventure Journal & Persistent Conversation History */
+    struct JournalLine {
+        std::string time_tag;
+        std::string text;
+    };
+    struct JournalNpc {
+        int npc_id = 0;
+        std::string name_zh;
+        std::string last_time;
+        std::vector<JournalLine> lines;
+    };
+    std::string journal_file_path;
+    std::vector<JournalNpc> journal_npcs; /* most-recently spoken first */
+    bool journal_dirty = false;
 
     /* Interactive P4 clickable red keywords & quick-keyword bar hotspots (in surface pixel coords) */
     struct ClickHotspot {
@@ -632,7 +743,11 @@ struct RuntimeState {
         Settings = 3,
         ConfirmSave = 4,
         ConfirmLoad = 5,
-        ConfirmQuit = 6
+        ConfirmQuit = 6,
+        SaveSlots = 7,
+        LoadSlots = 8,
+        Journal = 9,
+        Automap = 10
     };
     enum class EscCmdStage {
         Idle = 0,
@@ -652,6 +767,25 @@ struct RuntimeState {
         EscMenuPage page = EscMenuPage::None;
         int sel_idx = 0;
         int controls_tab = 0;
+        int journal_tab = 0;         /* 0=dialogue, 1=clues, 2=overview */
+        int journal_npc_sel = 0;
+        int journal_npc_scroll = 0;
+        int journal_line_scroll = 0;
+        int journal_topic_scroll = 0;
+        int map_view_z = 0;          /* currently viewed map level (0..5) */
+        int map_center_x = 0;        /* center tile X of automap viewport */
+        int map_center_y = 0;        /* center tile Y of automap viewport */
+        int map_zoom = 2;            /* 1 = wide, 2 = regional (default), 4 = close */
+        bool map_reveal_all = false; /* false = fog of war, true = full world preview */
+        bool map_dragging = false;
+        int map_drag_start_sx = 0;
+        int map_drag_start_sy = 0;
+        int map_drag_start_cx = 0;
+        int map_drag_start_cy = 0;
+        int map_vp_x0 = 0, map_vp_y0 = 0, map_vp_w = 0, map_vp_h = 0;
+        int slot_sel = 0;            /* selected slot index in SaveSlots / LoadSlots */
+        int confirm_slot_id = -1;    /* slot_id being confirmed in ConfirmSave / ConfirmLoad */
+        int pending_save_slot = -1;  /* slot_id to mirror SAVEGAME to after WaitSaveDone */
         std::string toast_msg;
         int toast_frames = 0;
         bool swallow_mouse_up = false;
@@ -666,6 +800,21 @@ struct RuntimeState {
             page = EscMenuPage::None;
             sel_idx = 0;
             controls_tab = 0;
+            journal_tab = 0;
+            journal_npc_sel = 0;
+            journal_npc_scroll = 0;
+            journal_line_scroll = 0;
+            journal_topic_scroll = 0;
+            map_view_z = 0;
+            map_center_x = 0;
+            map_center_y = 0;
+            map_zoom = 2;
+            map_reveal_all = false;
+            map_dragging = false;
+            map_vp_x0 = map_vp_y0 = map_vp_w = map_vp_h = 0;
+            slot_sel = 0;
+            confirm_slot_id = -1;
+            pending_save_slot = -1;
             toast_msg.clear();
             toast_frames = 0;
             swallow_mouse_up = false;
@@ -756,6 +905,17 @@ struct RuntimeState {
     bool last_obj_valid = false;
     bool win3_last_ended_nl = true;
 
+    /* High-Res Automap & Fog of War (MAP + CHUNKS + MAPTILES.VGA) */
+    AutomapWorld automap_world;
+    AutomapFogOfWar automap_fow;
+    bool automap_fow_dirty = false;
+    std::string automap_fow_path;
+    int automap_last_x = -1;
+    int automap_last_y = -1;
+    int automap_last_z = -1;
+    int automap_save_cooldown = 0;
+    uint32_t automap_frame_tick = 0;
+
     /* Stats */
     uint32_t stat_dlg_hits = 0;
     uint32_t stat_dlg_misses = 0;
@@ -832,8 +992,26 @@ struct RuntimeState {
         }
         u7.Reset();
         esc_menu.Reset();
+        hover_tip.Reset();
+        hud_toast_msg.clear();
+        hud_toast_frames = 0;
+        cached_slots.clear();
+        save_dir_host.clear();
+        slots_root_host.clear();
+        journal_file_path.clear();
+        journal_npcs.clear();
+        journal_dirty = false;
+        automap_world.Clear();
+        automap_fow.Clear();
+        automap_fow_dirty = false;
+        automap_fow_path.clear();
+        automap_last_x = automap_last_y = automap_last_z = -1;
+        automap_save_cooldown = 0;
+        automap_frame_tick = 0;
         pack.Clear();
         aliases.Clear();
+        look_table.Clear();
+        talk_names.Clear();
     }
 };
 
@@ -1031,6 +1209,887 @@ void RecordDiscoveredTopic(const std::string &en_raw, const std::string &zh_raw)
     g_rt.discovered_index[en] = g_rt.discovered_topics.size();
     g_rt.discovered_topics.push_back({en, zh});
     SaveDiscoveredTopics();
+}
+
+/* ---- Shared Guest Helpers: MaxHP, Clock, Area, LOOK.LZC & Host Multi-Slot FS ---- */
+
+uint8_t ComputeNpcMaxHp(uint8_t npc) {
+    if (g_rt.dgroup_seg == 0 || g_rt.prof.ds_STREN == 0 || g_rt.prof.ds_Level == 0) return 30;
+    const bool is_md = (g_rt.prof.game_id == "md");
+    if (is_md && npc == 6) return 240;
+    uint8_t eff_npc = (is_md && npc == 0) ? 1 : npc;
+    uint16_t lvl_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Level));
+    uint16_t lvl_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Level + 2)));
+    int str_val = int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_STREN + eff_npc))));
+    int lvl_val = (lvl_seg != 0) ? int(mem_readb(PhysMake(lvl_seg, uint16_t(lvl_off + eff_npc)))) : 1;
+    int hp = is_md ? (str_val * 2 + lvl_val * 24) : (str_val * 2 + lvl_val * 4);
+    if (hp < 1) hp = 1;
+    if (hp > 255) hp = 255;
+    return uint8_t(hp);
+}
+
+std::string ReadPartyMemberNameZh(int party_idx) {
+    if (g_rt.dgroup_seg == 0 || g_rt.prof.ds_Names == 0 || party_idx < 0 || party_idx >= 16) return {};
+    std::string raw = ReadGuestCString(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Names + party_idx * 14), 14);
+    if (raw.empty()) return {};
+    std::string zh;
+    if (g_rt.pack.LookupUi(1, raw, zh) || g_rt.pack.LookupObject(-1, raw, zh)) return zh;
+    return raw;
+}
+
+std::string FormatGameClockZh(bool with_date = true) {
+    if (g_rt.dgroup_seg == 0 || g_rt.prof.ds_Time_H == 0) return {};
+    int h = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Time_H)));
+    int m = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Time_M)));
+    int d = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Date_D)));
+    int mo = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Date_M)));
+    char buf[64];
+    if (with_date && mo > 0 && d > 0) {
+        snprintf(buf, sizeof(buf), "%d月%d日 %02d:%02d", mo, d, h % 24, m % 60);
+    } else {
+        snprintf(buf, sizeof(buf), "%02d:%02d", h % 24, m % 60);
+    }
+    return buf;
+}
+
+std::string FormatCurrentAreaLabelZh() {
+    if (g_rt.dgroup_seg == 0) return {};
+    int wz = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)))) & 0x0F;
+    if (g_rt.prof.game_id == "md") {
+        if (g_rt.prof.ds_GameFlags != 0 &&
+            (mem_readd(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_GameFlags)) & 0x10u)) {
+            return "夢境世界";
+        }
+        if (wz == 0) return "火星地表";
+        char buf[32];
+        snprintf(buf, sizeof(buf), "火星地下 %d 層", wz);
+        return buf;
+    } else {
+        if (wz == 0) return "伊歐登地表";
+        char buf[32];
+        snprintf(buf, sizeof(buf), "地下洞窟 %d 層", wz);
+        return buf;
+    }
+}
+
+bool LoadLookLzcFromDos() {
+    g_rt.look_table.Clear();
+    uint16_t handle = 0;
+    if (!DOS_OpenFile("LOOK.LZC", OPEN_READ, &handle)) {
+        if (!DOS_OpenFile("look.lzc", OPEN_READ, &handle)) return false;
+    }
+    std::vector<uint8_t> raw;
+    raw.reserve(32768);
+    uint8_t buf[4096];
+    for (;;) {
+        uint16_t n = sizeof(buf);
+        if (!DOS_ReadFile(handle, buf, &n) || n == 0) break;
+        raw.insert(raw.end(), buf, buf + n);
+        if (raw.size() > 512 * 1024) break;
+    }
+    DOS_CloseFile(handle);
+    if (raw.empty()) return false;
+    if (g_rt.look_table.LoadFromLzcBuffer(raw.data(), raw.size())) {
+        g_rt.Log("Loaded LOOK.LZC tile table (" + std::to_string(g_rt.look_table.Size()) + " entries)");
+        return true;
+    }
+    return false;
+}
+
+bool LoadTalkNamesFromDos() {
+    g_rt.talk_names.Clear();
+    uint16_t handle = 0;
+    if (!DOS_OpenFile("TALK.LZC", OPEN_READ, &handle)) {
+        if (!DOS_OpenFile("talk.lzc", OPEN_READ, &handle)) return false;
+    }
+    std::vector<uint8_t> raw;
+    raw.reserve(256 * 1024);
+    uint8_t buf[8192];
+    for (;;) {
+        uint16_t n = sizeof(buf);
+        if (!DOS_ReadFile(handle, buf, &n) || n == 0) break;
+        raw.insert(raw.end(), buf, buf + n);
+        if (raw.size() > 2 * 1024 * 1024) break;
+    }
+    DOS_CloseFile(handle);
+    if (raw.empty()) return false;
+    if (g_rt.talk_names.LoadFromTalkLzcBuffer(raw.data(), raw.size())) {
+        g_rt.Log("Loaded TALK.LZC NPC name table (" + std::to_string(g_rt.talk_names.Size()) + " NPCs)");
+        return true;
+    }
+    return false;
+}
+
+bool ReadDosWholeFile(const char *upper_name, const char *lower_name,
+                      std::vector<uint8_t> &out, size_t max_bytes) {
+    out.clear();
+    uint16_t handle = 0;
+    if (!DOS_OpenFile(upper_name, OPEN_READ, &handle)) {
+        if (!lower_name || !DOS_OpenFile(lower_name, OPEN_READ, &handle)) return false;
+    }
+    uint8_t buf[8192];
+    for (;;) {
+        uint16_t n = sizeof(buf);
+        if (!DOS_ReadFile(handle, buf, &n) || n == 0) break;
+        out.insert(out.end(), buf, buf + n);
+        if (out.size() >= max_bytes) break;
+    }
+    DOS_CloseFile(handle);
+    return !out.empty();
+}
+
+bool LoadAutomapAssetsFromDos() {
+    g_rt.automap_world.Clear();
+    std::vector<uint8_t> map_b, chunks_b, tidx_b, mtiles_b, pal_b;
+    if (!ReadDosWholeFile("MAP", "map", map_b, 64 * 1024)) return false;
+    if (!ReadDosWholeFile("CHUNKS", "chunks", chunks_b, 128 * 1024)) return false;
+    ReadDosWholeFile("TILEINDX.VGA", "tileindx.vga", tidx_b, 16 * 1024);
+    ReadDosWholeFile("MAPTILES.VGA", "maptiles.vga", mtiles_b, 256 * 1024);
+    if (g_rt.prof.game_id == "md") {
+        ReadDosWholeFile("MDPAL", "mdpal", pal_b, 4096);
+    } else {
+        ReadDosWholeFile("SEPAL", "sepal", pal_b, 4096);
+    }
+    if (g_rt.automap_world.LoadFromBuffers(
+            map_b.data(), map_b.size(),
+            chunks_b.data(), chunks_b.size(),
+            tidx_b.empty() ? nullptr : tidx_b.data(), tidx_b.size(),
+            mtiles_b.empty() ? nullptr : mtiles_b.data(), mtiles_b.size(),
+            pal_b.empty() ? nullptr : pal_b.data(), pal_b.size())) {
+        g_rt.Log("Loaded Automap world assets (MAP=" + std::to_string(map_b.size()) +
+                 " CHUNKS=" + std::to_string(chunks_b.size()) +
+                 " MAPTILES=" + std::to_string(mtiles_b.size()) + ")");
+        return true;
+    }
+    return false;
+}
+
+bool IsStackableObjType(uint16_t obj_typ) {
+    if (g_rt.prof.game_id == "se") {
+        static const uint16_t kSeStack[48] = {
+            0x24,0x2D,0x29,0x36,0x37,0x38,0x48,0x46,0x49,0x4A,0x66,0x67,0x68,0x69,0x6C,0x6D,
+            0x6E,0xD2,0x84,0x2C,0x85,0x73,0x78,0x7B,0x81,0x89,0xB4,0x82,0xC0,0x86,0x8B,0x8C,
+            0xBF,0xCC,0xCE,0xD6,0x5D,0x30,0x0A,0x2F,0x1A,0x89,0xF0,0xD3,0xFC,0x1B,0xD0,0x45
+        };
+        for (uint16_t t : kSeStack) if (t == obj_typ) return true;
+        return false;
+    } else {
+        static const uint16_t kMdStack[21] = {
+            0x39,0x3A,0x3B,0x3C,0x3F,0x40,0x7C,0x6B,0x6D,0x83,0x49,0x4A,0x4B,0x4D,0x1C1,0x18,
+            0x84,0x9E,0x7A,0x4C,0x144
+        };
+        for (uint16_t t : kMdStack) if (t == obj_typ) return true;
+        return false;
+    }
+}
+
+std::string LookupObjDisplayNameZh(int16_t obj_num, bool *out_is_party = nullptr) {
+    if (out_is_party) *out_is_party = false;
+    if (obj_num < 0 || g_rt.dgroup_seg == 0) return {};
+    const bool is_md = (g_rt.prof.game_id == "md");
+
+    /* 1. Party members (exact GetObjectString priority) */
+    if (is_md && obj_num == 0) {
+        if (out_is_party) *out_is_party = true;
+        std::string nm = ReadPartyMemberNameZh(0);
+        if (!nm.empty()) return nm;
+    }
+    if (obj_num < 0x10) {
+        int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+        if (psz > 8) psz = 8;
+        for (int i = 0; i < psz; ++i) {
+            if (int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + i)))) == obj_num) {
+                if (out_is_party) *out_is_party = true;
+                std::string nm = ReadPartyMemberNameZh(i);
+                if (!nm.empty()) return nm;
+                break;
+            }
+        }
+    }
+
+    /* 2. Confirmed NPCs (TalkFlags[npc] & 1): display real Chinese name instead of generic "男子/女子" */
+    if (obj_num >= 2 && obj_num < 256 && g_rt.prof.ds_TalkFlags != 0) {
+        int eff_id = int(obj_num);
+        if (is_md && eff_id == 0x67) {
+            uint8_t tf67 = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_TalkFlags + 0x67)));
+            if ((tf67 & 0x04) == 0) eff_id = 0x6d; /* Preserve MD disguise spoiler guard */
+        }
+        uint8_t tf = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_TalkFlags + eff_id)));
+        if ((tf & 0x01) != 0) {
+            /* Prefer TALK.LZC canonical name translated via pack */
+            std::string en_nm = g_rt.talk_names.LookupNpcEn(eff_id);
+            if (!en_nm.empty()) {
+                std::string zh_nm;
+                if (g_rt.pack.LookupUi(1, en_nm, zh_nm) || g_rt.pack.LookupObject(-1, en_nm, zh_nm)) {
+                    return zh_nm;
+                }
+                if (eff_id >= 0x40) {
+                    if (g_rt.pack.LookupUi(1, "a " + en_nm, zh_nm) || g_rt.pack.LookupObject(-1, "a " + en_nm, zh_nm)) {
+                        return zh_nm;
+                    }
+                }
+            }
+            /* Fallback: name recorded in Adventure Journal (covers dynamic/named SE villagers) */
+            for (const auto &jn : g_rt.journal_npcs) {
+                if (jn.npc_id == eff_id && !jn.name_zh.empty() && jn.name_zh.rfind("人物 #", 0) != 0) {
+                    return jn.name_zh;
+                }
+            }
+            if (!en_nm.empty()) return en_nm;
+        }
+    }
+
+    if (!g_rt.look_table.IsLoaded() || g_rt.prof.ds_BaseTile == 0) return {};
+    uint16_t bt_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_BaseTile));
+    uint16_t bt_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_BaseTile + 2)));
+    if (bt_seg == 0) return {};
+
+    uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj_num * 2)));
+    if (obj_num < 256 && g_rt.prof.ds_OrigShapeType != 0) {
+        uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + obj_num)));
+        if ((nst & 0x14) != 0) {
+            uint16_t os_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_OrigShapeType));
+            uint16_t os_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_OrigShapeType + 2)));
+            if (os_seg != 0) {
+                uint16_t oshape = mem_readw(PhysMake(os_seg, uint16_t(os_off + obj_num * 2)));
+                if ((oshape & 0x3FF) != 0) shape = oshape;
+            }
+        }
+    }
+    uint16_t obj_typ = shape & 0x3FF;
+    uint16_t obj_frm = (shape >> 10) & 0x3F;
+    if (obj_typ == 0) return {};
+
+    uint16_t base_tile = mem_readw(PhysMake(bt_seg, uint16_t(bt_off + obj_typ * 2)));
+    uint16_t tile_id = uint16_t(base_tile + obj_frm);
+    std::string raw_en = g_rt.look_table.LookupTile(tile_id);
+    if (raw_en.empty()) return {};
+
+    /* Trim whitespace-only LOOK.LZC placeholders */
+    bool only_ws = true;
+    for (char c : raw_en) {
+        if (c != ' ' && c != '\t' && c != '\r' && c != '\n') { only_ws = false; break; }
+    }
+    if (only_ws) return {};
+
+    std::string zh;
+    if (g_rt.pack.LookupObject(int(tile_id), raw_en, zh) && !zh.empty()) {
+        return zh;
+    }
+    std::string clean_en = CleanLookLzcSingular(raw_en);
+    if (!clean_en.empty() && g_rt.pack.LookupObject(-1, clean_en, zh) && !zh.empty()) {
+        return zh;
+    }
+    return clean_en.empty() ? raw_en : clean_en;
+}
+
+/* ---- Host UTF-8 Filesystem Helpers (for Multi-Slot Save Manager) ---- */
+#ifdef _WIN32
+std::wstring Utf8ToWidePath(const std::string &u8) {
+    if (u8.empty()) return {};
+    int wlen = MultiByteToWideChar(CP_UTF8, 0, u8.c_str(), int(u8.size()), nullptr, 0);
+    if (wlen <= 0) return {};
+    std::wstring w(size_t(wlen), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, u8.c_str(), int(u8.size()), &w[0], wlen);
+    return w;
+}
+
+bool HostDirExists(const std::string &path) {
+    std::wstring w = Utf8ToWidePath(path);
+    if (w.empty()) return false;
+    DWORD attr = GetFileAttributesW(w.c_str());
+    return (attr != INVALID_FILE_ATTRIBUTES) && ((attr & FILE_ATTRIBUTE_DIRECTORY) != 0);
+}
+
+bool HostFileExists(const std::string &path) {
+    std::wstring w = Utf8ToWidePath(path);
+    if (w.empty()) return false;
+    DWORD attr = GetFileAttributesW(w.c_str());
+    return (attr != INVALID_FILE_ATTRIBUTES) && ((attr & FILE_ATTRIBUTE_DIRECTORY) == 0);
+}
+
+bool HostEnsureDir(const std::string &path) {
+    if (path.empty()) return false;
+    if (HostDirExists(path)) return true;
+    size_t pos = path.find_last_of("/\\");
+    if (pos != std::string::npos && pos > 2) {
+        HostEnsureDir(path.substr(0, pos));
+    }
+    std::wstring w = Utf8ToWidePath(path);
+    return CreateDirectoryW(w.c_str(), nullptr) != 0 || GetLastError() == ERROR_ALREADY_EXISTS;
+}
+
+bool HostCopyFileOver(const std::string &src, const std::string &dst) {
+    std::wstring ws = Utf8ToWidePath(src);
+    std::wstring wd = Utf8ToWidePath(dst);
+    if (ws.empty() || wd.empty()) return false;
+    return CopyFileW(ws.c_str(), wd.c_str(), FALSE) != 0;
+}
+
+bool HostClearDirFiles(const std::string &dir) {
+    if (!HostDirExists(dir)) return true;
+    std::wstring pat = Utf8ToWidePath(dir + "\\*");
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(pat.c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return true;
+    do {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) continue;
+        std::wstring full = Utf8ToWidePath(dir) + L"\\" + fd.cFileName;
+        DeleteFileW(full.c_str());
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return true;
+}
+
+int HostCopyDirFiles(const std::string &src_dir, const std::string &dst_dir, bool clear_dst_first) {
+    if (!HostDirExists(src_dir)) return 0;
+    if (!HostEnsureDir(dst_dir)) return 0;
+    if (clear_dst_first) HostClearDirFiles(dst_dir);
+    std::wstring pat = Utf8ToWidePath(src_dir + "\\*");
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(pat.c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    int copied = 0;
+    std::wstring wsrc = Utf8ToWidePath(src_dir);
+    std::wstring wdst = Utf8ToWidePath(dst_dir);
+    do {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) continue;
+        std::wstring s = wsrc + L"\\" + fd.cFileName;
+        std::wstring d = wdst + L"\\" + fd.cFileName;
+        if (CopyFileW(s.c_str(), d.c_str(), FALSE) != 0) copied++;
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return copied;
+}
+
+bool HostDirHasFiles(const std::string &dir, std::string *out_newest_time = nullptr) {
+    if (!HostDirExists(dir)) return false;
+    std::wstring pat = Utf8ToWidePath(dir + "\\*");
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(pat.c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    bool any = false;
+    FILETIME best_ft = {0, 0};
+    do {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) continue;
+        if (!any || CompareFileTime(&fd.ftLastWriteTime, &best_ft) > 0) {
+            best_ft = fd.ftLastWriteTime;
+        }
+        any = true;
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    if (any && out_newest_time) {
+        FILETIME lft;
+        SYSTEMTIME st;
+        if (FileTimeToLocalFileTime(&best_ft, &lft) && FileTimeToSystemTime(&lft, &st)) {
+            char buf[32];
+            snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d",
+                     int(st.wYear), int(st.wMonth), int(st.wDay), int(st.wHour), int(st.wMinute));
+            *out_newest_time = buf;
+        }
+    }
+    return any;
+}
+#else
+bool HostDirExists(const std::string &) { return false; }
+bool HostFileExists(const std::string &) { return false; }
+bool HostEnsureDir(const std::string &) { return false; }
+bool HostCopyFileOver(const std::string &, const std::string &) { return false; }
+int HostCopyDirFiles(const std::string &, const std::string &, bool) { return 0; }
+bool HostDirHasFiles(const std::string &, std::string * = nullptr) { return false; }
+#endif
+
+std::string ResolveWorkDirHost() {
+    std::string wd = GetEnvStr("WOU_ZH_WORK_DIR");
+    if (!wd.empty()) return wd;
+    std::string tp = ResolveTopicsFilePath();
+    if (!tp.empty()) {
+        size_t slash = tp.find_last_of("/\\");
+        if (slash != std::string::npos) return tp.substr(0, slash);
+    }
+    return {};
+}
+
+void ResolveSavePaths() {
+    if (!g_rt.save_dir_host.empty() && !g_rt.slots_root_host.empty()) return;
+    std::string env_sd = GetEnvStr("WOU_ZH_SAVE_DIR");
+    std::string wd = ResolveWorkDirHost();
+    if (!env_sd.empty()) {
+        g_rt.save_dir_host = env_sd;
+    } else if (!wd.empty()) {
+        const char *sub = (g_rt.prof.game_id == "md") ? "MARTIAN" : "SAVAGE";
+        g_rt.save_dir_host = wd + "\\" + sub + "\\SAVEGAME";
+    }
+    if (!wd.empty()) {
+        g_rt.slots_root_host = wd + "\\WOU_SAVES";
+    }
+}
+
+std::string SlotFolderName(int slot_id) {
+    if (slot_id >= 1 && slot_id <= 6) return "slot_" + std::to_string(slot_id);
+    if (slot_id == 7) return "auto_1";
+    if (slot_id == 8) return "auto_2";
+    return {};
+}
+
+std::string SlotDisplayTitle(int slot_id) {
+    if (slot_id == 0) return "原版目前存檔";
+    if (slot_id >= 1 && slot_id <= 6) return "存檔槽 " + std::to_string(slot_id);
+    if (slot_id == 7) return "自動備份 1";
+    if (slot_id == 8) return "自動備份 2";
+    return "存檔";
+}
+
+std::string FormatNowTimestamp() {
+    std::time_t t = std::time(nullptr);
+    std::tm tm_val{};
+#ifdef _WIN32
+    localtime_s(&tm_val, &t);
+#else
+    localtime_r(&t, &tm_val);
+#endif
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d",
+             tm_val.tm_year + 1900, tm_val.tm_mon + 1, tm_val.tm_mday,
+             tm_val.tm_hour, tm_val.tm_min);
+    return buf;
+}
+
+/* ---- Adventure Journal Persistence (journal.txt alongside discovered_topics.txt) ---- */
+
+std::string ResolveJournalFilePath() {
+    if (!g_rt.journal_file_path.empty()) return g_rt.journal_file_path;
+    std::string wd = ResolveWorkDirHost();
+    if (!wd.empty()) {
+        g_rt.journal_file_path = wd + "\\adventure_journal.txt";
+        return g_rt.journal_file_path;
+    }
+    if (!g_rt.log_path.empty()) {
+        size_t slash = g_rt.log_path.find_last_of("/\\");
+        std::string dir = (slash != std::string::npos) ? g_rt.log_path.substr(0, slash + 1) : std::string();
+        g_rt.journal_file_path = dir + "adventure_journal_" + g_rt.prof.game_id + ".txt";
+        return g_rt.journal_file_path;
+    }
+    return {};
+}
+
+std::string EscapeJournalField(const std::string &s) {
+    std::string out;
+    out.reserve(s.size());
+    for (char c : s) {
+        if (c == '\n' || c == '\r') out += " ";
+        else if (c == '\t') out += " ";
+        else out.push_back(c);
+    }
+    /* Collapse leading/trailing spaces */
+    size_t a = 0;
+    while (a < out.size() && out[a] == ' ') ++a;
+    size_t b = out.size();
+    while (b > a && out[b - 1] == ' ') --b;
+    return out.substr(a, b - a);
+}
+
+void SaveJournal() {
+    if (!g_rt.journal_dirty) return;
+    std::string path = ResolveJournalFilePath();
+    if (path.empty()) return;
+    std::ofstream out(path, std::ios::out | std::ios::trunc | std::ios::binary);
+    if (!out) return;
+    out << "# WOU_ZH_JOURNAL v1\n";
+    for (const auto &npc : g_rt.journal_npcs) {
+        for (const auto &ln : npc.lines) {
+            out << npc.npc_id << "\t"
+                << EscapeJournalField(npc.name_zh) << "\t"
+                << EscapeJournalField(ln.time_tag) << "\t"
+                << EscapeJournalField(ln.text) << "\n";
+        }
+    }
+    g_rt.journal_dirty = false;
+}
+
+void LoadJournal() {
+    g_rt.journal_npcs.clear();
+    g_rt.journal_dirty = false;
+    std::string path = ResolveJournalFilePath();
+    if (path.empty()) return;
+    std::ifstream in(path, std::ios::in | std::ios::binary);
+    if (!in) return;
+    std::string line;
+    while (std::getline(in, line)) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        size_t t1 = line.find('\t');
+        if (t1 == std::string::npos) continue;
+        size_t t2 = line.find('\t', t1 + 1);
+        if (t2 == std::string::npos) continue;
+        size_t t3 = line.find('\t', t2 + 1);
+        if (t3 == std::string::npos) continue;
+        int npc_id = std::atoi(line.substr(0, t1).c_str());
+        std::string name_zh = line.substr(t1 + 1, t2 - t1 - 1);
+        std::string ttag = line.substr(t2 + 1, t3 - t2 - 1);
+        std::string txt = line.substr(t3 + 1);
+        if (name_zh.empty() || txt.empty()) continue;
+
+        RuntimeState::JournalNpc *target = nullptr;
+        for (auto &n : g_rt.journal_npcs) {
+            if (n.npc_id == npc_id && n.name_zh == name_zh) {
+                target = &n;
+                break;
+            }
+        }
+        if (!target) {
+            if (g_rt.journal_npcs.size() >= 120) continue;
+            g_rt.journal_npcs.push_back({npc_id, name_zh, ttag, {}});
+            target = &g_rt.journal_npcs.back();
+        }
+        if (target->lines.size() < 40) {
+            target->lines.push_back({ttag, txt});
+            target->last_time = ttag;
+        }
+    }
+    if (!g_rt.journal_npcs.empty()) {
+        g_rt.Log("Loaded adventure journal (" + std::to_string(g_rt.journal_npcs.size()) + " NPCs): " + path);
+    }
+}
+
+/* ---- Automap Fog-of-War Persistence & Live Exploration Tracking ---- */
+
+std::string ResolveAutomapFowPath() {
+    if (!g_rt.automap_fow_path.empty()) return g_rt.automap_fow_path;
+    std::string wd = ResolveWorkDirHost();
+    if (!wd.empty()) {
+        g_rt.automap_fow_path = wd + "\\automap_fow.bin";
+        return g_rt.automap_fow_path;
+    }
+    if (!g_rt.log_path.empty()) {
+        size_t slash = g_rt.log_path.find_last_of("/\\");
+        std::string dir = (slash != std::string::npos) ? g_rt.log_path.substr(0, slash + 1) : std::string();
+        g_rt.automap_fow_path = dir + "automap_fow_" + g_rt.prof.game_id + ".bin";
+        return g_rt.automap_fow_path;
+    }
+    return {};
+}
+
+void SaveAutomapFow() {
+    if (!g_rt.automap_fow_dirty) return;
+    std::string path = ResolveAutomapFowPath();
+    if (path.empty()) return;
+    std::vector<uint8_t> blob = g_rt.automap_fow.Serialize();
+    std::ofstream out(path, std::ios::out | std::ios::trunc | std::ios::binary);
+    if (!out) return;
+    out.write(reinterpret_cast<const char *>(blob.data()), std::streamsize(blob.size()));
+    g_rt.automap_fow_dirty = false;
+    g_rt.automap_save_cooldown = 0;
+}
+
+void LoadAutomapFow() {
+    g_rt.automap_fow.Clear();
+    g_rt.automap_fow_dirty = false;
+    g_rt.automap_last_x = g_rt.automap_last_y = g_rt.automap_last_z = -1;
+    std::string path = ResolveAutomapFowPath();
+    if (path.empty()) return;
+    std::ifstream in(path, std::ios::in | std::ios::binary);
+    if (!in) return;
+    std::vector<uint8_t> buf((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (g_rt.automap_fow.Deserialize(buf.data(), buf.size())) {
+        g_rt.Log("Loaded automap Fog-of-War: " + path);
+    }
+}
+
+void UpdateAutomapFogFromGuest() {
+    if (!g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) return;
+    if (!g_rt.automap_world.IsLoaded()) return;
+    g_rt.automap_frame_tick++;
+    /* Skip MD Dream World (different temporary map state) */
+    if (g_rt.prof.game_id == "md" && g_rt.prof.ds_GameFlags != 0 &&
+        (mem_readd(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_GameFlags)) & 0x10u)) {
+        return;
+    }
+    int16_t mx = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+    int16_t my = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+    int16_t mz = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
+    if (mz < 0 || mz >= AutomapWorld::kNumLevels) return;
+    if (mx < 0 || my < 0 || (mx == 0 && my == 0)) return;
+    if (mx != g_rt.automap_last_x || my != g_rt.automap_last_y || mz != g_rt.automap_last_z) {
+        g_rt.automap_last_x = mx;
+        g_rt.automap_last_y = my;
+        g_rt.automap_last_z = mz;
+        if (g_rt.automap_fow.RevealAround(mx, my, mz, 10)) {
+            g_rt.automap_fow_dirty = true;
+        }
+    }
+    if (g_rt.automap_fow_dirty) {
+        if (++g_rt.automap_save_cooldown >= 300) {
+            SaveAutomapFow();
+        }
+    }
+}
+
+std::string FormatMarsLatLonZh(int tx, int ty) {
+    /* Exact MD UseSextant() formula (useact2.c:826-837) */
+    int lon = ((tx & 0x3FF) - 0x200) * 360 / 1024;
+    int lat = ((ty & 0x3FF) - 0x200) * 240 / 1024;
+    const char *ns = (lat > 0) ? "南緯" : (lat < 0 ? "北緯" : "赤道");
+    const char *ew = (lon == 180 || lon == -180 || lon == 0) ? "" : (lon < 0 ? "東經" : "西經");
+    int alon = 180 - std::abs(lon);
+    int alat = std::abs(lat);
+    char buf[64];
+    if (alat == 0) {
+        snprintf(buf, sizeof(buf), "赤道 %s%d°", ew, alon);
+    } else {
+        snprintf(buf, sizeof(buf), "%s%d° %s%d°", ns, alat, ew, alon);
+    }
+    return buf;
+}
+
+void OpenAutomapOverlay() {
+    SaveAutomapFow();
+    int mx = 0, my = 0, mz = 0;
+    if (g_rt.dgroup_seg != 0) {
+        mx = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX))));
+        my = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY))));
+        mz = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ))));
+    }
+    if (mz < 0 || mz >= AutomapWorld::kNumLevels) mz = 0;
+    int mask = (mz == 0) ? 0x3FF : 0xFF;
+    g_rt.automap_fow.RevealAround(mx, my, mz, 10);
+    auto &em = g_rt.esc_menu;
+    em.page = RuntimeState::EscMenuPage::Automap;
+    em.map_view_z = mz;
+    em.map_center_x = mx & mask;
+    em.map_center_y = my & mask;
+    em.map_dragging = false;
+    em.toast_frames = 0;
+    em.toast_msg.clear();
+}
+
+void RecordJournalDialogue(int npc_id, const std::string &var_n_zh,
+                           const std::vector<StyledTokenRun> &runs, bool is_intro_desc) {
+    if (g_rt.is_launcher || runs.empty()) return;
+    std::string plain;
+    plain.reserve(256);
+    for (const auto &r : runs) {
+        if (r.style == SpanStyle::Keyword) {
+            std::string clean_kw = ExtractZhOnlyFromKwLabel(r.utf8);
+            plain += "「" + (clean_kw.empty() ? r.utf8 : clean_kw) + "」";
+        } else {
+            plain += r.utf8;
+        }
+    }
+    plain = EscapeJournalField(plain);
+    if (plain.size() < 6) return;
+    if (is_intro_desc) plain = "〔外觀〕" + plain;
+
+    std::string npc_name = var_n_zh;
+    if (npc_name.empty() && npc_id >= 0 && npc_id < 256) {
+        npc_name = LookupObjDisplayNameZh(int16_t(npc_id));
+    }
+    if (npc_name.empty()) {
+        npc_name = "人物 #" + std::to_string(npc_id);
+    }
+    std::string ttag = FormatGameClockZh(true);
+
+    /* Find existing NPC entry and move to front (most recently spoken first) */
+    int found_idx = -1;
+    for (size_t i = 0; i < g_rt.journal_npcs.size(); ++i) {
+        if (g_rt.journal_npcs[i].npc_id == npc_id) {
+            found_idx = int(i);
+            break;
+        }
+    }
+    if (found_idx < 0) {
+        if (g_rt.journal_npcs.size() >= 120) g_rt.journal_npcs.pop_back();
+        RuntimeState::JournalNpc entry;
+        entry.npc_id = npc_id;
+        entry.name_zh = npc_name;
+        entry.last_time = ttag;
+        entry.lines.push_back({ttag, plain});
+        g_rt.journal_npcs.insert(g_rt.journal_npcs.begin(), std::move(entry));
+        g_rt.journal_dirty = true;
+        return;
+    }
+
+    auto entry = std::move(g_rt.journal_npcs[size_t(found_idx)]);
+    g_rt.journal_npcs.erase(g_rt.journal_npcs.begin() + found_idx);
+    if (!var_n_zh.empty()) entry.name_zh = var_n_zh;
+    entry.last_time = ttag;
+    /* Deduplicate identical consecutive or recent lines */
+    bool dup = false;
+    size_t check_from = (entry.lines.size() > 4) ? (entry.lines.size() - 4) : 0;
+    for (size_t i = check_from; i < entry.lines.size(); ++i) {
+        if (entry.lines[i].text == plain) { dup = true; break; }
+    }
+    if (!dup) {
+        entry.lines.push_back({ttag, plain});
+        if (entry.lines.size() > 40) {
+            entry.lines.erase(entry.lines.begin());
+        }
+        g_rt.journal_dirty = true;
+    }
+    g_rt.journal_npcs.insert(g_rt.journal_npcs.begin(), std::move(entry));
+}
+
+void RefreshSaveSlotMetadata() {
+    ResolveSavePaths();
+    g_rt.cached_slots.clear();
+
+    /* Slot 0: Native live SAVEGAME */
+    RuntimeState::SaveSlotMeta live;
+    live.slot_id = 0;
+    live.title = SlotDisplayTitle(0);
+    std::string live_ts;
+    live.exists = !g_rt.save_dir_host.empty() && HostDirHasFiles(g_rt.save_dir_host, &live_ts);
+    live.timestamp = live_ts;
+    live.area_label = live.exists ? "原生單槽存檔（SAVEGAME）" : "尚無存檔";
+    g_rt.cached_slots.push_back(std::move(live));
+
+    /* Slots 1..6 (Manual) + 7..8 (Auto-Backup 1..2) */
+    for (int sid = 1; sid <= 8; ++sid) {
+        RuntimeState::SaveSlotMeta m;
+        m.slot_id = sid;
+        m.title = SlotDisplayTitle(sid);
+        if (!g_rt.slots_root_host.empty()) {
+            std::string sdir = g_rt.slots_root_host + "\\" + SlotFolderName(sid);
+            std::string sg_dir = sdir + "\\SAVEGAME";
+            std::string fallback_ts;
+            if (HostDirHasFiles(sg_dir, &fallback_ts)) {
+                m.exists = true;
+                m.timestamp = fallback_ts;
+                std::ifstream in(sdir + "\\meta.txt", std::ios::in | std::ios::binary);
+                std::string ln;
+                while (in && std::getline(in, ln)) {
+                    while (!ln.empty() && (ln.back() == '\r' || ln.back() == '\n')) ln.pop_back();
+                    size_t eq = ln.find('=');
+                    if (eq == std::string::npos) continue;
+                    std::string k = ln.substr(0, eq);
+                    std::string v = ln.substr(eq + 1);
+                    if (k == "timestamp") m.timestamp = v;
+                    else if (k == "leader") m.leader = v;
+                    else if (k == "party_size") m.party_size = std::atoi(v.c_str());
+                    else if (k == "map_x") m.map_x = std::atoi(v.c_str());
+                    else if (k == "map_y") m.map_y = std::atoi(v.c_str());
+                    else if (k == "map_z") m.map_z = std::atoi(v.c_str());
+                    else if (k == "area") m.area_label = v;
+                    else if (k == "game_time") m.game_time = v;
+                }
+            }
+        }
+        g_rt.cached_slots.push_back(std::move(m));
+    }
+}
+
+bool MirrorSaveToSlot(int slot_id, bool also_rotate_auto) {
+    ResolveSavePaths();
+    if (g_rt.save_dir_host.empty() || g_rt.slots_root_host.empty()) return false;
+    if (!HostDirExists(g_rt.save_dir_host)) return false;
+
+    auto write_slot = [&](int target_sid) -> bool {
+        std::string folder = SlotFolderName(target_sid);
+        if (folder.empty()) return false;
+        std::string sdir = g_rt.slots_root_host + "\\" + folder;
+        std::string sg_dst = sdir + "\\SAVEGAME";
+        if (!HostEnsureDir(sg_dst)) return false;
+        int n = HostCopyDirFiles(g_rt.save_dir_host, sg_dst, true);
+        if (n <= 0) return false;
+
+        /* Snapshot topics, journal & automap FOW alongside the save slot */
+        SaveDiscoveredTopics();
+        SaveJournal();
+        SaveAutomapFow();
+        std::string tp = ResolveTopicsFilePath();
+        if (!tp.empty() && HostFileExists(tp)) {
+            HostCopyFileOver(tp, sdir + "\\discovered_topics.txt");
+        }
+        std::string jp = ResolveJournalFilePath();
+        if (!jp.empty() && HostFileExists(jp)) {
+            HostCopyFileOver(jp, sdir + "\\adventure_journal.txt");
+        }
+        std::string fp = ResolveAutomapFowPath();
+        if (!fp.empty() && HostFileExists(fp)) {
+            HostCopyFileOver(fp, sdir + "\\automap_fow.bin");
+        }
+
+        /* Write rich UTF-8 metadata */
+        int16_t mx = (g_rt.dgroup_seg != 0) ? int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX))) : 0;
+        int16_t my = (g_rt.dgroup_seg != 0) ? int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY))) : 0;
+        int16_t mz = (g_rt.dgroup_seg != 0) ? int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ))) : 0;
+        int psz = (g_rt.dgroup_seg != 0) ? int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize))) : 1;
+        if (psz < 1 || psz > 8) psz = 1;
+        std::string leader = ReadPartyMemberNameZh(0);
+        if (leader.empty()) leader = "聖者";
+        std::ofstream mf(sdir + "\\meta.txt", std::ios::out | std::ios::trunc | std::ios::binary);
+        if (mf) {
+            mf << "timestamp=" << FormatNowTimestamp() << "\n";
+            mf << "leader=" << EscapeJournalField(leader) << "\n";
+            mf << "party_size=" << psz << "\n";
+            mf << "map_x=" << int(mx) << "\n";
+            mf << "map_y=" << int(my) << "\n";
+            mf << "map_z=" << int(mz) << "\n";
+            mf << "area=" << FormatCurrentAreaLabelZh() << "\n";
+            mf << "game_time=" << FormatGameClockZh(true) << "\n";
+        }
+        return true;
+    };
+
+    if (also_rotate_auto) {
+        /* Rotate auto_1 -> auto_2 before writing new auto_1 */
+        std::string a1 = g_rt.slots_root_host + "\\auto_1";
+        std::string a2 = g_rt.slots_root_host + "\\auto_2";
+        if (HostDirExists(a1 + "\\SAVEGAME")) {
+            HostCopyDirFiles(a1 + "\\SAVEGAME", a2 + "\\SAVEGAME", true);
+            if (HostFileExists(a1 + "\\meta.txt")) HostCopyFileOver(a1 + "\\meta.txt", a2 + "\\meta.txt");
+            if (HostFileExists(a1 + "\\discovered_topics.txt")) HostCopyFileOver(a1 + "\\discovered_topics.txt", a2 + "\\discovered_topics.txt");
+            if (HostFileExists(a1 + "\\adventure_journal.txt")) HostCopyFileOver(a1 + "\\adventure_journal.txt", a2 + "\\adventure_journal.txt");
+            if (HostFileExists(a1 + "\\automap_fow.bin")) HostCopyFileOver(a1 + "\\automap_fow.bin", a2 + "\\automap_fow.bin");
+        }
+        write_slot(7);
+    }
+
+    if (slot_id >= 1 && slot_id <= 8) {
+        bool ok = write_slot(slot_id);
+        if (ok) {
+            g_rt.Log("MULTI_SAVE: mirrored SAVEGAME -> " + SlotFolderName(slot_id));
+        }
+        return ok;
+    }
+    return true;
+}
+
+bool RestoreSaveFromSlot(int slot_id) {
+    if (slot_id == 0) return true; /* Live SAVEGAME already in place */
+    ResolveSavePaths();
+    if (g_rt.save_dir_host.empty() || g_rt.slots_root_host.empty()) return false;
+    std::string folder = SlotFolderName(slot_id);
+    if (folder.empty()) return false;
+    std::string sdir = g_rt.slots_root_host + "\\" + folder;
+    std::string sg_src = sdir + "\\SAVEGAME";
+    if (!HostDirHasFiles(sg_src)) return false;
+
+    /* Safety backup of current SAVEGAME before overwriting */
+    if (HostDirHasFiles(g_rt.save_dir_host)) {
+        HostCopyDirFiles(g_rt.save_dir_host, g_rt.slots_root_host + "\\_pre_load_bak\\SAVEGAME", true);
+    }
+    int n = HostCopyDirFiles(sg_src, g_rt.save_dir_host, true);
+    if (n <= 0) return false;
+
+    /* Restore matching topics & journal snapshots if present */
+    std::string tp = ResolveTopicsFilePath();
+    if (!tp.empty() && HostFileExists(sdir + "\\discovered_topics.txt")) {
+        HostCopyFileOver(sdir + "\\discovered_topics.txt", tp);
+        LoadDiscoveredTopics();
+    }
+    std::string jp = ResolveJournalFilePath();
+    if (!jp.empty() && HostFileExists(sdir + "\\adventure_journal.txt")) {
+        HostCopyFileOver(sdir + "\\adventure_journal.txt", jp);
+        LoadJournal();
+    }
+    std::string fp = ResolveAutomapFowPath();
+    if (!fp.empty() && HostFileExists(sdir + "\\automap_fow.bin")) {
+        HostCopyFileOver(sdir + "\\automap_fow.bin", fp);
+        LoadAutomapFow();
+    }
+    g_rt.Log("MULTI_LOAD: restored " + folder + " -> SAVEGAME (" + std::to_string(n) + " files)");
+    return true;
 }
 
 void MarkConvTopicAsked(const std::string &en_raw) {
@@ -1480,6 +2539,7 @@ void HandleTalkScriptChar() {
                     RecordDiscoveredTopic(run.en_keyword, run.utf8);
                 }
             }
+            RecordJournalDialogue(npc_id, ctx.var_N, runs, had_prefix);
             g_rt.win2_pending_prefix.clear();
             g_rt.win[2].AppendLines(cr.lines, false);
             g_rt.zh_lines_since_pause += int(cr.lines.size());
@@ -2089,10 +3149,10 @@ void HandleConPrintf() {
 
     /* ---- Window 1: Tight Per-Span Panel Labels (NEVER covers portraits/slots) ---- */
     if (clip.win_idx == 1) {
-        /* When a portrait name bar is drawn at the bottom of Window 1 (cell_y >= 13, left/center),
-         * clear any stale party-list / inventory labels above it — but do NOT clear when CMND
-         * (cell_x >= 30) is drawn in the inventory screen! */
-        if (clip.oy + clip.cy >= 13 && (clip.ox + clip.cx) < 30) {
+        const bool from_stat_seg = (g_rt.stat_seg != 0 && g_rt.printf_ret_cs == g_rt.stat_seg);
+        /* When ShowPortrait() (objcmd.c, NOT status.c) draws an NPC portrait nameplate at the
+         * bottom of Window 1 (cy == 12), clear any stale party-list / inventory labels above it. */
+        if (!from_stat_seg && clip.oy + clip.cy >= 13 && (clip.ox + clip.cx) < 30) {
             g_rt.win[1].panel_labels.clear();
         }
         std::string lookup_key = fmt;
@@ -2102,23 +3162,27 @@ void HandleConPrintf() {
             cell_w = int(arg0_s.size());
         }
         uint8_t status_disp = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay));
-        bool md_party_name = (g_rt.prof.game_id == "md" && status_disp == 0x91 &&
+        /* Only match Party View names when called from status.c (STAT_ShowParty):
+         * ShowPortrait() in objcmd.c prints the NPC nameplate at cy==12 BEFORE setting
+         * StatusDisplay=0x9e, so checking from_stat_seg prevents false matches on cy==12! */
+        bool md_party_name = (from_stat_seg && g_rt.prof.game_id == "md" && status_disp == 0x91 &&
                               (fmt == "%s" || fmt == "%s\n") && (clip.cy % 3 == 0) && !arg0_s.empty());
-        bool se_party_name = (g_rt.prof.game_id == "se" && status_disp == 0x91 &&
+        bool se_party_name = (from_stat_seg && g_rt.prof.game_id == "se" && status_disp == 0x91 &&
                               (fmt == "%s" || fmt == "%s\n") && (clip.cy % 2 == 1) && !arg0_s.empty());
-        bool md_panel_title = (g_rt.prof.game_id == "md" &&
-                               (status_disp == 0x90 || status_disp == 0x92) &&
-                               (fmt == "%s" || fmt == "%s\n") && clip.cy == 0 && !arg0_s.empty());
+        bool portrait_plaque = (!from_stat_seg && clip.cy == 12 &&
+                                (fmt == "%s" || fmt == "%s\n") && !arg0_s.empty());
+        bool panel_title = (from_stat_seg &&
+                            (status_disp == 0x90 || status_disp == 0x92) &&
+                            (fmt == "%s" || fmt == "%s\n") && clip.cy == 0 && !arg0_s.empty());
         std::string zh_lbl;
         bool matched = g_rt.pack.LookupUi(1, lookup_key, zh_lbl) || g_rt.pack.LookupObject(-1, lookup_key, zh_lbl);
-        if (!matched && (md_party_name || se_party_name)) {
-            /* Also render the player's own name (e.g. Pman) in Party View so every party member
-             * shares the exact same left-aligned column, crisp font, and same row as their HP! */
+        if (!matched && (md_party_name || se_party_name || portrait_plaque || panel_title)) {
+            /* Also render the player's own name (e.g. Pman) cleanly in Party View, Portrait & Inventory */
             zh_lbl = lookup_key;
             matched = true;
         }
         if (matched) {
-            int target_w_cells = md_party_name ? 8 : (se_party_name ? 9 : (md_panel_title ? 12 : std::max(cell_w, 4)));
+            int target_w_cells = portrait_plaque ? 14 : (md_party_name ? 8 : (se_party_name ? 9 : (panel_title ? 12 : std::max(cell_w, 4))));
             int max_w_px = target_w_cells * 16;
             CommitResult cr = ValidateAndLayout({{zh_lbl, SpanStyle::Normal}}, max_w_px, measurer);
             if (cr.committed && !cr.lines.empty()) {
@@ -2126,7 +3190,14 @@ void HandleConPrintf() {
                 span.orig_cell_x = clip.ox + clip.cx;
                 span.orig_cell_y = clip.oy + clip.cy;
                 span.orig_cell_w = std::max(1, cell_w);
-                if (md_party_name) {
+                if (portrait_plaque) {
+                    /* Conversation / Look NPC Portrait nameplate (objcmd.c ShowPortrait, cy == 12):
+                     * keep exact vertical row (oy + 12) and center cleanly inside the 14-cell plaque! */
+                    span.cell_x = clip.ox + 1;
+                    span.cell_y = clip.oy + 12;
+                    span.cell_w = 14;
+                    span.center = true;
+                } else if (md_party_name) {
                     /* MD Party View: left-aligned beside sprite (col 4..11), SAME row as HP (cy + 1) */
                     span.cell_x = clip.ox + 4;
                     span.cell_y = clip.oy + clip.cy + 1;
@@ -2138,7 +3209,7 @@ void HandleConPrintf() {
                     span.cell_y = clip.oy + clip.cy - 1;
                     span.cell_w = 9;
                     span.center = false;
-                } else if (md_panel_title) {
+                } else if (panel_title) {
                     span.cell_x = clip.ox + 2;
                     span.cell_y = clip.oy + clip.cy;
                     span.cell_w = 12;
@@ -3121,13 +4192,24 @@ void DrawHudLabelsOverlay32(
     }
 }
 
-/* Forward declaration for U7 mouse ticker/overlay (defined in Section 8 below) */
+/* Forward declarations for Section 8/9/10 overlays */
 void WOU_ZH_TickAndDrawU7Mouse32(
     uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
     double sx, double sy, int scale_factor,
     unsigned int rs, unsigned int gs, unsigned int bs);
 
-/* Forward declaration for Integrated Esc Game Menu & Controls Guide (Section 9) */
+void WOU_ZH_DrawPartyStatusHud32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    const uint8_t *vga_src_8bpp, Bitu vga_w, Bitu vga_h, Bitu vga_pitch,
+    const uint8_t *vga_pal_rgba,
+    unsigned int rs, unsigned int gs, unsigned int bs);
+
+void WOU_ZH_DrawHoverTooltip32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    unsigned int rs, unsigned int gs, unsigned int bs);
+
 void WOU_ZH_TickAndDrawEscMenu32(
     uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
     double sx, double sy, int scale_factor,
@@ -3211,6 +4293,10 @@ void CompositeAllOverlays32(
         return;
     }
 
+    if (!g_rt.is_launcher) {
+        UpdateAutomapFogFromGuest();
+    }
+
     /* Live conversation end check: clear Window 2 when IsInConversation drops to 0 AND CurClip left Window 2
      * (keeps final "Press any key..." prompt and MD book reading visible while Window 2 is still active). */
     if (!g_rt.is_launcher && g_rt.win[2].active) {
@@ -3219,6 +4305,7 @@ void CompositeAllOverlays32(
             g_rt.win[2].Clear();
             g_rt.suppress_win2_script = false;
             g_rt.active_run_start = g_rt.active_run_end = 0xFFFF;
+            SaveJournal();
         }
     }
 
@@ -3898,6 +4985,12 @@ void CompositeAllOverlays32(
         }
     }
 
+    /* Optional Party HP Bars, Status Badges & Carry Weight Bar (Window 1) */
+    WOU_ZH_DrawPartyStatusHud32(out_base, out_w, out_h, out_pitch,
+                                sx, sy, scale_factor,
+                                vga_src_8bpp, vga_w, vga_h, vga_pitch,
+                                vga_pal_rgba, rs, gs, bs);
+
     /* Optional P5 HUD label overlays (MD brass levers & SE command icons) */
     DrawHudLabelsOverlay32(out_base, out_w, out_h, out_pitch,
                            sx, sy, scale_factor,
@@ -3911,7 +5004,11 @@ void CompositeAllOverlays32(
     WOU_ZH_TickAndDrawU7Mouse32(out_base, out_w, out_h, out_pitch,
                                 sx, sy, scale_factor, rs, gs, bs);
 
-    /* Integrated In-Game Esc Menu & Controls Guide (always renders topmost) */
+    /* Hover Tooltip for Map Objects/NPCs and Inventory/Equipment Slots */
+    WOU_ZH_DrawHoverTooltip32(out_base, out_w, out_h, out_pitch,
+                              sx, sy, scale_factor, rs, gs, bs);
+
+    /* Integrated In-Game Esc Menu, Save Manager, Journal & Controls Guide (topmost) */
     WOU_ZH_TickAndDrawEscMenu32(out_base, out_w, out_h, out_pitch,
                                 sx, sy, scale_factor, rs, gs, bs);
 }
@@ -3933,6 +5030,8 @@ void WOU_ZH_Init(void) {
     g_rt.log_path = GetEnvStr("WOU_ZH_LOG");
     g_rt.raw_capture = (GetEnvStr("WOU_ZH_RAW_CAPTURE") == "1");
     g_rt.hud_labels_enabled = (GetEnvStr("WOU_ZH_HUD_LABELS") != "0");
+    g_rt.hover_tooltip_enabled = (GetEnvStr("WOU_ZH_HOVER_TOOLTIP") != "0");
+    g_rt.party_hud_enabled = (GetEnvStr("WOU_ZH_PARTY_HUD") != "0");
     g_rt.disable_ime_on_start = (GetEnvStr("WOU_ZH_DISABLE_IME") != "0");
     {
         std::string cs = GetEnvStr("WOU_ZH_CONTROL_SCHEME");
@@ -4004,6 +5103,8 @@ void WOU_ZH_Init(void) {
 }
 
 void WOU_ZH_Shutdown(void) {
+    SaveJournal();
+    SaveAutomapFow();
     if (g_rt.active_psp != 0) {
         char buf[192];
         snprintf(buf, sizeof(buf),
@@ -4149,6 +5250,12 @@ void WOU_ZH_OnDosExecute(const char *dos_name, uint16_t psp_seg) {
                  ", display_zh=" + std::to_string(g_rt.aliases.DisplayCount()) + "): " + alias_path);
     }
     LoadDiscoveredTopics();
+    LoadJournal();
+    LoadLookLzcFromDos();
+    LoadTalkNamesFromDos();
+    LoadAutomapAssetsFromDos();
+    LoadAutomapFow();
+    ResolveSavePaths();
 
     g_wou_zh_hooks_active = true;
     char buf[256];
@@ -4161,6 +5268,8 @@ void WOU_ZH_OnDosExecute(const char *dos_name, uint16_t psp_seg) {
 
 void WOU_ZH_OnDosTerminate(uint16_t psp_seg) {
     if (g_rt.active_psp != 0 && psp_seg == g_rt.active_psp) {
+        SaveJournal();
+        SaveAutomapFow();
         char buf[192];
         snprintf(buf, sizeof(buf),
                  "Deactivating on DOS_Terminate psp=%04X (dlg=%u/%u ui=%u obj=%u sup=%u vroomm=%u)",
@@ -4526,6 +5635,14 @@ bool WOU_ZH_OnInstruction(void) {
                     }
                 }
             }
+            if (!suppress && g_rt.party_hud_enabled && g_rt.dgroup_seg != 0) {
+                uint8_t sd = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay));
+                if (sd == 0x90 && cx >= 33 && cx < 40 && cy >= 2 && cy <= 10) {
+                    suppress = true; /* High-res Chinese attributes replace VGA STR/DEX/INT/HP/Lev/Exp */
+                } else if (sd == 0x91 && cx >= 35 && cx < 40 && cy >= 1 && cy <= 13) {
+                    suppress = true; /* High-res HP/MaxHP replaces VGA bitmap HP digits */
+                }
+            }
 
             if (suppress) {
                 /* Execute exact Pascal RETF 6 without modifying any guest bytes! */
@@ -4731,11 +5848,27 @@ void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h) {
     if (g_rt.esc_menu.IsOpen()) {
         int sx = g_rt.mouse_surf_x, sy = g_rt.mouse_surf_y;
         auto &em = g_rt.esc_menu;
+        if (em.page == RuntimeState::EscMenuPage::Automap && em.map_dragging) {
+            double tile_px_x = double(em.map_zoom) * (double(g_rt.last_out_w) / 320.0);
+            double tile_px_y = double(em.map_zoom) * (double(g_rt.last_out_h) / 200.0);
+            if (tile_px_x > 0.1 && tile_px_y > 0.1) {
+                int mask = (em.map_view_z == 0) ? 0x3FF : 0xFF;
+                int dtx = int((em.map_drag_start_sx - sx) / tile_px_x);
+                int dty = int((em.map_drag_start_sy - sy) / tile_px_y);
+                em.map_center_x = (em.map_drag_start_cx + dtx) & mask;
+                em.map_center_y = (em.map_drag_start_cy + dty) & mask;
+            }
+            return;
+        }
         for (size_t i = 0; i < em.hitboxes.size(); ++i) {
             const auto &hb = em.hitboxes[i];
             if (sx >= hb.x0 && sx < hb.x1 && sy >= hb.y0 && sy < hb.y1) {
-                if (em.page == RuntimeState::EscMenuPage::Main && hb.action_id >= 0 && hb.action_id < 6) {
+                if (em.page == RuntimeState::EscMenuPage::Main && hb.action_id >= 0 && hb.action_id < 8) {
                     em.sel_idx = hb.action_id;
+                } else if (em.page == RuntimeState::EscMenuPage::SaveSlots && hb.action_id >= 400 && hb.action_id <= 406) {
+                    em.slot_sel = hb.action_id - 400;
+                } else if (em.page == RuntimeState::EscMenuPage::LoadSlots && hb.action_id >= 500 && hb.action_id <= 508) {
+                    em.slot_sel = hb.action_id - 500;
                 } else if (em.page == RuntimeState::EscMenuPage::ConfirmSave && hb.action_id >= 100 && hb.action_id <= 101) {
                     em.sel_idx = hb.action_id - 100;
                 } else if (em.page == RuntimeState::EscMenuPage::ConfirmLoad && hb.action_id >= 110 && hb.action_id <= 111) {
@@ -5583,6 +6716,659 @@ void WOU_ZH_TickAndDrawU7Mouse32(
 }
 
 /* ============================================================================
+ * 8B. Party HP Bars, Status Badges, Carry Weight Bar & Hover Tooltip (SE / MD)
+ * ============================================================================ */
+
+void FillRectAlpha32(uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+                     int x0, int y0, int w, int h,
+                     uint8_t r, uint8_t g, uint8_t b, uint8_t alpha,
+                     unsigned int rs, unsigned int gs, unsigned int bs);
+
+void DrawUtf8TextAligned32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    int cx0, int cy0, int cw, int ch,
+    int font_px, const char *utf8, int align,
+    uint8_t fg_r, uint8_t fg_g, uint8_t fg_b,
+    unsigned int rs, unsigned int gs, unsigned int bs);
+
+struct StatusBadgeSpec {
+    const char *label = nullptr;
+    uint8_t bg_r = 0, bg_g = 0, bg_b = 0;
+    uint8_t fg_r = 255, fg_g = 255, fg_b = 255;
+};
+
+StatusBadgeSpec GetPrimaryNpcStatusBadge(uint8_t npc, uint8_t nst, uint8_t ost) {
+    const bool is_md = (g_rt.prof.game_id == "md");
+    if (nst & 0x10) return {"陣亡", 122, 28, 28, 255, 224, 220};
+    if (nst & 0x08) return {"中毒", 34, 114, 46, 214, 255, 214};
+    if (is_md && (nst & 0x01)) return {"失溫", 44, 108, 166, 224, 246, 255};
+    if (nst & 0x02) return {"麻痺", 126, 44, 132, 255, 222, 255};
+    if (nst & 0x04) return {"昏睡", 66, 74, 114, 228, 236, 255};
+    if (ost & 0x04) return {"魅惑", 142, 48, 98, 255, 226, 240};
+    if ((ost & 0x80) && npc != 1) return {"失控", 46, 78, 128, 218, 238, 255};
+    if (!is_md && (nst & 0x01)) return {"守護", 142, 108, 30, 255, 246, 200};
+    return {};
+}
+
+void WOU_ZH_DrawPartyStatusHud32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    const uint8_t *vga_src_8bpp, Bitu vga_w, Bitu vga_h, Bitu vga_pitch,
+    const uint8_t *vga_pal_rgba,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    if (!g_rt.party_hud_enabled || !g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) {
+        return;
+    }
+    if (g_rt.win[2].active || g_rt.esc_menu.IsOpen()) return;
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0) return;
+
+    /* Fade / black-screen guard: verify right-panel paper has visible brightness */
+    bool paper_ok = false;
+    static const int kPaperProbeX[2] = {206, 292};
+    for (int px : kPaperProbeX) {
+        uint8_t pr = 0, pg = 0, pb = 0;
+        SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, px, 10, pr, pg, pb);
+        if (int(pr) + int(pg) + int(pb) >= 90) { paper_ok = true; break; }
+    }
+    if (!paper_ok) return;
+
+    const bool is_md = (g_rt.prof.game_id == "md");
+    uint8_t status_disp = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay));
+    /* Always read live TextWindows[1].bg (offset +7 inside 9-byte tClipInfo) so background
+     * matches SE/MD paper color seamlessly even when win[1].active is false! */
+    uint8_t paper_pal = (g_rt.prof.ds_TextWindows != 0)
+                            ? mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_TextWindows + 9 + 7)))
+                            : (g_rt.win[1].active ? g_rt.win[1].bg_pal : uint8_t(72));
+
+    if (status_disp == 0x90 && g_rt.prof.ds_DEXTE != 0 && g_rt.prof.ds_INTEL != 0 &&
+        g_rt.prof.ds_ExpPoints != 0) {
+        /* Portrait & Character Attributes View (STAT_ShowPortrait):
+         * Cover original low-res English STR/DEX/INT/HP/HM/Lev/Exper strictly inside the paper
+         * frame (MD x=262..311, SE x=262..313) with clean inner text margins (264..308 / 310). */
+        int st_mem = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusMember))));
+        int party_sz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+        if (st_mem < 0 || st_mem >= party_sz || st_mem >= 8) return;
+        uint8_t npc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + st_mem)));
+
+        uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + npc)));
+        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + npc)));
+        int str_v = int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_STREN + npc))));
+        int dex_v = int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_DEXTE + npc))));
+        int int_v = int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_INTEL + npc))));
+        bool md_talent_a = false;
+        if (is_md) {
+            bool cursed = (ost & 0x40) != 0;
+            bool wild = (ost & 0x80) != 0;
+            if (npc <= 15 && g_rt.prof.ds_Talents != 0) {
+                uint16_t tw = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Talents + npc * 2)));
+                md_talent_a = ((tw & 0x0Fu) != 0);
+            }
+            if (cursed) str_v -= 3;
+            if (md_talent_a) str_v -= 3;
+            if (wild) str_v += 3;
+            if (str_v < 1) str_v = 1; else if (str_v > 30) str_v = 30;
+            if (cursed && (dex_v -= 3) < 1) dex_v = 1;
+            if (wild && (dex_v += 3) > 30) dex_v = 30;
+            if (nst & 0x04) dex_v = 1;
+            if ((cursed || (wild && npc != 1)) && (int_v -= 3) < 1) int_v = 1;
+        }
+        uint8_t hp = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_HitPoints + npc)));
+        uint8_t max_hp = ComputeNpcMaxHp(npc);
+        uint16_t lvl_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Level));
+        uint16_t lvl_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Level + 2)));
+        int lvl_v = (lvl_seg != 0) ? int(mem_readb(PhysMake(lvl_seg, uint16_t(lvl_off + npc)))) : 1;
+        uint16_t exp_v = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ExpPoints + npc * 2)));
+        bool dead = (nst & 0x10) != 0;
+
+        uint8_t paper_r = 192, paper_g = 160, paper_b = 64;
+        GetPalRgb(vga_pal_rgba, paper_pal, paper_r, paper_g, paper_b);
+        int bg_vx0 = 262;
+        int bg_vx1 = is_md ? 311 : 313;
+        int px0 = int(bg_vx0 * sx);
+        int py0 = int(15 * sy);
+        int pw  = int((bg_vx1 - bg_vx0) * sx);
+        int ph  = int(82 * sy);
+        FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph, paper_r, paper_g, paper_b, rs, gs, bs);
+
+        int fpx = std::max(10, 5 * scale_factor);
+        int micro_px = std::max(9, 4 * scale_factor + scale_factor / 2);
+        int col_vx0 = 264;
+        int col_vx1 = is_md ? 308 : 310;
+        int col_x = int(col_vx0 * sx);
+        int col_w = int((col_vx1 - col_vx0) * sx);
+
+        auto draw_stat_row = [&](int vy, const char *lbl, const std::string &val,
+                                 uint8_t vr, uint8_t vg, uint8_t vb) {
+            int ry = int(vy * sy);
+            int rh = int(10 * sy);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, col_x, ry, col_w, rh,
+                                  fpx, lbl, 0, 52, 36, 18, rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, col_x, ry, col_w, rh,
+                                  fpx, val.c_str(), 2, vr, vg, vb, rs, gs, bs);
+        };
+
+        auto stat_rgb = [&](bool cursed_c, bool wild_c, bool mag_c, uint8_t &r, uint8_t &g, uint8_t &b) {
+            r = 28; g = 20; b = 10;
+            if (is_md) {
+                if (mag_c) { r = 132; g = 34; b = 136; }
+                else if (cursed_c) { r = 30; g = 88; b = 172; }
+                else if (wild_c) { r = 24; g = 56; b = 132; }
+            }
+        };
+
+        uint8_t r = 28, g = 20, b = 10;
+        stat_rgb((ost & 0x40) != 0, (ost & 0x80) != 0, md_talent_a, r, g, b);
+        draw_stat_row(16, "力量", std::to_string(str_v), r, g, b);
+
+        stat_rgb((ost & 0x40) != 0, (ost & 0x80) != 0, false, r, g, b);
+        draw_stat_row(26, "敏捷", std::to_string(dex_v), r, g, b);
+
+        stat_rgb((ost & 0x40) != 0, (ost & 0x80) != 0 && npc != 1, false, r, g, b);
+        draw_stat_row(36, "智力", std::to_string(int_v), r, g, b);
+
+        int eff_hp = dead ? 0 : std::min<int>(hp, max_hp);
+        int pct = (max_hp > 0) ? ((eff_hp * 100) / int(max_hp)) : 0;
+        uint8_t hr = 28, hg = 20, hb = 10;
+        if (dead || hp < 10 || pct < 30) { hr = 186; hg = 26; hb = 24; }
+        else if (nst & 0x08) { hr = 18; hg = 122; hb = 34; }
+        else if (is_md && (nst & 0x01)) { hr = 24; hg = 92; hb = 166; }
+        char hpbuf[24];
+        snprintf(hpbuf, sizeof(hpbuf), "%d/%d", int(hp), int(max_hp));
+        draw_stat_row(47, "體力", hpbuf, hr, hg, hb);
+
+        /* Compact HP bar right under 體力 */
+        int bx0 = col_x;
+        int by0 = int(58 * sy);
+        int bw  = col_w;
+        int bh  = std::max(5, int(4 * sy));
+        FillRect32(out_base, out_w, out_h, out_pitch, bx0, by0, bw, bh, 42, 34, 24, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx0, by0, bw, bh, 1, 24, 18, 12, rs, gs, bs);
+        int fw = (max_hp > 0) ? (((bw - 2) * eff_hp) / int(max_hp)) : 0;
+        if (eff_hp > 0 && fw < 2) fw = 2;
+        if (fw > 0 && bh > 2) {
+            uint8_t fr = (pct >= 60) ? 56 : ((pct >= 30) ? 228 : 216);
+            uint8_t fg = (pct >= 60) ? 178 : ((pct >= 30) ? 166 : 58);
+            uint8_t fb = (pct >= 60) ? 74 : ((pct >= 30) ? 42 : 50);
+            FillRect32(out_base, out_w, out_h, out_pitch, bx0 + 1, by0 + 1, fw, bh - 2, fr, fg, fb, rs, gs, bs);
+        }
+
+        draw_stat_row(65, "等級", std::to_string(lvl_v), 28, 20, 10);
+        draw_stat_row(75, "經驗", std::to_string(exp_v), 28, 20, 10);
+
+        StatusBadgeSpec badge = GetPrimaryNpcStatusBadge(npc, nst, ost);
+        if (badge.label) {
+            int tx0 = col_x;
+            int ty0 = int(87 * sy);
+            int tw  = col_w;
+            int th  = std::max(10, int(9 * sy));
+            FillRect32(out_base, out_w, out_h, out_pitch, tx0, ty0, tw, th,
+                       badge.bg_r, badge.bg_g, badge.bg_b, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, tx0, ty0, tw, th, 1, 28, 20, 14, rs, gs, bs);
+            DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch, tx0, ty0, tw, th,
+                                   micro_px, badge.label,
+                                   badge.fg_r, badge.fg_g, badge.fg_b, rs, gs, bs);
+        }
+
+        RestoreMouseCursorOverRect32(
+            out_base, out_w, out_h, out_pitch,
+            px0, py0, px0 + pw, py0 + ph,
+            paper_pal, vga_src_8bpp, vga_w, vga_h, vga_pitch,
+            vga_pal_rgba, rs, gs, bs);
+        return;
+    }
+
+    if (status_disp == 0x91) {
+        /* Party Overview: replace low-res VGA HP digits with crisp high-res HP/MaxHP on the top row,
+         * and draw a clean full-width HP progress bar (plus status badge when afflicted) below. */
+        int party_sz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+        if (party_sz <= 0) return;
+        if (party_sz > 8) party_sz = 8;
+        int first = (is_md && g_rt.prof.ds_PartyListTop != 0)
+                        ? int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartyListTop)))
+                        : 0;
+        int max_vis = is_md ? 5 : 7;
+        int hp_fpx = std::max(10, 5 * scale_factor + scale_factor / 2);
+        int micro_px = std::max(9, 4 * scale_factor + scale_factor / 2);
+        uint8_t paper_r = 192, paper_g = 160, paper_b = 64;
+        GetPalRgb(vga_pal_rgba, paper_pal, paper_r, paper_g, paper_b);
+
+        for (int i = first; i < party_sz && (i - first) < max_vis; ++i) {
+            int row = i - first;
+            uint8_t npc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + i)));
+            uint8_t hp = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_HitPoints + npc)));
+            uint8_t max_hp = ComputeNpcMaxHp(npc);
+            uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + npc)));
+            uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + npc)));
+            bool dead = (nst & 0x10) != 0;
+            StatusBadgeSpec badge = GetPrimaryNpcStatusBadge(npc, nst, ost);
+
+            /* 1. Cover old low-res VGA HP digits and render crisp high-res "HP/MaxHP" right-aligned */
+            int hp_vx0 = is_md ? 274 : 280;
+            int hp_vx1 = is_md ? 308 : 311;
+            int hp_vy0 = is_md ? (16 + row * 24) : (8 + row * 16);
+            int hp_vh  = 8;
+            int hx0 = int(hp_vx0 * sx);
+            int hy0 = int(hp_vy0 * sy);
+            int hw  = int((hp_vx1 - hp_vx0) * sx);
+            int hh  = int(hp_vh * sy);
+            FillRect32(out_base, out_w, out_h, out_pitch, hx0, hy0, hw, hh, paper_r, paper_g, paper_b, rs, gs, bs);
+
+            int eff_hp = dead ? 0 : std::min<int>(hp, max_hp);
+            int pct = (max_hp > 0) ? ((eff_hp * 100) / int(max_hp)) : 0;
+            uint8_t hr = 32, hg = 22, hb = 12;
+            if (dead || hp < 10 || pct < 30) { hr = 186; hg = 26; hb = 24; }
+            else if (nst & 0x08) { hr = 18; hg = 122; hb = 34; }
+            else if (is_md && (nst & 0x01)) { hr = 24; hg = 92; hb = 166; }
+            else if ((ost & 0x80) && npc != 1) { hr = 34; hg = 66; hb = 136; }
+            char hpbuf[24];
+            snprintf(hpbuf, sizeof(hpbuf), "%d/%d", int(hp), int(max_hp));
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, hx0, hy0, hw, hh,
+                                  hp_fpx, hpbuf, 2, hr, hg, hb, rs, gs, bs);
+            RestoreMouseCursorOverRect32(
+                out_base, out_w, out_h, out_pitch,
+                hx0, hy0, hx0 + hw, hy0 + hh,
+                paper_pal, vga_src_8bpp, vga_w, vga_h, vga_pitch,
+                vga_pal_rgba, rs, gs, bs);
+
+            /* 2. Lower strip: full-width HP bar when healthy, or HP bar + colored status badge */
+            int bar_vx0 = is_md ? 192 : 208;
+            int row_vx1 = is_md ? 308 : 311;
+            int bar_vy0 = is_md ? (25 + row * 24) : (17 + row * 16);
+            int bar_vh  = is_md ? 5 : 4;
+            int badge_vw = badge.label ? 28 : 0;
+            int bar_vw = (row_vx1 - bar_vx0) - (badge.label ? (badge_vw + 3) : 0);
+
+            int bx0 = int(bar_vx0 * sx);
+            int by0 = int(bar_vy0 * sy);
+            int bw  = std::max(24, int(bar_vw * sx));
+            int bh  = std::max(5, int(bar_vh * sy));
+
+            FillRect32(out_base, out_w, out_h, out_pitch, bx0, by0, bw, bh, 42, 34, 24, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx0, by0, bw, bh, 1, 24, 18, 12, rs, gs, bs);
+
+            int fill_w = (max_hp > 0) ? (((bw - 2) * eff_hp) / int(max_hp)) : 0;
+            if (eff_hp > 0 && fill_w < 2) fill_w = 2;
+            if (fill_w > 0 && bh > 2) {
+                uint8_t fr = (pct >= 60) ? 56 : ((pct >= 30) ? 228 : 216);
+                uint8_t fg = (pct >= 60) ? 178 : ((pct >= 30) ? 166 : 58);
+                uint8_t fb = (pct >= 60) ? 74 : ((pct >= 30) ? 42 : 50);
+                FillRect32(out_base, out_w, out_h, out_pitch, bx0 + 1, by0 + 1, fill_w, bh - 2, fr, fg, fb, rs, gs, bs);
+                if (bh >= 6) {
+                    FillRect32(out_base, out_w, out_h, out_pitch, bx0 + 1, by0 + 1, fill_w, 1,
+                               uint8_t(std::min(255, int(fr) + 40)),
+                               uint8_t(std::min(255, int(fg) + 40)),
+                               uint8_t(std::min(255, int(fb) + 36)), rs, gs, bs);
+                }
+            }
+
+            int restore_x1 = bx0 + bw;
+            int restore_y0 = by0;
+            int restore_y1 = by0 + bh;
+            if (badge.label) {
+                int tx0 = int((row_vx1 - badge_vw) * sx);
+                int tw  = int(badge_vw * sx);
+                int ty0 = int((bar_vy0 - 1) * sy);
+                int th  = std::max(bh + 2, int((bar_vh + 2) * sy));
+                FillRect32(out_base, out_w, out_h, out_pitch, tx0, ty0, tw, th,
+                           badge.bg_r, badge.bg_g, badge.bg_b, rs, gs, bs);
+                DrawBoxOutline32(out_base, out_w, out_h, out_pitch, tx0, ty0, tw, th, 1,
+                                 28, 20, 14, rs, gs, bs);
+                DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch, tx0, ty0, tw, th,
+                                       micro_px, badge.label,
+                                       badge.fg_r, badge.fg_g, badge.fg_b, rs, gs, bs);
+                restore_x1 = tx0 + tw;
+                restore_y0 = ty0;
+                restore_y1 = ty0 + th;
+            }
+
+            RestoreMouseCursorOverRect32(
+                out_base, out_w, out_h, out_pitch,
+                bx0, restore_y0, restore_x1, restore_y1,
+                paper_pal, vga_src_8bpp, vga_w, vga_h, vga_pitch,
+                vga_pal_rgba, rs, gs, bs);
+        }
+    } else if (status_disp == 0x92 && g_rt.prof.ds_WeightEquip != 0 && g_rt.prof.ds_WeightInven != 0) {
+        /* Inventory View: sleek Carry Weight Bar cleanly placed under the 4x4 grid (x=248..311, y=96..101) */
+        bool in_dream = (is_md && g_rt.prof.ds_GameFlags != 0 &&
+                         (mem_readd(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_GameFlags)) & 0x10u) != 0);
+        if (in_dream) return;
+        int st_mem = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusMember))));
+        if (st_mem < 0 || st_mem >= 8) return;
+        uint8_t npc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + st_mem)));
+        int str_v = int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_STREN + npc))));
+        int max_st = std::max(1, str_v * 2);
+        int w_eq = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_WeightEquip))));
+        int w_inv = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_WeightInven))));
+        int cur_st = (std::max(0, w_eq + w_inv) + 5) / 10;
+        int pct = (cur_st * 100) / max_st;
+
+        int rx0 = int(248 * sx);
+        int ry0 = int(96 * sy);
+        int rw  = int(64 * sx);
+        int rh  = std::max(6, int(5 * sy));
+        FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, 40, 32, 22, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, 1, 24, 18, 12, rs, gs, bs);
+        int clamped = std::min(cur_st, max_st);
+        int fw = ((rw - 2) * clamped) / max_st;
+        if (cur_st > 0 && fw < 2) fw = 2;
+        if (fw > 0 && rh > 2) {
+            uint8_t fr = (pct >= 95) ? 216 : ((pct >= 75) ? 226 : 64);
+            uint8_t fg = (pct >= 95) ? 58  : ((pct >= 75) ? 168 : 174);
+            uint8_t fb = (pct >= 95) ? 52  : ((pct >= 75) ? 44  : 86);
+            FillRect32(out_base, out_w, out_h, out_pitch, rx0 + 1, ry0 + 1, fw, rh - 2, fr, fg, fb, rs, gs, bs);
+        }
+        char wbuf[32];
+        snprintf(wbuf, sizeof(wbuf), "負重 %d/%d", cur_st, max_st);
+        int micro_px = std::max(8, 4 * scale_factor);
+        DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh,
+                               micro_px, wbuf, 250, 244, 222, rs, gs, bs);
+        RestoreMouseCursorOverRect32(
+            out_base, out_w, out_h, out_pitch,
+            rx0, ry0, rx0 + rw, ry0 + rh,
+            paper_pal, vga_src_8bpp, vga_w, vga_h, vga_pitch,
+            vga_pal_rgba, rs, gs, bs);
+    }
+}
+
+int PickEquipSlotAtVirtual(int vx, int vy) {
+    if (vx >= 208 && vx < 224 && vy >= 16 && vy < 32) return 0; /* head */
+    if (vx >= 184 && vx < 200 && vy >= 24 && vy < 72) return ((vy - 24) >> 4) + 1; /* 1=neck, 2=RH, 3=Rring */
+    if (vx >= 232 && vx < 248 && vy >= 24 && vy < 72) return ((vy - 24) >> 4) + 4; /* 4=chest, 5=LH, 6=Lring */
+    if (vx >= 208 && vx < 224 && vy >= 64 && vy < 96) return 7; /* feet */
+    return -1;
+}
+
+int16_t FindTopHoverObjAtWorldTile(int wx, int wy, int wz) {
+    if (g_rt.dgroup_seg == 0) return -1;
+    const bool is_md = (g_rt.prof.game_id == "md");
+
+    /* 1. Highest priority: living NPCs (including Avatar / party members) standing at (wx, wy, wz) */
+    int16_t dead_npc = -1;
+    int start_npc = (is_md && g_rt.prof.ds_GameFlags != 0 &&
+                     (mem_readd(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_GameFlags)) & 0x10u) != 0)
+                        ? 0
+                        : 1;
+    for (int i = start_npc; i < 256; ++i) {
+        uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + i * 2)));
+        if ((shape & 0x3FF) == 0) continue;
+        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + i)));
+        if ((ost & 0x18) != 0 || (ost & 0x02) != 0) continue; /* not on map or invisible */
+        PhysPt pos_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + i * 3));
+        uint8_t b0 = mem_readb(pos_pt + 0);
+        uint8_t b1 = mem_readb(pos_pt + 1);
+        uint8_t b2 = mem_readb(pos_pt + 2);
+        int ox = (int(b0) | (int(b1) << 8)) & 0x3FF;
+        int oy = ((int(b1) | (int(b2) << 8)) >> 2) & 0x3FF;
+        int oz = (b2 >> 4) & 0x0F;
+        if (ox == wx && oy == wy && oz == wz) {
+            uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + i)));
+            if ((nst & 0x10) == 0) return int16_t(i); /* living NPC wins immediately */
+            dead_npc = int16_t(i);
+        }
+    }
+
+    /* 2. Walk MapObjPtr[relY][relX] -> Link[] chain for the topmost non-invisible map object */
+    int16_t top_obj = -1;
+    if (g_rt.prof.ds_MapObjPtr != 0 && g_rt.prof.ds_Link != 0 &&
+        g_rt.prof.ds_AreaX != 0 && g_rt.prof.ds_AreaY != 0) {
+        int16_t area_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_AreaX)));
+        int16_t area_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_AreaY)));
+        int rel_x = (wx - int(area_x)) & 0x3FF;
+        int rel_y = (wy - int(area_y)) & 0x3FF;
+        if (rel_x >= 0 && rel_x < 40 && rel_y >= 0 && rel_y < 40) {
+            int16_t obj = int16_t(mem_readw(PhysMake(
+                g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_MapObjPtr + (rel_y * 40 + rel_x) * 2))));
+            int guard = 0;
+            while (obj >= 0 && obj < 2048 && guard++ < 64) {
+                uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + obj)));
+                if ((ost & 0x18) == 0) {
+                    PhysPt pos_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + obj * 3));
+                    uint8_t b0 = mem_readb(pos_pt + 0);
+                    uint8_t b1 = mem_readb(pos_pt + 1);
+                    uint8_t b2 = mem_readb(pos_pt + 2);
+                    int ox = (int(b0) | (int(b1) << 8)) & 0x3FF;
+                    int oy = ((int(b1) | (int(b2) << 8)) >> 2) & 0x3FF;
+                    int oz = (b2 >> 4) & 0x0F;
+                    if (ox != wx || oy != wy) break;
+                    if (oz == wz && (ost & 0x02) == 0) {
+                        uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj * 2)));
+                        if ((shape & 0x3FF) != 0) top_obj = obj;
+                    }
+                }
+                int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + obj * 2))));
+                if (nxt == obj) break;
+                obj = nxt;
+            }
+        }
+    }
+    return (top_obj >= 0) ? top_obj : dead_npc;
+}
+
+void WOU_ZH_DrawHoverTooltip32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    /* Also render transient HUD toast banner (e.g. after multi-slot save/load completes) */
+    if (g_rt.hud_toast_frames > 0) {
+        g_rt.hud_toast_frames--;
+        if (!g_rt.hud_toast_msg.empty() && !g_rt.esc_menu.IsOpen()) {
+            int fpx = std::max(12, 6 * scale_factor);
+            std::vector<uint32_t> cps;
+            if (DecodeUtf8Strict(g_rt.hud_toast_msg, cps) && !cps.empty()) {
+                int tw = 0;
+                for (uint32_t cp : cps) tw += g_rt.font.GetGlyph(fpx, cp).advance_px;
+                int pw = tw + 14 * scale_factor;
+                int ph = fpx + 6 * scale_factor;
+                int px0 = (int(out_w) - pw) / 2;
+                int py0 = 6 * scale_factor;
+                FillRectAlpha32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph, 26, 20, 14, 232, rs, gs, bs);
+                DrawBoxOutline32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph,
+                                 std::max(1, scale_factor / 2), 226, 186, 92, rs, gs, bs);
+                DrawUtf8TextCentered32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph,
+                                       fpx, g_rt.hud_toast_msg.c_str(), 255, 244, 198, rs, gs, bs);
+            }
+        }
+        if (g_rt.hud_toast_frames == 0) g_rt.hud_toast_msg.clear();
+    }
+
+    if (!g_rt.hover_tooltip_enabled || !g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) {
+        return;
+    }
+    if (g_rt.esc_menu.IsOpen() || g_rt.u7.lmb_dragging || g_rt.u7.rmb_moving ||
+        g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle) {
+        g_rt.hover_tip.Reset();
+        return;
+    }
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0 ||
+        (g_rt.win[2].active && ReadCurrentClip().win_idx == 2) ||
+        mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0 ||
+        mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseOn)) == 0) {
+        g_rt.hover_tip.Reset();
+        return;
+    }
+
+    int vx = g_rt.u7.cur_vx;
+    int vy = g_rt.u7.cur_vy;
+    uint8_t status_disp = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay));
+
+    int zone = 0;
+    int key = -1;
+    std::string title;
+    std::string sub;
+    uint8_t accent_r = 224, accent_g = 186, accent_b = 98;
+
+    auto append_qty = [&](int16_t obj, std::string &dst) {
+        if (obj < 256 || g_rt.prof.ds_Amount == 0) return;
+        uint16_t obj_typ = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj * 2))) & 0x3FF;
+        if (IsStackableObjType(obj_typ)) {
+            int qty = int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + obj * 2))));
+            if (qty > 1) dst += " ×" + std::to_string(qty);
+        }
+    };
+
+    if (status_disp == 0x92 && vx >= 248 && vx < 312 && vy >= 32 && vy < 96) {
+        /* 4x4 Inventory Grid */
+        int slot = ((vx - 248) >> 4) + (((vy - 32) >> 4) << 2);
+        if (slot >= 0 && slot < 16) {
+            int16_t obj = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_InvenSlotObj + slot * 2))));
+            if (obj > 0) {
+                title = LookupObjDisplayNameZh(obj);
+                if (!title.empty()) {
+                    append_qty(obj, title);
+                    zone = 2;
+                    key = (slot << 16) | int(obj);
+                    if (g_rt.u7_mouse_enabled && g_rt.u7_dblclick_enabled) {
+                        uint16_t ot = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj * 2))) & 0x3FF;
+                        sub = U7IsContainerOrEquippable(ot) ? "雙擊裝備／開啟 · 拖曳移動" : "雙擊使用 · 拖曳移動／丟棄";
+                    }
+                }
+            }
+        }
+    } else if (status_disp == 0x92 && g_rt.prof.ds_Equipment != 0 && PickEquipSlotAtVirtual(vx, vy) >= 0) {
+        /* 8 Paperdoll Equipment Slots */
+        int eslot = PickEquipSlotAtVirtual(vx, vy);
+        int16_t obj = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Equipment + eslot * 2))));
+        if (obj > 1) {
+            title = LookupObjDisplayNameZh(obj);
+            if (!title.empty()) {
+                append_qty(obj, title);
+                static const char *kSlotNames[8] = {"頭部", "頸部", "右手", "右戒", "身軀", "左手", "左戒", "足部"};
+                zone = 3;
+                key = (eslot << 16) | int(obj);
+                sub = std::string("已裝備（") + kSlotNames[eslot] + "）";
+                if (g_rt.u7_mouse_enabled) sub += " · 雙擊卸下";
+            }
+        }
+    } else if (status_disp == 0x92 && g_rt.prof.ds_InvenOwner != 0 &&
+               vx >= 272 && vx < 288 && vy >= 16 && vy < 32) {
+        /* Container back-up icon */
+        int16_t owner = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InvenOwner)));
+        if (owner >= 256) {
+            zone = 4;
+            key = int(owner);
+            title = "返回上一層背包";
+            sub = "點擊關閉目前容器";
+        }
+    } else if (U7IsInMapView(vx, vy)) {
+        /* Map View Object / NPC Hover */
+        int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+        int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+        int16_t map_z = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
+        int wx = ((vx >> 4) + int(map_x) - 5) & 0x3FF;
+        int wy = ((vy >> 4) + int(map_y) - 5) & 0x3FF;
+        int wz = int(map_z) & 0x0F;
+        int16_t obj = FindTopHoverObjAtWorldTile(wx, wy, wz);
+        if (obj >= 0) {
+            bool is_party = false;
+            title = LookupObjDisplayNameZh(obj, &is_party);
+            if (!title.empty()) {
+                zone = 1;
+                key = ((wx & 0x3FF) << 12) ^ (wy & 0x3FF) ^ (int(obj) << 22);
+                if (obj < 256) {
+                    uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + obj)));
+                    uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + obj)));
+                    uint8_t hp = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_HitPoints + obj)));
+                    uint8_t mhp = ComputeNpcMaxHp(uint8_t(obj));
+                    StatusBadgeSpec st = GetPrimaryNpcStatusBadge(uint8_t(obj), nst, ost);
+                    if (nst & 0x10) {
+                        sub = "陣亡";
+                        accent_r = 196; accent_g = 96; accent_b = 90;
+                    } else if (is_party) {
+                        char b[64];
+                        snprintf(b, sizeof(b), "隊友 · HP %d/%d%s%s",
+                                 int(hp), int(mhp), st.label ? " · " : "", st.label ? st.label : "");
+                        sub = b;
+                        accent_r = 128; accent_g = 224; accent_b = 148;
+                    } else if (nst & 0x20) {
+                        char b[64];
+                        snprintf(b, sizeof(b), "敵對 · HP %d%s%s",
+                                 int(hp), st.label ? " · " : "", st.label ? st.label : "");
+                        sub = b;
+                        accent_r = 242; accent_g = 112; accent_b = 98;
+                    } else {
+                        sub = g_rt.u7_mouse_enabled ? "友善人物 · 雙擊交談" : "友善人物";
+                        if (st.label) sub += std::string(" · ") + st.label;
+                        accent_r = 142; accent_g = 220; accent_b = 246;
+                    }
+                } else {
+                    append_qty(obj, title);
+                    if (g_rt.u7_mouse_enabled) {
+                        sub = "左鍵察看 · 雙擊使用 · 拖曳拾取";
+                    }
+                }
+            }
+        }
+    }
+
+    if (zone == 0 || title.empty()) {
+        g_rt.hover_tip.last_zone = 0;
+        g_rt.hover_tip.last_key = -1;
+        return;
+    }
+
+    int64_t now_ms = U7NowMs();
+    if (zone != g_rt.hover_tip.last_zone || key != g_rt.hover_tip.last_key) {
+        g_rt.hover_tip.last_zone = zone;
+        g_rt.hover_tip.last_key = key;
+        /* Zero-lag sweeping across inventory/equipment slots once tooltip is already active */
+        if ((zone == 2 || zone == 3) && (now_ms - g_rt.hover_tip.last_visible_ms) < 420) {
+            g_rt.hover_tip.hover_since_ms = now_ms - 200;
+        } else {
+            g_rt.hover_tip.hover_since_ms = now_ms;
+            return;
+        }
+    }
+    if ((now_ms - g_rt.hover_tip.hover_since_ms) < 180) return;
+    g_rt.hover_tip.last_visible_ms = now_ms;
+
+    /* Measure & render floating dark-bronze tooltip card near cursor */
+    int t_fpx = std::max(11, 5 * scale_factor + scale_factor / 2);
+    int s_fpx = std::max(9,  4 * scale_factor + scale_factor / 2);
+    auto measure_u8 = [&](int fpx, const std::string &u8) -> int {
+        std::vector<uint32_t> cps;
+        if (!DecodeUtf8Strict(u8, cps)) return 0;
+        int w = 0;
+        for (uint32_t cp : cps) w += g_rt.font.GetGlyph(fpx, cp).advance_px;
+        return w;
+    };
+    int tw = measure_u8(t_fpx, title);
+    int sw = sub.empty() ? 0 : measure_u8(s_fpx, sub);
+    int pad_x = 5 * scale_factor;
+    int pad_y = 3 * scale_factor;
+    int box_w = std::max(tw, sw) + pad_x * 2;
+    int line1_h = t_fpx + 2 * scale_factor;
+    int line2_h = sub.empty() ? 0 : (s_fpx + 2 * scale_factor);
+    int box_h = pad_y * 2 + line1_h + line2_h;
+
+    int mx = g_rt.mouse_surf_x;
+    int my = g_rt.mouse_surf_y;
+    int px0 = mx + 10 * scale_factor;
+    int py0 = my - box_h - 6 * scale_factor;
+    if (px0 + box_w > int(out_w) - 4) px0 = mx - box_w - 8 * scale_factor;
+    if (px0 < 4) px0 = 4;
+    if (py0 < 4) py0 = my + 14 * scale_factor;
+    if (py0 + box_h > int(out_h) - 4) py0 = std::max(4, int(out_h) - box_h - 4);
+
+    /* Drop shadow + dark bronze body + accent border */
+    FillRectAlpha32(out_base, out_w, out_h, out_pitch,
+                    px0 + 2 * scale_factor, py0 + 2 * scale_factor, box_w, box_h,
+                    0, 0, 0, 128, rs, gs, bs);
+    FillRectAlpha32(out_base, out_w, out_h, out_pitch,
+                    px0, py0, box_w, box_h,
+                    24, 19, 14, 236, rs, gs, bs);
+    DrawBoxOutline32(out_base, out_w, out_h, out_pitch, px0, py0, box_w, box_h,
+                     std::max(1, scale_factor / 2), accent_r, accent_g, accent_b, rs, gs, bs);
+    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                          px0 + pad_x, py0 + pad_y, box_w - pad_x * 2, line1_h,
+                          t_fpx, title.c_str(), 0, 255, 245, 206, rs, gs, bs);
+    if (!sub.empty()) {
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                              px0 + pad_x, py0 + pad_y + line1_h, box_w - pad_x * 2, line2_h,
+                              s_fpx, sub.c_str(), 0, 196, 186, 162, rs, gs, bs);
+    }
+}
+
+/* ============================================================================
  * 9. Integrated In-Game Esc Menu & Controls Guide (SE / MD Shared)
  * ============================================================================ */
 
@@ -5669,16 +7455,16 @@ void EscMenuShowToast(const std::string &msg, int frames = 150) {
 }
 
 int EscMenuSettingsRowCount() {
-    return (g_rt.prof.game_id == "md") ? 9 : 8;
+    return (g_rt.prof.game_id == "md") ? 11 : 10;
 }
 
 int EscMenuSettingsActionAt(int row) {
     if (g_rt.prof.game_id == "md") {
-        static const int kMdActs[9] = {300, 301, 302, 303, 304, 305, 306, 307, 399};
-        return (row >= 0 && row < 9) ? kMdActs[row] : 399;
+        static const int kMdActs[11] = {300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 399};
+        return (row >= 0 && row < 11) ? kMdActs[row] : 399;
     } else {
-        static const int kSeActs[8] = {300, 302, 303, 304, 305, 306, 307, 399};
-        return (row >= 0 && row < 8) ? kSeActs[row] : 399;
+        static const int kSeActs[10] = {300, 302, 303, 304, 305, 306, 307, 308, 309, 399};
+        return (row >= 0 && row < 10) ? kSeActs[row] : 399;
     }
 }
 
@@ -5690,12 +7476,21 @@ void EscMenuCloseToGame() {
 }
 
 void EscMenuGoBack() {
-    if (g_rt.esc_menu.page == RuntimeState::EscMenuPage::Main) {
+    auto &em = g_rt.esc_menu;
+    if (em.page == RuntimeState::EscMenuPage::Main) {
         EscMenuCloseToGame();
-    } else if (g_rt.esc_menu.page != RuntimeState::EscMenuPage::None) {
-        g_rt.esc_menu.page = RuntimeState::EscMenuPage::Main;
-        g_rt.esc_menu.toast_frames = 0;
-        g_rt.esc_menu.toast_msg.clear();
+    } else if (em.page == RuntimeState::EscMenuPage::ConfirmSave) {
+        em.page = RuntimeState::EscMenuPage::SaveSlots;
+        em.toast_frames = 0;
+        em.toast_msg.clear();
+    } else if (em.page == RuntimeState::EscMenuPage::ConfirmLoad) {
+        em.page = RuntimeState::EscMenuPage::LoadSlots;
+        em.toast_frames = 0;
+        em.toast_msg.clear();
+    } else if (em.page != RuntimeState::EscMenuPage::None) {
+        em.page = RuntimeState::EscMenuPage::Main;
+        em.toast_frames = 0;
+        em.toast_msg.clear();
     }
 }
 
@@ -5704,35 +7499,101 @@ void EscMenuActivateAction(int action_id) {
     bool in_combat = (g_rt.dgroup_seg != 0 &&
                       mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InCombat)) != 0);
 
+    /* Journal NPC row click (700..799) */
+    if (action_id >= 700 && action_id < 800) {
+        int idx = action_id - 700;
+        if (idx >= 0 && idx < int(g_rt.journal_npcs.size())) {
+            em.journal_npc_sel = idx;
+            em.journal_line_scroll = 0;
+        }
+        return;
+    }
+
+    /* Multi-Slot Save click (400..406) */
+    if (action_id >= 400 && action_id <= 406) {
+        int sid = action_id - 400;
+        if (in_combat) {
+            EscMenuShowToast("戰鬥中無法儲存進度（請先按 B 結束戰鬥）");
+            return;
+        }
+        bool occupied = (sid >= 0 && sid < int(g_rt.cached_slots.size()) && g_rt.cached_slots[size_t(sid)].exists);
+        if (occupied) {
+            em.confirm_slot_id = sid;
+            em.page = RuntimeState::EscMenuPage::ConfirmSave;
+            em.sel_idx = 0;
+            em.toast_frames = 0;
+            em.toast_msg.clear();
+        } else {
+            /* Empty slot: save immediately without extra confirmation */
+            EscMenuCloseToGame();
+            em.pending_save_slot = sid;
+            em.cmd_stage = RuntimeState::EscCmdStage::SendSaveKey;
+            em.cmd_quit_after_save = false;
+            em.cmd_wait_frames = 1;
+            em.cmd_timeout_frames = 30;
+        }
+        return;
+    }
+
+    /* Multi-Slot Load click (500..508) */
+    if (action_id >= 500 && action_id <= 508) {
+        int sid = action_id - 500;
+        bool occupied = (sid >= 0 && sid < int(g_rt.cached_slots.size()) && g_rt.cached_slots[size_t(sid)].exists);
+        if (!occupied) {
+            EscMenuShowToast("此槽位尚無存檔資料");
+            return;
+        }
+        em.confirm_slot_id = sid;
+        em.page = RuntimeState::EscMenuPage::ConfirmLoad;
+        em.sel_idx = 1; /* Default on Cancel for safety */
+        em.toast_frames = 0;
+        em.toast_msg.clear();
+        return;
+    }
+
     switch (action_id) {
-        /* Main Menu */
+        /* Main Menu (8 items) */
         case 0: /* Resume */
             EscMenuCloseToGame();
             break;
-        case 1: /* Save Game */
+        case 1: /* Multi-Slot Save Manager */
             if (in_combat) {
                 EscMenuShowToast("戰鬥中無法儲存進度（請先按 B 結束戰鬥）");
             } else {
-                em.page = RuntimeState::EscMenuPage::ConfirmSave;
-                em.sel_idx = 0;
+                RefreshSaveSlotMetadata();
+                em.page = RuntimeState::EscMenuPage::SaveSlots;
+                em.slot_sel = 1;
                 em.toast_frames = 0;
+                em.toast_msg.clear();
             }
             break;
-        case 2: /* Load Game */
-            em.page = RuntimeState::EscMenuPage::ConfirmLoad;
-            em.sel_idx = 1; /* Default on Cancel to prevent accidental overwrite */
+        case 2: /* Multi-Slot Load Manager */
+            RefreshSaveSlotMetadata();
+            em.page = RuntimeState::EscMenuPage::LoadSlots;
+            em.slot_sel = 0;
             em.toast_frames = 0;
+            em.toast_msg.clear();
             break;
-        case 3: /* Controls Guide */
+        case 3: /* Automap */
+            OpenAutomapOverlay();
+            break;
+        case 4: /* Adventure Journal */
+            SaveJournal();
+            em.page = RuntimeState::EscMenuPage::Journal;
+            em.journal_line_scroll = 0;
+            em.toast_frames = 0;
+            em.toast_msg.clear();
+            break;
+        case 5: /* Controls Guide */
             em.page = RuntimeState::EscMenuPage::Controls;
             em.toast_frames = 0;
             break;
-        case 4: /* Quick Settings */
+        case 6: /* Quick Settings */
             em.page = RuntimeState::EscMenuPage::Settings;
             em.sel_idx = 0;
             em.toast_frames = 0;
             break;
-        case 5: /* Quit Game */
+        case 7: /* Quit Game */
             em.page = RuntimeState::EscMenuPage::ConfirmQuit;
             em.sel_idx = 2; /* Default on Cancel */
             em.toast_frames = 0;
@@ -5743,7 +7604,9 @@ void EscMenuActivateAction(int action_id) {
             if (in_combat) {
                 EscMenuShowToast("戰鬥中無法儲存進度！");
             } else {
+                int sid = (em.confirm_slot_id >= 0) ? em.confirm_slot_id : 0;
                 EscMenuCloseToGame();
+                em.pending_save_slot = sid;
                 em.cmd_stage = RuntimeState::EscCmdStage::SendSaveKey;
                 em.cmd_quit_after_save = false;
                 em.cmd_wait_frames = 1;
@@ -5751,29 +7614,36 @@ void EscMenuActivateAction(int action_id) {
             }
             break;
         case 101:
-            em.page = RuntimeState::EscMenuPage::Main;
-            em.sel_idx = 1;
+            em.page = RuntimeState::EscMenuPage::SaveSlots;
             break;
 
         /* Confirm Load */
-        case 110:
+        case 110: {
+            int sid = (em.confirm_slot_id >= 0) ? em.confirm_slot_id : 0;
+            if (!RestoreSaveFromSlot(sid)) {
+                EscMenuShowToast("還原存檔槽檔案失敗，請確認寫入權限");
+                break;
+            }
+            g_rt.hud_toast_msg = "✓ 已讀取" + SlotDisplayTitle(sid);
+            g_rt.hud_toast_frames = 160;
             EscMenuCloseToGame();
             em.cmd_stage = RuntimeState::EscCmdStage::SendLoadKey;
             em.cmd_quit_after_save = false;
             em.cmd_wait_frames = 1;
             em.cmd_timeout_frames = 30;
             break;
+        }
         case 111:
-            em.page = RuntimeState::EscMenuPage::Main;
-            em.sel_idx = 2;
+            em.page = RuntimeState::EscMenuPage::LoadSlots;
             break;
 
         /* Confirm Quit */
-        case 120: /* Save & Quit */
+        case 120: /* Save & Quit (also rotates auto_1 backup) */
             if (in_combat) {
                 EscMenuShowToast("戰鬥中無法存檔，請改選「直接離開」或先結束戰鬥");
             } else {
                 EscMenuCloseToGame();
+                em.pending_save_slot = 0;
                 em.cmd_stage = RuntimeState::EscCmdStage::SendSaveKey;
                 em.cmd_quit_after_save = true;
                 em.cmd_wait_frames = 1;
@@ -5781,6 +7651,8 @@ void EscMenuActivateAction(int action_id) {
             }
             break;
         case 121: /* Quit directly */
+            SaveJournal();
+            SaveAutomapFow();
             EscMenuCloseToGame();
             em.cmd_stage = RuntimeState::EscCmdStage::SendQuitKey;
             em.cmd_quit_after_save = false;
@@ -5789,7 +7661,7 @@ void EscMenuActivateAction(int action_id) {
             break;
         case 122:
             em.page = RuntimeState::EscMenuPage::Main;
-            em.sel_idx = 5;
+            em.sel_idx = 7;
             break;
 
         /* Controls Guide Tabs & Back */
@@ -5798,7 +7670,7 @@ void EscMenuActivateAction(int action_id) {
             break;
         case 299:
             em.page = RuntimeState::EscMenuPage::Main;
-            em.sel_idx = 3;
+            em.sel_idx = 5;
             break;
 
         /* Live Quick Settings */
@@ -5836,9 +7708,87 @@ void EscMenuActivateAction(int action_id) {
             }
             g_rt.topic_bar_page = 0;
             break;
+        case 308: /* Hover Tooltip toggle */
+            g_rt.hover_tooltip_enabled = !g_rt.hover_tooltip_enabled;
+            g_rt.hover_tip.Reset();
+            break;
+        case 309: /* Party HP Bar & Status HUD toggle */
+            g_rt.party_hud_enabled = !g_rt.party_hud_enabled;
+            break;
         case 399:
             em.page = RuntimeState::EscMenuPage::Main;
+            em.sel_idx = 6;
+            break;
+
+        /* Save/Load Manager Back */
+        case 499:
+            em.page = RuntimeState::EscMenuPage::Main;
+            em.sel_idx = 1;
+            break;
+        case 599:
+            em.page = RuntimeState::EscMenuPage::Main;
+            em.sel_idx = 2;
+            break;
+
+        /* Adventure Journal Tabs, Scroll & Back */
+        case 600: case 601: case 602:
+            em.journal_tab = action_id - 600;
+            break;
+        case 610:
+            if (em.journal_npc_scroll > 0) em.journal_npc_scroll--;
+            break;
+        case 611:
+            if (em.journal_npc_scroll + 8 < int(g_rt.journal_npcs.size())) em.journal_npc_scroll++;
+            break;
+        case 620:
+            if (em.journal_tab == 0 && em.journal_line_scroll > 0) em.journal_line_scroll = std::max(0, em.journal_line_scroll - 3);
+            else if (em.journal_tab == 1 && em.journal_topic_scroll > 0) em.journal_topic_scroll--;
+            break;
+        case 621:
+            if (em.journal_tab == 0) em.journal_line_scroll += 3;
+            else if (em.journal_tab == 1) em.journal_topic_scroll++;
+            break;
+        case 699:
+            em.page = RuntimeState::EscMenuPage::Main;
             em.sel_idx = 4;
+            break;
+
+        /* Automap Level Tabs, Zoom, Center, Fog Toggle & Back */
+        case 800: case 801: case 802: case 803: case 804: case 805: {
+            int nz = action_id - 800;
+            em.map_view_z = nz;
+            em.map_dragging = false;
+            int cur_z = (g_rt.dgroup_seg != 0) ? int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)))) : 0;
+            if (nz == cur_z && g_rt.dgroup_seg != 0) {
+                int mask = (nz == 0) ? 0x3FF : 0xFF;
+                em.map_center_x = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)))) & mask;
+                em.map_center_y = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)))) & mask;
+            } else {
+                em.map_center_x = (nz == 0) ? 512 : 128;
+                em.map_center_y = (nz == 0) ? 512 : 128;
+            }
+            break;
+        }
+        case 810: em.map_zoom = 1; break;
+        case 811: em.map_zoom = 2; break;
+        case 812: em.map_zoom = 4; break;
+        case 820: { /* Center on party */
+            int cur_z = (g_rt.dgroup_seg != 0) ? int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)))) : 0;
+            if (cur_z < 0 || cur_z >= AutomapWorld::kNumLevels) cur_z = 0;
+            int mask = (cur_z == 0) ? 0x3FF : 0xFF;
+            em.map_view_z = cur_z;
+            em.map_center_x = (g_rt.dgroup_seg != 0) ? (int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)))) & mask) : 0;
+            em.map_center_y = (g_rt.dgroup_seg != 0) ? (int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)))) & mask) : 0;
+            em.map_dragging = false;
+            break;
+        }
+        case 821: /* Toggle Fog-of-War vs Full World Preview */
+            em.map_reveal_all = !em.map_reveal_all;
+            break;
+        case 899:
+            em.map_dragging = false;
+            em.page = RuntimeState::EscMenuPage::Main;
+            em.sel_idx = 3;
             break;
         default:
             break;
@@ -5851,6 +7801,7 @@ void EscMenuTickCommand() {
     if (!g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) {
         em.cmd_stage = RuntimeState::EscCmdStage::Idle;
         em.cmd_quit_after_save = false;
+        em.pending_save_slot = -1;
         return;
     }
     if (em.cmd_wait_frames > 0) {
@@ -5862,6 +7813,7 @@ void EscMenuTickCommand() {
         if (em.cmd_timeout_frames == 0) {
             em.cmd_stage = RuntimeState::EscCmdStage::Idle;
             em.cmd_quit_after_save = false;
+            em.pending_save_slot = -1;
             return;
         }
     }
@@ -5879,10 +7831,10 @@ void EscMenuTickCommand() {
         case RuntimeState::EscCmdStage::WaitSavePrompt:
             if (allow_mov == 0) {
                 BIOS_AddKeyToBuffer(0x1559); /* 'Y' */
-                if (em.cmd_quit_after_save) {
+                if (em.cmd_quit_after_save || em.pending_save_slot >= 0) {
                     em.cmd_stage = RuntimeState::EscCmdStage::WaitSaveDone;
-                    em.cmd_wait_frames = 5;
-                    em.cmd_timeout_frames = 180;
+                    em.cmd_wait_frames = 6;
+                    em.cmd_timeout_frames = 220;
                 } else {
                     em.cmd_stage = RuntimeState::EscCmdStage::Idle;
                 }
@@ -5890,14 +7842,29 @@ void EscMenuTickCommand() {
                 /* Game declined Save (e.g. InCombat / IN_VEHICLE / Armageddon) and returned to idle */
                 em.cmd_stage = RuntimeState::EscCmdStage::Idle;
                 em.cmd_quit_after_save = false;
+                em.pending_save_slot = -1;
+                g_rt.hud_toast_msg = "目前狀態無法存檔（請確認非戰鬥／載具中）";
+                g_rt.hud_toast_frames = 150;
             }
             break;
         case RuntimeState::EscCmdStage::WaitSaveDone:
             if (allow_mov != 0) {
-                em.cmd_quit_after_save = false;
-                em.cmd_stage = RuntimeState::EscCmdStage::SendQuitKey;
-                em.cmd_wait_frames = 2;
-                em.cmd_timeout_frames = 24;
+                int target_sid = em.pending_save_slot;
+                em.pending_save_slot = -1;
+                if (target_sid >= 0) {
+                    bool ok = MirrorSaveToSlot(target_sid, true);
+                    g_rt.hud_toast_msg = ok ? ("✓ 已儲存至" + SlotDisplayTitle(target_sid) + "（並更新自動備份）")
+                                            : "✓ 已儲存原版存檔（側載槽備份未設定）";
+                    g_rt.hud_toast_frames = 160;
+                }
+                if (em.cmd_quit_after_save) {
+                    em.cmd_quit_after_save = false;
+                    em.cmd_stage = RuntimeState::EscCmdStage::SendQuitKey;
+                    em.cmd_wait_frames = 2;
+                    em.cmd_timeout_frames = 24;
+                } else {
+                    em.cmd_stage = RuntimeState::EscCmdStage::Idle;
+                }
             }
             break;
         case RuntimeState::EscCmdStage::SendLoadKey:
@@ -5938,6 +7905,8 @@ void EscMenuOnKeyDown(int sdl_sym) {
     bool is_down = (sdl_sym == 274 || sdl_sym == 0x40000051 || sdl_sym == 's' || sdl_sym == 'S');
     bool is_left = (sdl_sym == 276 || sdl_sym == 0x40000050 || sdl_sym == 'a' || sdl_sym == 'A');
     bool is_right = (sdl_sym == 275 || sdl_sym == 0x4000004F || sdl_sym == 'd' || sdl_sym == 'D');
+    bool is_pgup = (sdl_sym == 280 || sdl_sym == 0x4000004B);
+    bool is_pgdn = (sdl_sym == 281 || sdl_sym == 0x4000004E);
 
     if (is_esc) {
         EscMenuGoBack();
@@ -5947,21 +7916,134 @@ void EscMenuOnKeyDown(int sdl_sym) {
     switch (em.page) {
         case RuntimeState::EscMenuPage::Main: {
             if (is_up) {
-                em.sel_idx = (em.sel_idx + 5) % 6;
+                em.sel_idx = (em.sel_idx + 7) % 8;
             } else if (is_down) {
-                em.sel_idx = (em.sel_idx + 1) % 6;
-            } else if (sdl_sym >= '1' && sdl_sym <= '6') {
+                em.sel_idx = (em.sel_idx + 1) % 8;
+            } else if (sdl_sym >= '1' && sdl_sym <= '8') {
                 em.sel_idx = sdl_sym - '1';
                 EscMenuActivateAction(em.sel_idx);
+            } else if (sdl_sym == 9 /* SDLK_TAB */) {
+                EscMenuActivateAction(3);
+            } else if (sdl_sym == 'j' || sdl_sym == 'J') {
+                EscMenuActivateAction(4);
             } else if (is_enter) {
                 EscMenuActivateAction(em.sel_idx);
             }
             break;
         }
+        case RuntimeState::EscMenuPage::Automap: {
+            if (sdl_sym == 9 /* SDLK_TAB */) {
+                em.map_dragging = false;
+                EscMenuCloseToGame();
+                return;
+            }
+            int mask = (em.map_view_z == 0) ? 0x3FF : 0xFF;
+            int step = std::max(8, 32 / std::max(1, em.map_zoom));
+            if (is_up) {
+                em.map_center_y = (em.map_center_y - step) & mask;
+            } else if (is_down) {
+                em.map_center_y = (em.map_center_y + step) & mask;
+            } else if (is_left) {
+                em.map_center_x = (em.map_center_x - step) & mask;
+            } else if (is_right) {
+                em.map_center_x = (em.map_center_x + step) & mask;
+            } else if (sdl_sym == '=' || sdl_sym == '+' || sdl_sym == 270 /* KP_PLUS */) {
+                em.map_zoom = (em.map_zoom == 1) ? 2 : 4;
+            } else if (sdl_sym == '-' || sdl_sym == '_' || sdl_sym == 269 /* KP_MINUS */) {
+                em.map_zoom = (em.map_zoom == 4) ? 2 : 1;
+            } else if (sdl_sym >= '0' && sdl_sym <= '5') {
+                EscMenuActivateAction(800 + (sdl_sym - '0'));
+            } else if (sdl_sym == 32 || sdl_sym == 278 || sdl_sym == 0x4000004A || sdl_sym == 'c' || sdl_sym == 'C') {
+                EscMenuActivateAction(820);
+            } else if (sdl_sym == 'f' || sdl_sym == 'F') {
+                EscMenuActivateAction(821);
+            } else if (sdl_sym == 8 /* Backspace */) {
+                EscMenuGoBack();
+            }
+            break;
+        }
+        case RuntimeState::EscMenuPage::SaveSlots: {
+            /* Slots 1..6 (grid 0..5) + slot 0 (native quick save, index 6) */
+            if (is_up) {
+                em.slot_sel = (em.slot_sel > 2) ? (em.slot_sel - 2) : (em.slot_sel == 0 ? 5 : 0);
+            } else if (is_down) {
+                em.slot_sel = (em.slot_sel == 0) ? 1 : ((em.slot_sel + 2 <= 6) ? (em.slot_sel + 2) : 0);
+            } else if (is_left || is_right) {
+                if (em.slot_sel >= 1 && em.slot_sel <= 6) {
+                    em.slot_sel = (em.slot_sel % 2 == 1) ? (em.slot_sel + 1) : (em.slot_sel - 1);
+                }
+            } else if (sdl_sym >= '1' && sdl_sym <= '6') {
+                em.slot_sel = sdl_sym - '0';
+                EscMenuActivateAction(400 + em.slot_sel);
+            } else if (is_enter) {
+                EscMenuActivateAction(400 + em.slot_sel);
+            } else if (sdl_sym == 8) {
+                EscMenuGoBack();
+            }
+            break;
+        }
+        case RuntimeState::EscMenuPage::LoadSlots: {
+            /* Slots 0..8 (0=live, 1..6=manual, 7..8=auto) */
+            if (is_up) {
+                em.slot_sel = (em.slot_sel + 8) % 9;
+            } else if (is_down) {
+                em.slot_sel = (em.slot_sel + 1) % 9;
+            } else if (is_left) {
+                if (em.slot_sel >= 1 && em.slot_sel <= 8 && em.slot_sel % 2 == 0) em.slot_sel--;
+            } else if (is_right) {
+                if (em.slot_sel >= 1 && em.slot_sel <= 7 && em.slot_sel % 2 == 1) em.slot_sel++;
+            } else if (sdl_sym >= '1' && sdl_sym <= '8') {
+                em.slot_sel = sdl_sym - '0';
+                EscMenuActivateAction(500 + em.slot_sel);
+            } else if (sdl_sym == '0') {
+                em.slot_sel = 0;
+                EscMenuActivateAction(500);
+            } else if (is_enter) {
+                EscMenuActivateAction(500 + em.slot_sel);
+            } else if (sdl_sym == 8) {
+                EscMenuGoBack();
+            }
+            break;
+        }
+        case RuntimeState::EscMenuPage::Journal: {
+            if (sdl_sym == 'j' || sdl_sym == 'J') {
+                EscMenuCloseToGame();
+                return;
+            }
+            if (sdl_sym >= '1' && sdl_sym <= '3') {
+                em.journal_tab = sdl_sym - '1';
+            } else if (is_left) {
+                em.journal_tab = (em.journal_tab + 2) % 3;
+            } else if (is_right) {
+                em.journal_tab = (em.journal_tab + 1) % 3;
+            } else if (em.journal_tab == 0) {
+                int n = int(g_rt.journal_npcs.size());
+                if (is_up && n > 0) {
+                    em.journal_npc_sel = (em.journal_npc_sel + n - 1) % n;
+                    em.journal_line_scroll = 0;
+                    if (em.journal_npc_sel < em.journal_npc_scroll) em.journal_npc_scroll = em.journal_npc_sel;
+                    if (em.journal_npc_sel >= em.journal_npc_scroll + 8) em.journal_npc_scroll = em.journal_npc_sel - 7;
+                } else if (is_down && n > 0) {
+                    em.journal_npc_sel = (em.journal_npc_sel + 1) % n;
+                    em.journal_line_scroll = 0;
+                    if (em.journal_npc_sel < em.journal_npc_scroll) em.journal_npc_scroll = em.journal_npc_sel;
+                    if (em.journal_npc_sel >= em.journal_npc_scroll + 8) em.journal_npc_scroll = em.journal_npc_sel - 7;
+                } else if (is_pgup) {
+                    em.journal_line_scroll = std::max(0, em.journal_line_scroll - 4);
+                } else if (is_pgdn) {
+                    em.journal_line_scroll += 4;
+                }
+            } else if (em.journal_tab == 1) {
+                if (is_up || is_pgup) em.journal_topic_scroll = std::max(0, em.journal_topic_scroll - 1);
+                else if (is_down || is_pgdn) em.journal_topic_scroll++;
+            }
+            if (sdl_sym == 8) EscMenuGoBack();
+            break;
+        }
         case RuntimeState::EscMenuPage::Controls: {
-            if (is_left || sdl_sym == 280 || sdl_sym == 0x4000004B) {
+            if (is_left || is_pgup) {
                 em.controls_tab = (em.controls_tab + 3) % 4;
-            } else if (is_right || sdl_sym == 281 || sdl_sym == 0x4000004E) {
+            } else if (is_right || is_pgdn) {
                 em.controls_tab = (em.controls_tab + 1) % 4;
             } else if (sdl_sym >= '1' && sdl_sym <= '4') {
                 em.controls_tab = sdl_sym - '1';
@@ -6140,26 +8222,28 @@ void WOU_ZH_TickAndDrawEscMenu32(
         em.hitboxes.push_back({x0, y0, x0 + w, y0 + h, action_id});
     };
 
-    /* ---- Page 1: Main Integrated Pause Menu ---- */
+    /* ---- Page 1: Main Integrated Pause Menu (8 items) ---- */
     if (em.page == RuntimeState::EscMenuPage::Main) {
-        draw_card(74, 22, 172, 156, std::string(game_title) + "遊戲選單", -1);
+        draw_card(74, 10, 172, 180, std::string(game_title) + "遊戲選單", -1);
 
         struct MainItem { const char *label; const char *hint; bool danger; };
-        static const MainItem kItems[6] = {
+        static const MainItem kItems[8] = {
             {"繼續遊戲",         "Esc",       false},
-            {"儲存進度",         "Ctrl+S",    false},
-            {"讀取進度",         "Ctrl+R",    false},
+            {"存檔管理",         "多槽存檔",  false},
+            {"讀檔管理",         "多槽讀檔",  false},
+            {"探索地圖",         "按 Tab",    false},
+            {"冒險日誌",         "按 J 開啟", false},
             {"按鍵與操作說明",   "4 頁速查",  false},
-            {"即時設定",         "音效·滑鼠", false},
+            {"即時設定",         "提示·HUD",  false},
             {"離開遊戲",         "Ctrl+Q",    true},
         };
-        for (int i = 0; i < 6; ++i) {
-            draw_action_btn(86, 44 + i * 18, 148, 15,
+        for (int i = 0; i < 8; ++i) {
+            draw_action_btn(86, 30 + i * 17, 148, 14,
                             kItems[i].label, kItems[i].hint,
                             em.sel_idx == i, kItems[i].danger, i);
         }
 
-        int fy0 = int(156 * sy), fh = int(18 * sy);
+        int fy0 = int(167 * sy), fh = int(18 * sy);
         int fpx = std::max(10, 5 * scale_factor);
         if (!em.toast_msg.empty()) {
             DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
@@ -6171,6 +8255,746 @@ void WOU_ZH_TickAndDrawEscMenu32(
                                   fpx, "↑↓ / 滑鼠選擇  ·  Enter 確認  ·  Esc 返回", 1,
                                   166, 152, 130, rs, gs, bs);
         }
+        return;
+    }
+
+    /* ---- Page 10: High-Res Interactive Automap & Fog-of-War (Tab) ---- */
+    if (em.page == RuntimeState::EscMenuPage::Automap) {
+        const int vz = std::max(0, std::min(AutomapWorld::kNumLevels - 1, em.map_view_z));
+        const int map_size = (vz == 0) ? AutomapWorld::kSurfaceSize : AutomapWorld::kUnderSize;
+        const int map_mask = map_size - 1;
+        const int cur_mx = (g_rt.dgroup_seg != 0) ? int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)))) : 0;
+        const int cur_my = (g_rt.dgroup_seg != 0) ? int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)))) : 0;
+        const int cur_mz = (g_rt.dgroup_seg != 0) ? int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)))) : 0;
+
+        int pct10 = g_rt.automap_fow.ExploredPercentTenth(vz);
+        char title_buf[128];
+        const char *lvl_zh = (vz == 0) ? (is_md ? "火星地表" : "伊歐登地表")
+                           : (vz == 1) ? "地下 1 層"
+                           : (vz == 2) ? "地下 2 層"
+                           : (vz == 3) ? "地下 3 層"
+                           : (vz == 4) ? "地下 4 層" : "地下 5 層";
+        if (em.map_reveal_all) {
+            snprintf(title_buf, sizeof(title_buf), "探索地圖 — %s（%s · 全圖預覽）", game_title, lvl_zh);
+        } else {
+            snprintf(title_buf, sizeof(title_buf), "探索地圖 — %s（%s · 已探索 %d.%d%%）",
+                     game_title, lvl_zh, pct10 / 10, pct10 % 10);
+        }
+        draw_card(8, 6, 304, 188, title_buf, 899);
+
+        /* Toolbar row: Level Tabs (left) | Zoom Pills (mid) | Center + Fog Toggle (right) */
+        auto draw_pill = [&](int vx0, int vy0, int vw, int vh, const char *label,
+                             bool active, bool dim, bool dot, int action_id) {
+            int rx0 = int(vx0 * sx), ry0 = int(vy0 * sy);
+            int rw = int(vw * sx), rh = int(vh * sy);
+            bool hov = (g_rt.mouse_surf_x >= rx0 && g_rt.mouse_surf_x < rx0 + rw &&
+                        g_rt.mouse_surf_y >= ry0 && g_rt.mouse_surf_y < ry0 + rh);
+            FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh,
+                       active ? 92 : (hov ? 58 : (dim ? 24 : 34)),
+                       active ? 68 : (hov ? 46 : (dim ? 20 : 27)),
+                       active ? 28 : (hov ? 26 : (dim ? 16 : 20)), rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh,
+                             active ? bd_t : 1,
+                             active ? 242 : (hov ? 186 : (dim ? 64 : 92)),
+                             active ? 202 : (hov ? 148 : (dim ? 54 : 74)),
+                             active ? 100 : (hov ? 78  : (dim ? 40 : 48)), rs, gs, bs);
+            int pfpx = std::max(10, 5 * scale_factor + scale_factor / 4);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, pfpx, label, 1,
+                                  active ? 255 : (hov ? 244 : (dim ? 132 : 204)),
+                                  active ? 242 : (hov ? 226 : (dim ? 122 : 190)),
+                                  active ? 176 : (hov ? 172 : (dim ? 104 : 158)), rs, gs, bs);
+            if (dot) {
+                int ds = std::max(3, scale_factor + 1);
+                FillRect32(out_base, out_w, out_h, out_pitch,
+                           rx0 + rw - ds - 2, ry0 + 2, ds, ds, 255, 218, 68, rs, gs, bs);
+            }
+            em.hitboxes.push_back({rx0, ry0, rx0 + rw, ry0 + rh, action_id});
+        };
+
+        static const char *kLvlLabels[6] = {"地表", "B1", "B2", "B3", "B4", "B5"};
+        int lx = 14;
+        for (int z = 0; z < 6; ++z) {
+            int lw = (z == 0) ? 26 : 19;
+            bool visited = (z == cur_mz) || g_rt.automap_fow.HasAnyExplored(z);
+            draw_pill(lx, 24, lw, 12, kLvlLabels[z], vz == z, !visited && !em.map_reveal_all, z == cur_mz, 800 + z);
+            lx += lw + 2;
+        }
+        /* Zoom pills */
+        draw_pill(156, 24, 19, 12, "1x", em.map_zoom == 1, false, false, 810);
+        draw_pill(177, 24, 19, 12, "2x", em.map_zoom == 2, false, false, 811);
+        draw_pill(198, 24, 19, 12, "4x", em.map_zoom == 4, false, false, 812);
+        /* Action pills */
+        draw_pill(224, 24, 34, 12, "置中", false, false, false, 820);
+        draw_pill(260, 24, 46, 12, em.map_reveal_all ? "切回迷霧" : "顯示全圖",
+                  em.map_reveal_all, false, false, 821);
+
+        /* Map Viewport */
+        const int vp_x0 = int(14 * sx);
+        const int vp_y0 = int(39 * sy);
+        const int vp_w  = int(292 * sx);
+        const int vp_h  = int(134 * sy);
+        em.map_vp_x0 = vp_x0;
+        em.map_vp_y0 = vp_y0;
+        em.map_vp_w  = vp_w;
+        em.map_vp_h  = vp_h;
+
+        FillRect32(out_base, out_w, out_h, out_pitch, vp_x0, vp_y0, vp_w, vp_h, 18, 16, 14, rs, gs, bs);
+
+        if (!g_rt.automap_world.IsLoaded()) {
+            int efpx = std::max(12, 6 * scale_factor);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, vp_x0, vp_y0, vp_w, vp_h,
+                                  efpx, "尚未載入地圖資料（請先進入遊戲世界）", 1,
+                                  210, 190, 150, rs, gs, bs);
+        } else {
+            const double px_per_tile_x = double(em.map_zoom) * sx;
+            const double px_per_tile_y = double(em.map_zoom) * sy;
+            const double half_tiles_x = (double(vp_w) * 0.5) / px_per_tile_x;
+            const double half_tiles_y = (double(vp_h) * 0.5) / px_per_tile_y;
+            const double top_left_tx = double(em.map_center_x) - half_tiles_x;
+            const double top_left_ty = double(em.map_center_y) - half_tiles_y;
+            const bool same_level = (vz == cur_mz);
+            const int area_x = (cur_mx - 16) & map_mask;
+            const int area_y = (cur_my - 16) & map_mask;
+
+            /* Fast row/col scanline terrain renderer */
+            const int x_end = std::min(int(out_w), vp_x0 + vp_w);
+            const int y_end = std::min(int(out_h), vp_y0 + vp_h);
+            const int x_beg = std::max(0, vp_x0);
+            const int y_beg = std::max(0, vp_y0);
+
+            /* Precompute per-column world tile X + quadrant X */
+            std::vector<int> col_tx(size_t(std::max(0, x_end - x_beg)));
+            std::vector<int> col_qx(size_t(std::max(0, x_end - x_beg)));
+            for (int px = x_beg; px < x_end; ++px) {
+                double fx = top_left_tx + double(px - vp_x0) / px_per_tile_x;
+                int tx = int(std::floor(fx));
+                col_tx[size_t(px - x_beg)] = tx & map_mask;
+                col_qx[size_t(px - x_beg)] = ((fx - std::floor(fx)) >= 0.5) ? 1 : 0;
+            }
+
+            const bool use_quad = (em.map_zoom >= 4);
+            for (int py = y_beg; py < y_end; ++py) {
+                double fy = top_left_ty + double(py - vp_y0) / px_per_tile_y;
+                int ty = int(std::floor(fy)) & map_mask;
+                int qy = ((fy - std::floor(fy)) >= 0.5) ? 1 : 0;
+                bool grid_y = ((ty & 31) == 0);
+                uint8_t *dst_row = out_base + size_t(py) * out_pitch;
+
+                for (int px = x_beg; px < x_end; ++px) {
+                    int tx = col_tx[size_t(px - x_beg)];
+                    bool explored = em.map_reveal_all || g_rt.automap_fow.IsExplored(tx, ty, vz);
+                    uint8_t r, g, b;
+                    if (!explored) {
+                        bool grid = grid_y || ((tx & 31) == 0);
+                        r = grid ? 28 : 20;
+                        g = grid ? 25 : 18;
+                        b = grid ? 22 : 16;
+                    } else {
+                        uint8_t tile = g_rt.automap_world.GetTileAt(tx, ty, vz);
+                        if (use_quad) {
+                            g_rt.automap_world.GetTileQuadRgb(tile, col_qx[size_t(px - x_beg)], qy, r, g, b);
+                        } else {
+                            g_rt.automap_world.GetTileRgb(tile, r, g, b);
+                        }
+                        /* Subtle brightness cue: full 100% inside live 40x40 area, 84% outside */
+                        if (!same_level ||
+                            (((tx - area_x) & map_mask) >= 40) ||
+                            (((ty - area_y) & map_mask) >= 40)) {
+                            r = uint8_t((int(r) * 214) >> 8);
+                            g = uint8_t((int(g) * 214) >> 8);
+                            b = uint8_t((int(b) * 214) >> 8);
+                        }
+                    }
+                    WritePixel32(dst_row + size_t(px) * 4, r, g, b, rs, gs, bs);
+                }
+            }
+
+            /* Helper: map world (tx, ty) -> viewport pixel (if visible) */
+            auto world_to_vp = [&](int tx, int ty, int &ox, int &oy) -> bool {
+                int dx = (tx - em.map_center_x) & map_mask;
+                if (dx > map_size / 2) dx -= map_size;
+                int dy = (ty - em.map_center_y) & map_mask;
+                if (dy > map_size / 2) dy -= map_size;
+                ox = vp_x0 + int((half_tiles_x + double(dx) + 0.5) * px_per_tile_x);
+                oy = vp_y0 + int((half_tiles_y + double(dy) + 0.5) * px_per_tile_y);
+                return (ox >= vp_x0 + 2 && ox < vp_x0 + vp_w - 2 &&
+                        oy >= vp_y0 + 2 && oy < vp_y0 + vp_h - 2);
+            };
+
+            /* Draw live NPCs & party members on the currently viewed level */
+            int hover_npc = -1;
+            int hover_npc_dist2 = 999999;
+            const bool mouse_in_vp = (g_rt.mouse_surf_x >= vp_x0 && g_rt.mouse_surf_x < vp_x0 + vp_w &&
+                                      g_rt.mouse_surf_y >= vp_y0 && g_rt.mouse_surf_y < vp_y0 + vp_h);
+
+            if (g_rt.dgroup_seg != 0) {
+                /* Identify party NPC IDs */
+                bool is_party_id[256] = {};
+                int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+                if (psz > 8) psz = 8;
+                for (int k = 0; k < psz; ++k) {
+                    uint8_t pid = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + k)));
+                    is_party_id[pid] = true;
+                }
+
+                int dot_r = std::max(2, (em.map_zoom >= 4 ? 3 : 2) * scale_factor / 2);
+                for (int npc = 0; npc < 256; ++npc) {
+                    uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + npc * 2)));
+                    if ((shape & 0x3FFu) == 0) continue;
+                    uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + npc)));
+                    if ((ost & 0x18u) != 0) continue;
+                    uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + npc)));
+                    if ((nst & 0x10u) != 0) continue; /* dead */
+                    PhysPt pos_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + npc * 3));
+                    uint8_t b0 = mem_readb(pos_pt);
+                    uint8_t b1 = mem_readb(pos_pt + 1);
+                    uint8_t b2 = mem_readb(pos_pt + 2);
+                    int nz = (b2 >> 4) & 0x0F;
+                    if (nz != vz) continue;
+                    int nx = (int(b0) | (int(b1 & 0x03) << 8)) & map_mask;
+                    int ny = ((int(b1) >> 2) | (int(b2 & 0x0F) << 6)) & map_mask;
+                    if (!em.map_reveal_all && !g_rt.automap_fow.IsExplored(nx, ny, vz)) continue;
+
+                    int sx_p = 0, sy_p = 0;
+                    if (!world_to_vp(nx, ny, sx_p, sy_p)) continue;
+
+                    bool hostile = ((nst & 0x20u) != 0) && !is_party_id[npc];
+                    uint8_t cr = is_party_id[npc] ? 255 : (hostile ? 244 : 84);
+                    uint8_t cg = is_party_id[npc] ? 214 : (hostile ? 74  : 234);
+                    uint8_t cb = is_party_id[npc] ? 78  : (hostile ? 70  : 214);
+                    FillRect32(out_base, out_w, out_h, out_pitch,
+                               sx_p - dot_r - 1, sy_p - dot_r - 1, dot_r * 2 + 3, dot_r * 2 + 3,
+                               14, 12, 10, rs, gs, bs);
+                    FillRect32(out_base, out_w, out_h, out_pitch,
+                               sx_p - dot_r, sy_p - dot_r, dot_r * 2 + 1, dot_r * 2 + 1,
+                               cr, cg, cb, rs, gs, bs);
+
+                    if (mouse_in_vp) {
+                        int ddx = sx_p - g_rt.mouse_surf_x;
+                        int ddy = sy_p - g_rt.mouse_surf_y;
+                        int d2 = ddx * ddx + ddy * ddy;
+                        int hit_rad = std::max(8, dot_r * 3);
+                        if (d2 <= hit_rad * hit_rad && d2 < hover_npc_dist2) {
+                            hover_npc_dist2 = d2;
+                            hover_npc = npc;
+                        }
+                    }
+                }
+            }
+
+            /* Pulsing Party Leader Crosshair + Diamond */
+            if (same_level) {
+                int px_c = 0, py_c = 0;
+                if (world_to_vp(cur_mx & map_mask, cur_my & map_mask, px_c, py_c)) {
+                    bool pulse = ((g_rt.automap_frame_tick / 18u) & 1u) == 0;
+                    int arm = std::max(4, 3 * scale_factor);
+                    int r_in = std::max(2, scale_factor + (pulse ? 1 : 0));
+                    FillRect32(out_base, out_w, out_h, out_pitch, px_c - arm, py_c - 1, arm * 2 + 1, 3, 18, 14, 10, rs, gs, bs);
+                    FillRect32(out_base, out_w, out_h, out_pitch, px_c - 1, py_c - arm, 3, arm * 2 + 1, 18, 14, 10, rs, gs, bs);
+                    FillRect32(out_base, out_w, out_h, out_pitch, px_c - arm + 1, py_c, arm * 2 - 1, 1, 255, 224, 88, rs, gs, bs);
+                    FillRect32(out_base, out_w, out_h, out_pitch, px_c, py_c - arm + 1, 1, arm * 2 - 1, 255, 224, 88, rs, gs, bs);
+                    FillRect32(out_base, out_w, out_h, out_pitch,
+                               px_c - r_in - 1, py_c - r_in - 1, r_in * 2 + 3, r_in * 2 + 3, 20, 14, 8, rs, gs, bs);
+                    FillRect32(out_base, out_w, out_h, out_pitch,
+                               px_c - r_in, py_c - r_in, r_in * 2 + 1, r_in * 2 + 1,
+                               255, pulse ? 248 : 216, pulse ? 176 : 74, rs, gs, bs);
+                }
+            }
+
+            /* Mini Compass Badge (top-right inside viewport) */
+            {
+                int cw = int(20 * sx), ch = int(14 * sy);
+                int cx = vp_x0 + vp_w - cw - int(4 * sx), cy = vp_y0 + int(4 * sy);
+                FillRect32(out_base, out_w, out_h, out_pitch, cx, cy, cw, ch, 20, 17, 14, rs, gs, bs);
+                DrawBoxOutline32(out_base, out_w, out_h, out_pitch, cx, cy, cw, ch, 1, 152, 126, 74, rs, gs, bs);
+                int cfpx = std::max(10, 5 * scale_factor);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, cx, cy, cw, ch, cfpx, "↑北", 1,
+                                      244, 214, 128, rs, gs, bs);
+            }
+
+            /* Legend Pill (bottom-left inside viewport) */
+            {
+                int lw = int(112 * sx), lh = int(12 * sy);
+                int lx0 = vp_x0 + int(4 * sx), ly0 = vp_y0 + vp_h - lh - int(4 * sy);
+                FillRect32(out_base, out_w, out_h, out_pitch, lx0, ly0, lw, lh, 18, 15, 13, rs, gs, bs);
+                DrawBoxOutline32(out_base, out_w, out_h, out_pitch, lx0, ly0, lw, lh, 1, 96, 82, 58, rs, gs, bs);
+                int ds = std::max(4, 2 * scale_factor);
+                int lfpx = std::max(9, 4 * scale_factor + scale_factor / 2);
+                int cur_x = lx0 + int(4 * sx);
+                int mid_y = ly0 + (lh - ds) / 2;
+                auto add_leg = [&](uint8_t r, uint8_t g, uint8_t b, const char *txt, int wv) {
+                    FillRect32(out_base, out_w, out_h, out_pitch, cur_x, mid_y, ds, ds, r, g, b, rs, gs, bs);
+                    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, cur_x + ds + 3, ly0, int(wv * sx), lh,
+                                          lfpx, txt, 0, 218, 206, 182, rs, gs, bs);
+                    cur_x += ds + 3 + int(wv * sx);
+                };
+                add_leg(255, 224, 84,  "隊伍", 26);
+                add_leg(84,  234, 214, "人物", 26);
+                add_leg(244, 74,  70,  "敵人", 26);
+            }
+
+            /* Live Hover Inspection Pill (top-left inside viewport) */
+            if (mouse_in_vp) {
+                double fx = top_left_tx + double(g_rt.mouse_surf_x - vp_x0) / px_per_tile_x;
+                double fy = top_left_ty + double(g_rt.mouse_surf_y - vp_y0) / px_per_tile_y;
+                int htx = int(std::floor(fx)) & map_mask;
+                int hty = int(std::floor(fy)) & map_mask;
+                bool hexp = em.map_reveal_all || g_rt.automap_fow.IsExplored(htx, hty, vz);
+
+                std::string label;
+                if (hover_npc >= 0) {
+                    std::string nm = LookupObjDisplayNameZh(int16_t(hover_npc));
+                    if (nm.empty()) nm = "人物";
+                    label = nm;
+                } else if (!hexp) {
+                    label = "未探索區域";
+                } else {
+                    uint8_t tile = g_rt.automap_world.GetTileAt(htx, hty, vz);
+                    std::string raw_t = g_rt.look_table.LookupTile(tile);
+                    std::string clean_t = CleanLookLzcSingular(raw_t);
+                    std::string zh_t;
+                    if (!clean_t.empty() && g_rt.pack.LookupObject(-1, clean_t, zh_t)) {
+                        label = zh_t;
+                    } else if (!clean_t.empty()) {
+                        label = clean_t;
+                    } else {
+                        label = "地形";
+                    }
+                }
+                char coord_buf[128];
+                if (is_md && vz == 0) {
+                    snprintf(coord_buf, sizeof(coord_buf), "%s  (%d, %d)  %s",
+                             label.c_str(), htx, hty, FormatMarsLatLonZh(htx, hty).c_str());
+                } else {
+                    snprintf(coord_buf, sizeof(coord_buf), "%s  (%d, %d)", label.c_str(), htx, hty);
+                }
+                int hfpx = std::max(10, 5 * scale_factor);
+                int tw = 0;
+                {
+                    std::vector<uint32_t> cps;
+                    if (DecodeUtf8Strict(coord_buf, cps)) {
+                        for (uint32_t cp : cps) tw += g_rt.font.GetGlyph(hfpx, cp).advance_px;
+                    }
+                }
+                int bw = std::min(vp_w - int(32 * sx), tw + int(12 * sx));
+                int bh = int(14 * sy);
+                int bx = vp_x0 + int(4 * sx), by = vp_y0 + int(4 * sy);
+                FillRect32(out_base, out_w, out_h, out_pitch, bx, by, bw, bh, 20, 17, 14, rs, gs, bs);
+                DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx, by, bw, bh, 1, 184, 152, 86, rs, gs, bs);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bx + int(5 * sx), by, bw - int(8 * sx), bh,
+                                      hfpx, coord_buf, 0, 248, 232, 182, rs, gs, bs);
+            }
+        }
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, vp_x0, vp_y0, vp_w, vp_h, bd_t, 142, 118, 72, rs, gs, bs);
+
+        /* Bottom Status & Help Bar */
+        int fy0 = int(175 * sy), fh = int(16 * sy);
+        int fpx = std::max(10, 5 * scale_factor);
+        char pbuf[128];
+        if (is_md && cur_mz == 0) {
+            snprintf(pbuf, sizeof(pbuf), "隊伍 (%d,%d) %s",
+                     cur_mx & 0x3FF, cur_my & 0x3FF, FormatMarsLatLonZh(cur_mx, cur_my).c_str());
+        } else {
+            snprintf(pbuf, sizeof(pbuf), "隊伍 (%d,%d) Z%d", cur_mx, cur_my, cur_mz);
+        }
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, int(14 * sx), fy0, int(120 * sx), fh,
+                              fpx, pbuf, 0, 236, 208, 128, rs, gs, bs);
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, int(124 * sx), fy0, int(182 * sx), fh,
+                              fpx, "拖曳/方向鍵平移 · 滾輪縮放 · Space置中 · F迷霧 · Tab關閉", 2,
+                              170, 156, 134, rs, gs, bs);
+        return;
+    }
+
+    /* ---- Page 7 / 8: Multi-Slot Save & Load Manager (Route A Native SAVEGAME) ---- */
+    if (em.page == RuntimeState::EscMenuPage::SaveSlots ||
+        em.page == RuntimeState::EscMenuPage::LoadSlots) {
+        const bool is_save = (em.page == RuntimeState::EscMenuPage::SaveSlots);
+        draw_card(12, 10, 296, 180,
+                  is_save ? (std::string("多槽存檔管理 — ") + game_title)
+                          : (std::string("多槽讀檔管理 — ") + game_title),
+                  is_save ? 499 : 599);
+
+        auto draw_slot_card = [&](int vx0, int vy0, int vw, int vh, int sid, int action_id) {
+            const RuntimeState::SaveSlotMeta *m =
+                (sid >= 0 && sid < int(g_rt.cached_slots.size())) ? &g_rt.cached_slots[size_t(sid)] : nullptr;
+            bool exists = (m && m->exists);
+            bool disabled = (!is_save && !exists);
+            int x0 = int(vx0 * sx), y0 = int(vy0 * sy);
+            int w = int(vw * sx), h = int(vh * sy);
+            bool hov = !disabled &&
+                       (g_rt.mouse_surf_x >= x0 && g_rt.mouse_surf_x < x0 + w &&
+                        g_rt.mouse_surf_y >= y0 && g_rt.mouse_surf_y < y0 + h);
+            bool hi = !disabled && ((em.slot_sel == sid) || hov);
+
+            uint8_t br = disabled ? 26 : (hi ? 78 : (exists ? 40 : 30));
+            uint8_t bg = disabled ? 22 : (hi ? 58 : (exists ? 32 : 24));
+            uint8_t bb = disabled ? 18 : (hi ? 26 : (exists ? 22 : 18));
+            uint8_t or_c = disabled ? 64 : (hi ? 242 : (exists ? 132 : 84));
+            uint8_t og_c = disabled ? 54 : (hi ? 200 : (exists ? 104 : 68));
+            uint8_t ob_c = disabled ? 40 : (hi ? 98  : (exists ? 58  : 46));
+            FillRect32(out_base, out_w, out_h, out_pitch, x0, y0, w, h, br, bg, bb, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, x0, y0, w, h, hi ? bd_t : 1, or_c, og_c, ob_c, rs, gs, bs);
+            if (hi) {
+                FillRect32(out_base, out_w, out_h, out_pitch, x0 + bd_t, y0 + bd_t,
+                           std::max(2, scale_factor), h - 2 * bd_t, or_c, og_c, ob_c, rs, gs, bs);
+            }
+
+            int pad = int(5 * sx);
+            int tfpx = std::max(10, 5 * scale_factor + scale_factor / 2);
+            int sfpx = std::max(9,  4 * scale_factor + scale_factor / 2);
+            std::string title = m ? m->title : SlotDisplayTitle(sid);
+            std::string ts = exists ? m->timestamp : "（空槽位）";
+
+            if (vh <= 18) {
+                /* Compact full-width strip (slot 0: native SAVEGAME) */
+                std::string left = title + (exists ? (" · " + m->area_label) : " · 尚無存檔");
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, x0 + pad, y0, w - pad * 2, h,
+                                      tfpx, left.c_str(), 0,
+                                      disabled ? 124 : (hi ? 255 : 238),
+                                      disabled ? 116 : (hi ? 244 : 224),
+                                      disabled ? 104 : (hi ? 192 : 190), rs, gs, bs);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, x0 + pad, y0, w - pad * 2, h,
+                                      sfpx, ts.c_str(), 2,
+                                      disabled ? 108 : 196, disabled ? 100 : 182, disabled ? 90 : 148, rs, gs, bs);
+            } else {
+                int r1h = h / 2;
+                int r2h = h - r1h;
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, x0 + pad, y0 + 1, w - pad * 2, r1h,
+                                      tfpx, title.c_str(), 0,
+                                      disabled ? 124 : (hi ? 255 : 244),
+                                      disabled ? 116 : (hi ? 242 : 222),
+                                      disabled ? 104 : (hi ? 176 : 172), rs, gs, bs);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, x0 + pad, y0 + 1, w - pad * 2, r1h,
+                                      sfpx, ts.c_str(), 2,
+                                      exists ? (hi ? 236 : 182) : 132,
+                                      exists ? (hi ? 210 : 168) : 122,
+                                      exists ? (hi ? 142 : 136) : 108, rs, gs, bs);
+                std::string info;
+                if (exists && m) {
+                    if (!m->leader.empty()) {
+                        char b[128];
+                        snprintf(b, sizeof(b), "%s(%d人) · %s (%d,%d)",
+                                 m->leader.c_str(), std::max(1, m->party_size),
+                                 m->area_label.c_str(), m->map_x, m->map_y);
+                        info = b;
+                    } else {
+                        info = m->area_label;
+                    }
+                    if (!m->game_time.empty()) info += " · " + m->game_time;
+                } else {
+                    info = is_save ? "點擊立即存入此槽位（不覆蓋原版其他槽）" : "尚無存檔紀錄";
+                }
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, x0 + pad, y0 + r1h - 1, w - pad * 2, r2h,
+                                      sfpx, info.c_str(), 0,
+                                      disabled ? 106 : (exists ? 212 : 148),
+                                      disabled ? 98  : (exists ? 204 : 138),
+                                      disabled ? 88  : (exists ? 184 : 120), rs, gs, bs);
+            }
+            if (!disabled) {
+                em.hitboxes.push_back({x0, y0, x0 + w, y0 + h, action_id});
+            }
+        };
+
+        if (is_save) {
+            /* 2 cols x 3 rows for manual slots 1..6 */
+            for (int i = 0; i < 6; ++i) {
+                int col = i % 2, row = i / 2;
+                int vx0 = 18 + col * 144;
+                int vy0 = 31 + row * 38;
+                draw_slot_card(vx0, vy0, 140, 34, i + 1, 401 + i);
+            }
+            /* Bottom quick native save bar */
+            draw_slot_card(18, 148, 284, 17, 0, 400);
+        } else {
+            /* Top live SAVEGAME bar */
+            draw_slot_card(18, 29, 284, 15, 0, 500);
+            /* 2 cols x 4 rows for manual slots 1..6 + auto backups 7..8 */
+            for (int i = 0; i < 8; ++i) {
+                int col = i % 2, row = i / 2;
+                int vx0 = 18 + col * 144;
+                int vy0 = 47 + row * 30;
+                draw_slot_card(vx0, vy0, 140, 27, i + 1, 501 + i);
+            }
+        }
+
+        int fpx = std::max(10, 5 * scale_factor);
+        const char *footer = !em.toast_msg.empty()
+                                 ? em.toast_msg.c_str()
+                                 : (is_save ? "點擊槽位或按 1–6 儲存（同步更新原版 SAVEGAME 與自動備份）"
+                                            : "點擊槽位或按 0–8 讀取（讀檔前自動保留原版存檔安全備份）");
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                              int(18 * sx), int(172 * sy), int(284 * sx), int(14 * sy),
+                              fpx, footer, 1,
+                              !em.toast_msg.empty() ? 250 : 166,
+                              !em.toast_msg.empty() ? 142 : 152,
+                              !em.toast_msg.empty() ? 118 : 130, rs, gs, bs);
+        return;
+    }
+
+    /* ---- Page 9: Adventure Journal (3 Tabs: Dialogue Log / Clues / Party Overview) ---- */
+    if (em.page == RuntimeState::EscMenuPage::Journal) {
+        draw_card(12, 10, 296, 180, std::string("冒險日誌 — ") + game_title, 699);
+
+        static const char *kJTabs[3] = {"1 對話紀錄", "2 已發現線索", "3 冒險概況"};
+        int tab_x0 = 18, tab_y0 = 29, tab_gap = 4;
+        int tab_w = (284 - tab_gap * 2) / 3;
+        int tab_h = 13;
+        int tab_fpx = std::max(11, 5 * scale_factor + scale_factor / 2);
+        for (int t = 0; t < 3; ++t) {
+            int vx = tab_x0 + t * (tab_w + tab_gap);
+            int rx0 = int(vx * sx), ry0 = int(tab_y0 * sy);
+            int rw = int(tab_w * sx), rh = int(tab_h * sy);
+            bool active = (em.journal_tab == t);
+            bool hov = (g_rt.mouse_surf_x >= rx0 && g_rt.mouse_surf_x < rx0 + rw &&
+                        g_rt.mouse_surf_y >= ry0 && g_rt.mouse_surf_y < ry0 + rh);
+            FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh,
+                       active ? 92 : (hov ? 58 : 34),
+                       active ? 68 : (hov ? 46 : 27),
+                       active ? 28 : (hov ? 26 : 20), rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh,
+                             active ? bd_t : 1,
+                             active ? 242 : (hov ? 186 : 92),
+                             active ? 202 : (hov ? 148 : 74),
+                             active ? 100 : (hov ? 78 : 48), rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  rx0, ry0, rw, rh, tab_fpx, kJTabs[t], 1,
+                                  active ? 255 : (hov ? 244 : 196),
+                                  active ? 242 : (hov ? 226 : 182),
+                                  active ? 176 : (hov ? 172 : 152), rs, gs, bs);
+            em.hitboxes.push_back({rx0, ry0, rx0 + rw, ry0 + rh, 600 + t});
+        }
+
+        if (em.journal_tab == 0) {
+            /* Tab 1: Dialogue History grouped by NPC */
+            int lx0 = int(18 * sx), ly0 = int(45 * sy), lw = int(86 * sx), lh = int(126 * sy);
+            int rx0 = int(108 * sx), ry0 = int(45 * sy), rw = int(194 * sx), rh = int(126 * sy);
+            FillRect32(out_base, out_w, out_h, out_pitch, lx0, ly0, lw, lh, 18, 14, 10, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, lx0, ly0, lw, lh, 1, 86, 68, 42, rs, gs, bs);
+            FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, 18, 14, 10, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, 1, 86, 68, 42, rs, gs, bs);
+
+            int total_npcs = int(g_rt.journal_npcs.size());
+            if (total_npcs == 0) {
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                      rx0 + int(8 * sx), ry0, rw - int(16 * sx), rh,
+                                      std::max(11, 5 * scale_factor + scale_factor / 2),
+                                      "尚未記錄任何對話（與人物交談後將自動歸檔至此）", 1,
+                                      166, 152, 130, rs, gs, bs);
+            } else {
+                if (em.journal_npc_sel < 0) em.journal_npc_sel = 0;
+                if (em.journal_npc_sel >= total_npcs) em.journal_npc_sel = total_npcs - 1;
+                if (em.journal_npc_scroll > std::max(0, total_npcs - 8)) {
+                    em.journal_npc_scroll = std::max(0, total_npcs - 8);
+                }
+                int nfpx = std::max(10, 5 * scale_factor);
+                int row_h = int(14 * sy);
+                int vis_n = std::min(8, total_npcs - em.journal_npc_scroll);
+                for (int r = 0; r < vis_n; ++r) {
+                    int idx = em.journal_npc_scroll + r;
+                    const auto &npc = g_rt.journal_npcs[size_t(idx)];
+                    int ny0 = ly0 + int(2 * sy) + r * row_h;
+                    bool sel = (idx == em.journal_npc_sel);
+                    bool hov = (g_rt.mouse_surf_x >= lx0 + 2 && g_rt.mouse_surf_x < lx0 + lw - 2 &&
+                                g_rt.mouse_surf_y >= ny0 && g_rt.mouse_surf_y < ny0 + row_h - 1);
+                    if (sel || hov) {
+                        FillRect32(out_base, out_w, out_h, out_pitch, lx0 + 2, ny0, lw - 4, row_h - 1,
+                                   sel ? 82 : 48, sel ? 60 : 38, sel ? 26 : 22, rs, gs, bs);
+                    }
+                    std::string lbl = npc.name_zh;
+                    char cnt[16];
+                    snprintf(cnt, sizeof(cnt), "(%zu)", npc.lines.size());
+                    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                          lx0 + int(4 * sx), ny0, lw - int(22 * sx), row_h - 1,
+                                          nfpx, lbl.c_str(), 0,
+                                          sel ? 255 : 228, sel ? 242 : 216, sel ? 180 : 192, rs, gs, bs);
+                    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                          lx0 + lw - int(20 * sx), ny0, int(18 * sx), row_h - 1,
+                                          std::max(9, 4 * scale_factor + scale_factor / 2), cnt, 2,
+                                          sel ? 236 : 148, sel ? 204 : 136, sel ? 132 : 114, rs, gs, bs);
+                    em.hitboxes.push_back({lx0 + 2, ny0, lx0 + lw - 2, ny0 + row_h - 1, 700 + idx});
+                }
+                /* Optional NPC list up/down buttons */
+                if (total_npcs > 8) {
+                    int bx = lx0 + 2, by = ly0 + lh - int(11 * sy), bw2 = (lw - 6) / 2, bh2 = int(10 * sy);
+                    FillRect32(out_base, out_w, out_h, out_pitch, bx, by, bw2, bh2, 42, 34, 24, rs, gs, bs);
+                    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bx, by, bw2, bh2, nfpx, "▲", 1, 224, 206, 160, rs, gs, bs);
+                    em.hitboxes.push_back({bx, by, bx + bw2, by + bh2, 610});
+                    FillRect32(out_base, out_w, out_h, out_pitch, bx + bw2 + 2, by, bw2, bh2, 42, 34, 24, rs, gs, bs);
+                    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bx + bw2 + 2, by, bw2, bh2, nfpx, "▼", 1, 224, 206, 160, rs, gs, bs);
+                    em.hitboxes.push_back({bx + bw2 + 2, by, bx + lw - 4, by + bh2, 611});
+                }
+
+                /* Selected NPC Dialogue History (word-wrapped UTF-8) */
+                const auto &sel_npc = g_rt.journal_npcs[size_t(em.journal_npc_sel)];
+                int hdr_h = int(14 * sy);
+                FillRect32(out_base, out_w, out_h, out_pitch, rx0 + 1, ry0 + 1, rw - 2, hdr_h, 34, 27, 19, rs, gs, bs);
+                std::string nhdr = sel_npc.name_zh;
+                if (!sel_npc.last_time.empty()) nhdr += "  ·  最後交談：" + sel_npc.last_time;
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                      rx0 + int(5 * sx), ry0 + 1, rw - int(10 * sx), hdr_h,
+                                      std::max(10, 5 * scale_factor + scale_factor / 4),
+                                      nhdr.c_str(), 0, 246, 214, 128, rs, gs, bs);
+
+                int txt_fpx = std::max(10, 5 * scale_factor + scale_factor / 4);
+                int txt_lh = txt_fpx + std::max(4, 2 * scale_factor);
+                int max_tw = rw - int(12 * sx);
+                auto meas = g_rt.font.MakeMeasurer(txt_fpx);
+                std::vector<std::string> wrapped;
+                /* Show newest entries first or chronological; chronological reads like a conversation */
+                for (const auto &jl : sel_npc.lines) {
+                    std::string prefix = "• ";
+                    CommitResult cr = ValidateAndLayout({{prefix + jl.text, SpanStyle::Normal}}, max_tw, meas, 32);
+                    if (cr.committed) {
+                        for (const auto &sl : cr.lines) {
+                            std::string u8;
+                            for (const auto &ch : sl.chars) AppendUtf8Codepoint(u8, ch.cp);
+                            wrapped.push_back(std::move(u8));
+                        }
+                    }
+                }
+                int body_y0 = ry0 + hdr_h + int(3 * sy);
+                int body_h = rh - hdr_h - int(6 * sy);
+                int max_rows = std::max(1, body_h / txt_lh);
+                int max_scr = std::max(0, int(wrapped.size()) - max_rows);
+                if (em.journal_line_scroll > max_scr) em.journal_line_scroll = max_scr;
+                if (em.journal_line_scroll < 0) em.journal_line_scroll = 0;
+                for (int r = 0; r < max_rows && (em.journal_line_scroll + r) < int(wrapped.size()); ++r) {
+                    const std::string &ln = wrapped[size_t(em.journal_line_scroll + r)];
+                    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                          rx0 + int(5 * sx), body_y0 + r * txt_lh, max_tw, txt_lh,
+                                          txt_fpx, ln.c_str(), 0, 234, 226, 206, rs, gs, bs);
+                }
+            }
+        } else if (em.journal_tab == 1) {
+            /* Tab 2: Discovered Topics / Clues Grid */
+            int cx0 = int(18 * sx), cy0 = int(45 * sy), cw = int(284 * sx), ch = int(126 * sy);
+            FillRect32(out_base, out_w, out_h, out_pitch, cx0, cy0, cw, ch, 18, 14, 10, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, cx0, cy0, cw, ch, 1, 86, 68, 42, rs, gs, bs);
+            int total = int(g_rt.discovered_topics.size());
+            char hdr[96];
+            snprintf(hdr, sizeof(hdr), "已收集 %d 項話題線索（與 NPC 對話時自動比對顯示於底部線索列）", total);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  cx0 + int(6 * sx), cy0 + int(2 * sy), cw - int(12 * sx), int(12 * sy),
+                                  std::max(10, 5 * scale_factor), hdr, 0, 224, 198, 134, rs, gs, bs);
+            if (total == 0) {
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                      cx0, cy0 + int(16 * sy), cw, ch - int(18 * sy),
+                                      std::max(11, 5 * scale_factor + scale_factor / 2),
+                                      "尚未發現新線索（對話中出現紅字關鍵詞時將自動收錄）", 1,
+                                      166, 152, 130, rs, gs, bs);
+            } else {
+                const int cols = 3;
+                const int vis_rows = 7;
+                int total_rows = (total + cols - 1) / cols;
+                int max_scr = std::max(0, total_rows - vis_rows);
+                if (em.journal_topic_scroll > max_scr) em.journal_topic_scroll = max_scr;
+                if (em.journal_topic_scroll < 0) em.journal_topic_scroll = 0;
+                int pfpx = std::max(10, 5 * scale_factor);
+                int cw_cell = (cw - int(16 * sx)) / cols;
+                int ch_cell = int(15 * sy);
+                for (int r = 0; r < vis_rows; ++r) {
+                    for (int c = 0; c < cols; ++c) {
+                        int idx = (em.journal_topic_scroll + r) * cols + c;
+                        if (idx >= total) break;
+                        const auto &dt = g_rt.discovered_topics[size_t(total - 1 - idx)]; /* newest first */
+                        int px = cx0 + int(6 * sx) + c * cw_cell;
+                        int py = cy0 + int(16 * sy) + r * ch_cell;
+                        int pw = cw_cell - int(4 * sx);
+                        int ph = ch_cell - int(2 * sy);
+                        FillRect32(out_base, out_w, out_h, out_pitch, px, py, pw, ph, 42, 33, 22, rs, gs, bs);
+                        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, px, py, pw, ph, 1, 118, 92, 52, rs, gs, bs);
+                        std::string item = dt.zh_label + " (" + dt.en_kw + ")";
+                        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                              px + int(4 * sx), py, pw - int(8 * sx), ph,
+                                              pfpx, item.c_str(), 0, 248, 226, 166, rs, gs, bs);
+                    }
+                }
+            }
+        } else {
+            /* Tab 3: Spoiler-Free Adventure & Party Status Overview */
+            int cx0 = int(18 * sx), cy0 = int(45 * sy), cw = int(284 * sx), ch = int(126 * sy);
+            FillRect32(out_base, out_w, out_h, out_pitch, cx0, cy0, cw, ch, 18, 14, 10, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, cx0, cy0, cw, ch, 1, 86, 68, 42, rs, gs, bs);
+
+            int16_t mx = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+            int16_t my = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+            int16_t mz = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
+            char sum[192];
+            snprintf(sum, sizeof(sum), "時間：%s  ·  位置：%s (%d, %d, 層%d)  ·  人物：%zu  ·  線索：%zu",
+                     FormatGameClockZh(true).c_str(), FormatCurrentAreaLabelZh().c_str(),
+                     int(mx), int(my), int(mz),
+                     g_rt.journal_npcs.size(), g_rt.discovered_topics.size());
+            FillRect32(out_base, out_w, out_h, out_pitch, cx0 + 2, cy0 + 2, cw - 4, int(15 * sy), 36, 28, 19, rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  cx0 + int(6 * sx), cy0 + 2, cw - int(12 * sx), int(15 * sy),
+                                  std::max(10, 5 * scale_factor), sum, 0, 246, 222, 148, rs, gs, bs);
+
+            /* Full Party Status Table */
+            int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+            if (psz > 8) psz = 8;
+            uint16_t lvl_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Level));
+            uint16_t lvl_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Level + 2)));
+            int rfpx = std::max(10, 5 * scale_factor + scale_factor / 4);
+            int row_h = int(13 * sy);
+            for (int i = 0; i < psz && i < 8; ++i) {
+                uint8_t npc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + i)));
+                uint8_t hp = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_HitPoints + npc)));
+                uint8_t mhp = ComputeNpcMaxHp(npc);
+                uint8_t str_v = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_STREN + npc)));
+                uint8_t lvl_v = (lvl_seg != 0) ? mem_readb(PhysMake(lvl_seg, uint16_t(lvl_off + npc))) : 1;
+                uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + npc)));
+                uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + npc)));
+                bool dead = (nst & 0x10) != 0;
+                int ry = cy0 + int(20 * sy) + i * row_h;
+                if (i % 2 == 1) {
+                    FillRect32(out_base, out_w, out_h, out_pitch, cx0 + 4, ry, cw - 8, row_h - 1, 26, 21, 16, rs, gs, bs);
+                }
+                std::string nm = ReadPartyMemberNameZh(i);
+                if (nm.empty()) nm = "隊員 " + std::to_string(i + 1);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                      cx0 + int(8 * sx), ry, int(68 * sx), row_h - 1,
+                                      rfpx, nm.c_str(), 0, 242, 232, 206, rs, gs, bs);
+
+                /* Mini HP Bar */
+                int bx = cx0 + int(78 * sx), by = ry + int(3 * sy), bw = int(76 * sx), bh = std::max(5, int(6 * sy));
+                FillRect32(out_base, out_w, out_h, out_pitch, bx, by, bw, bh, 42, 34, 24, rs, gs, bs);
+                DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx, by, bw, bh, 1, 92, 74, 48, rs, gs, bs);
+                int eff_hp = dead ? 0 : std::min<int>(hp, mhp);
+                int pct = (mhp > 0) ? (eff_hp * 100) / int(mhp) : 0;
+                int fw = (mhp > 0) ? ((bw - 2) * eff_hp) / int(mhp) : 0;
+                if (fw > 0 && bh > 2) {
+                    FillRect32(out_base, out_w, out_h, out_pitch, bx + 1, by + 1, fw, bh - 2,
+                               pct >= 60 ? 58 : (pct >= 30 ? 228 : 216),
+                               pct >= 60 ? 182 : (pct >= 30 ? 166 : 58),
+                               pct >= 60 ? 78 : (pct >= 30 ? 44 : 52), rs, gs, bs);
+                }
+                char stat_b[64];
+                snprintf(stat_b, sizeof(stat_b), "HP %3d/%-3d  Lv.%d  力%d", int(hp), int(mhp), int(lvl_v), int(str_v));
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                      cx0 + int(158 * sx), ry, int(92 * sx), row_h - 1,
+                                      rfpx, stat_b, 0, 224, 214, 194, rs, gs, bs);
+                StatusBadgeSpec st = GetPrimaryNpcStatusBadge(npc, nst, ost);
+                if (st.label) {
+                    int px = cx0 + int(252 * sx), pw = int(26 * sx);
+                    FillRect32(out_base, out_w, out_h, out_pitch, px, ry + 1, pw, row_h - 3,
+                               st.bg_r, st.bg_g, st.bg_b, rs, gs, bs);
+                    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, px, ry + 1, pw, row_h - 3,
+                                          std::max(9, 4 * scale_factor + scale_factor / 2), st.label, 1,
+                                          st.fg_r, st.fg_g, st.fg_b, rs, gs, bs);
+                } else {
+                    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                          cx0 + int(252 * sx), ry, int(26 * sx), row_h - 1,
+                                          std::max(9, 4 * scale_factor + scale_factor / 2), "正常", 1,
+                                          142, 198, 146, rs, gs, bs);
+                }
+            }
+        }
+
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                              int(18 * sx), int(174 * sy), int(284 * sx), int(13 * sy),
+                              std::max(10, 5 * scale_factor),
+                              "1–3 / ←→ 切換分頁  ·  ↑↓ 選人物  ·  滾輪 / PgUp PgDn 捲動  ·  J 鍵關閉", 1,
+                              166, 152, 130, rs, gs, bs);
         return;
     }
 
@@ -6243,8 +9067,8 @@ void WOU_ZH_TickAndDrawEscMenu32(
             rows.push_back({"F5 – F9",      "鍵盤快捷詞：F5姓名 F6職業 F7再見 F8是 F9否（是/否依情境出現）"});
             rows.push_back({"滾輪 / PgUp",  "回看對話歷史（PgDn/End 往下，紅字仍可直接點）"});
             rows.push_back({"中文輸入法",   "對話時直打中文詞按 Enter 自動轉譯成英文關鍵詞"});
-            rows.push_back({"Esc",          "開啟／關閉本整合遊戲選單；瞄準時先取消指令"});
-            rows.push_back({"Ctrl + S / R", "Ctrl+S 儲存進度（單槽）；Ctrl+R 讀取進度"});
+            rows.push_back({"Esc / Tab / J", "Esc 開啟選單與多槽存讀檔；Tab 探索地圖；J 冒險日誌"});
+            rows.push_back({"Ctrl + S / R", "原版快速存檔／讀檔（Esc 選單另提供 6+2 多槽管理）"});
             rows.push_back({"Ctrl+Q / Alt+X","結束並離開遊戲（建議先儲存進度）"});
             rows.push_back({"Ctrl + Z",     is_md ? "切換遊戲音效開關；Ctrl+A 切換背景音樂開關"
                                                   : "切換遊戲音效與背景音樂開關"});
@@ -6320,7 +9144,7 @@ void WOU_ZH_TickAndDrawEscMenu32(
 
     /* ---- Page 3: In-Game Quick Settings (Live Toggles) ---- */
     if (em.page == RuntimeState::EscMenuPage::Settings) {
-        draw_card(44, 16, 232, 168, "即時設定（本次遊玩立即生效）", 399);
+        draw_card(40, 10, 240, 180, "即時設定（本次遊玩立即生效）", 399);
 
         bool sound_on = (g_rt.dgroup_seg != 0 && g_rt.prof.ds_SoundFlag != 0 &&
                          mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_SoundFlag)) != 0);
@@ -6355,16 +9179,22 @@ void WOU_ZH_TickAndDrawEscMenu32(
         srows.push_back({"對話線索話題列",
                          topic_lbl,
                          g_rt.topic_bar_mode != RuntimeState::TopicBarMode::Off, false, 307});
+        srows.push_back({"滑鼠懸停提示 (Tooltip)",
+                         g_rt.hover_tooltip_enabled ? "開啟" : "關閉",
+                         g_rt.hover_tooltip_enabled, false, 308});
+        srows.push_back({"隊伍血條與狀態 HUD",
+                         g_rt.party_hud_enabled ? "開啟" : "關閉",
+                         g_rt.party_hud_enabled, false, 309});
         srows.push_back({"返回主選單", "", false, false, 399});
 
-        int row_step = is_md ? 14 : 16;
-        int row_h = is_md ? 12 : 14;
-        int start_y = 35;
-        int fpx = std::max(11, 6 * scale_factor);
-        int bpx = std::max(10, 5 * scale_factor + scale_factor / 4);
+        int row_step = is_md ? 13 : 14;
+        int row_h = is_md ? 11 : 12;
+        int start_y = 29;
+        int fpx = std::max(10, 5 * scale_factor + scale_factor / 2);
+        int bpx = std::max(9,  5 * scale_factor);
         for (size_t i = 0; i < srows.size(); ++i) {
-            int rx0 = int(56 * sx), ry0 = int((start_y + int(i) * row_step) * sy);
-            int rw = int(208 * sx), rh = int(row_h * sy);
+            int rx0 = int(52 * sx), ry0 = int((start_y + int(i) * row_step) * sy);
+            int rw = int(216 * sx), rh = int(row_h * sy);
             bool hov = (g_rt.mouse_surf_x >= rx0 && g_rt.mouse_surf_x < rx0 + rw &&
                         g_rt.mouse_surf_y >= ry0 && g_rt.mouse_surf_y < ry0 + rh);
             bool hi = (em.sel_idx == int(i)) || hov;
@@ -6385,7 +9215,7 @@ void WOU_ZH_TickAndDrawEscMenu32(
                                       rx0 + int(7 * sx), ry0, rw - int(66 * sx), rh,
                                       fpx, srows[i].label, 0, lr, lg, lb, rs, gs, bs);
                 /* Status pill on right */
-                int pw = int(52 * sx), ph = rh - std::max(2, scale_factor);
+                int pw = int(52 * sx), ph = rh - std::max(2, scale_factor / 2);
                 int px0 = rx0 + rw - pw - int(4 * sx), py0 = ry0 + (rh - ph) / 2;
                 uint8_t pr = srows[i].dimmed ? 42 : (srows[i].on ? 38 : 56);
                 uint8_t pg = srows[i].dimmed ? 38 : (srows[i].on ? 78 : 42);
@@ -6405,7 +9235,7 @@ void WOU_ZH_TickAndDrawEscMenu32(
         }
 
         DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
-                              int(50 * sx), int(169 * sy), int(220 * sx), int(12 * sy),
+                              int(44 * sx), int(174 * sy), int(232 * sx), int(12 * sy),
                               std::max(10, 5 * scale_factor),
                               "點擊或按 Enter / ←→ 切換  ·  永久預設請由啟動器「設定」保存", 1,
                               166, 152, 130, rs, gs, bs);
@@ -6416,25 +9246,30 @@ void WOU_ZH_TickAndDrawEscMenu32(
     if (em.page == RuntimeState::EscMenuPage::ConfirmSave ||
         em.page == RuntimeState::EscMenuPage::ConfirmLoad ||
         em.page == RuntimeState::EscMenuPage::ConfirmQuit) {
-        const char *hdr = (em.page == RuntimeState::EscMenuPage::ConfirmSave) ? "確認儲存進度"
-                        : (em.page == RuntimeState::EscMenuPage::ConfirmLoad) ? "確認讀取進度"
+        std::string slot_lbl = SlotDisplayTitle(em.confirm_slot_id >= 0 ? em.confirm_slot_id : 0);
+        const char *hdr = (em.page == RuntimeState::EscMenuPage::ConfirmSave) ? "確認覆蓋存檔"
+                        : (em.page == RuntimeState::EscMenuPage::ConfirmLoad) ? "確認讀取存檔"
                                                                                : "確認離開遊戲";
-        const char *l1  = (em.page == RuntimeState::EscMenuPage::ConfirmSave) ? "確定要儲存目前冒險進度嗎？"
-                        : (em.page == RuntimeState::EscMenuPage::ConfirmLoad) ? "確定要讀取上次儲存的進度嗎？"
-                                                                               : "確定要結束並離開遊戲嗎？";
-        const char *l2  = (em.page == RuntimeState::EscMenuPage::ConfirmSave) ? "將會覆蓋原版單槽存檔（SAVEGAME）。"
-                        : (em.page == RuntimeState::EscMenuPage::ConfirmLoad) ? "目前尚未儲存的進度將會遺失。"
-                                                                               : "可選擇「儲存並離開」或直接結束。";
+        std::string l1 = (em.page == RuntimeState::EscMenuPage::ConfirmSave)
+                             ? ("確定要覆蓋「" + slot_lbl + "」嗎？")
+                         : (em.page == RuntimeState::EscMenuPage::ConfirmLoad)
+                             ? ("確定要讀取「" + slot_lbl + "」嗎？")
+                             : "確定要結束並離開遊戲嗎？";
+        std::string l2 = (em.page == RuntimeState::EscMenuPage::ConfirmSave)
+                             ? "將同步寫入原版 SAVEGAME、更新自動備份與該槽位。"
+                         : (em.page == RuntimeState::EscMenuPage::ConfirmLoad)
+                             ? "目前尚未儲存的進度將會遺失（原版檔案已先留底）。"
+                             : "可選擇「儲存並離開（含自動備份）」或直接結束。";
 
         draw_card(54, 52, 212, 96, hdr, -1);
         int msg_fpx = std::max(12, 6 * scale_factor);
         int sub_fpx = std::max(10, 5 * scale_factor + scale_factor / 4);
         DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
                               int(62 * sx), int(75 * sy), int(196 * sx), int(15 * sy),
-                              msg_fpx, l1, 1, 244, 236, 216, rs, gs, bs);
+                              msg_fpx, l1.c_str(), 1, 244, 236, 216, rs, gs, bs);
         DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
                               int(62 * sx), int(91 * sy), int(196 * sx), int(13 * sy),
-                              sub_fpx, !em.toast_msg.empty() ? em.toast_msg.c_str() : l2, 1,
+                              sub_fpx, !em.toast_msg.empty() ? em.toast_msg.c_str() : l2.c_str(), 1,
                               !em.toast_msg.empty() ? 250 : 186,
                               !em.toast_msg.empty() ? 142 : 172,
                               !em.toast_msg.empty() ? 118 : 148, rs, gs, bs);
@@ -6459,8 +9294,29 @@ void WOU_ZH_TickAndDrawEscMenu32(
 bool WOU_ZH_OnMouseWheel(int delta_lines) {
     if (!g_wou_zh_hooks_active || g_rt.is_launcher) return false;
     if (g_rt.esc_menu.IsOpen()) {
+        if (g_rt.esc_menu.page == RuntimeState::EscMenuPage::Automap) {
+            if (delta_lines > 0) {
+                g_rt.esc_menu.map_zoom = (g_rt.esc_menu.map_zoom == 1) ? 2 : 4;
+            } else if (delta_lines < 0) {
+                g_rt.esc_menu.map_zoom = (g_rt.esc_menu.map_zoom == 4) ? 2 : 1;
+            }
+            return true;
+        }
         if (g_rt.esc_menu.page == RuntimeState::EscMenuPage::Controls) {
             g_rt.esc_menu.controls_tab = (g_rt.esc_menu.controls_tab + (delta_lines > 0 ? 3 : 1)) % 4;
+        } else if (g_rt.esc_menu.page == RuntimeState::EscMenuPage::Journal) {
+            if (g_rt.esc_menu.journal_tab == 0) {
+                /* Scroll left NPC list if mouse is on left column, else scroll right dialogue log */
+                int split_x = int(106.0 * double(g_rt.last_out_w) / 320.0);
+                if (g_rt.mouse_surf_x < split_x) {
+                    if (delta_lines > 0 && g_rt.esc_menu.journal_npc_scroll > 0) g_rt.esc_menu.journal_npc_scroll--;
+                    else if (delta_lines < 0 && g_rt.esc_menu.journal_npc_scroll + 8 < int(g_rt.journal_npcs.size())) g_rt.esc_menu.journal_npc_scroll++;
+                } else {
+                    g_rt.esc_menu.journal_line_scroll = std::max(0, g_rt.esc_menu.journal_line_scroll + (delta_lines > 0 ? -3 : 3));
+                }
+            } else if (g_rt.esc_menu.journal_tab == 1) {
+                g_rt.esc_menu.journal_topic_scroll = std::max(0, g_rt.esc_menu.journal_topic_scroll + (delta_lines > 0 ? -1 : 1));
+            }
         }
         return true;
     }
@@ -6504,16 +9360,36 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
         return true;
     }
     if (g_rt.esc_menu.IsOpen()) {
+        if (!is_down) {
+            if (g_rt.esc_menu.map_dragging) {
+                g_rt.esc_menu.map_dragging = false;
+            }
+            return true;
+        }
         if (is_down) {
             if (sdl_btn == 3 /* SDL_BUTTON_RIGHT */) {
+                g_rt.esc_menu.map_dragging = false;
                 g_rt.esc_menu.swallow_mouse_up = true;
                 EscMenuGoBack();
             } else if (sdl_btn == 1 /* SDL_BUTTON_LEFT */) {
+                bool hit_btn = false;
                 for (const auto &hb : g_rt.esc_menu.hitboxes) {
                     if (sx >= hb.x0 && sx < hb.x1 && sy >= hb.y0 && sy < hb.y1) {
                         g_rt.esc_menu.swallow_mouse_up = true;
                         EscMenuActivateAction(hb.action_id);
+                        hit_btn = true;
                         break;
+                    }
+                }
+                if (!hit_btn && g_rt.esc_menu.page == RuntimeState::EscMenuPage::Automap) {
+                    auto &em = g_rt.esc_menu;
+                    if (sx >= em.map_vp_x0 && sx < em.map_vp_x0 + em.map_vp_w &&
+                        sy >= em.map_vp_y0 && sy < em.map_vp_y0 + em.map_vp_h) {
+                        em.map_dragging = true;
+                        em.map_drag_start_sx = sx;
+                        em.map_drag_start_sy = sy;
+                        em.map_drag_start_cx = em.map_center_x;
+                        em.map_drag_start_cy = em.map_center_y;
                     }
                 }
             }
@@ -6813,6 +9689,34 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
         g_rt.u7.act.stage == RuntimeState::U7ActStage::AutoWalk) {
         U7CancelAutoWalk();
         if (sdl_sym == 27 /* SDLK_ESCAPE */) return true;
+    }
+    if (sdl_sym == 9 /* SDLK_TAB */ && EscMenuCanOpen()) {
+#ifdef _WIN32
+        bool mod_held = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
+                        ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
+#else
+        bool mod_held = false;
+#endif
+        if (!mod_held) {
+            if (g_rt.u7.rmb_moving || g_rt.u7.act.walk_holding) {
+                Mouse_ButtonReleased(0);
+            }
+            g_rt.u7.Reset();
+            OpenAutomapOverlay();
+            return true;
+        }
+    }
+    if ((sdl_sym == 'j' || sdl_sym == 'J') && EscMenuCanOpen()) {
+        if (g_rt.u7.rmb_moving || g_rt.u7.act.walk_holding) {
+            Mouse_ButtonReleased(0);
+        }
+        g_rt.u7.Reset();
+        SaveJournal();
+        g_rt.esc_menu.page = RuntimeState::EscMenuPage::Journal;
+        g_rt.esc_menu.journal_line_scroll = 0;
+        g_rt.esc_menu.toast_frames = 0;
+        g_rt.esc_menu.toast_msg.clear();
+        return true;
     }
     if (sdl_sym == 27 /* SDLK_ESCAPE */ && EscMenuCanOpen()) {
         if (g_rt.u7.rmb_moving || g_rt.u7.act.walk_holding) {

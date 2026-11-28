@@ -228,6 +228,98 @@ struct GameVersionMatch {
 
 GameVersionMatch IdentifySupportedGameExe(const std::string &exe_sha256);
 
+/* Clean-room 9..12-bit LSB-first LZW decompressor for Worlds of Ultima .LZC archives. */
+bool LzwDecompressBuffer(const uint8_t *data, size_t len, std::vector<uint8_t> &out);
+
+/* Clean a raw LOOK.LZC string (e.g. "kni/fe\\ves" -> "knife", "\"sandbar&" -> "sandbar"). */
+std::string CleanLookLzcSingular(const std::string &raw);
+
+/* LOOK.LZC tile description lookup table (exact GetTileString() lower_bound semantics). */
+struct LookTileEntry {
+    uint16_t tile_id = 0;
+    std::string text;
+};
+
+class LookLzcTable {
+public:
+    bool LoadFromLzcBuffer(const uint8_t *data, size_t len);
+    void Clear();
+    bool IsLoaded() const { return !entries_.empty(); }
+    size_t Size() const { return entries_.size(); }
+    std::string LookupTile(uint16_t tile_id) const;
+
+private:
+    std::vector<LookTileEntry> entries_;
+};
+
+/* TALK.LZC NPC name table (npc_id -> canonical ASCII name from CONVERSE header). */
+class TalkNpcNameTable {
+public:
+    bool LoadFromTalkLzcBuffer(const uint8_t *data, size_t len);
+    void Clear();
+    bool IsLoaded() const { return !names_.empty(); }
+    size_t Size() const { return names_.size(); }
+    std::string LookupNpcEn(int npc_id) const;
+
+private:
+    std::unordered_map<int, std::string> names_;
+};
+
+/* Worlds of Ultima MAP + CHUNKS + MAPTILES.VGA world terrain decoder for Automap.
+ * Supports z=0 (1024x1024 surface, 8x8 superchunks of 16x16 chunks) and
+ * z=1..5 (256x256 underground levels, 32x32 chunks each). */
+class AutomapWorld {
+public:
+    static constexpr int kSurfaceSize = 1024;
+    static constexpr int kUnderSize = 256;
+    static constexpr int kNumLevels = 6; /* z = 0..5 */
+
+    bool LoadFromBuffers(
+        const uint8_t *map_data, size_t map_len,
+        const uint8_t *chunks_data, size_t chunks_len,
+        const uint8_t *tileindx_data, size_t tileindx_len,
+        const uint8_t *maptiles_data, size_t maptiles_len,
+        const uint8_t *pal_data, size_t pal_len);
+    void Clear();
+    bool IsLoaded() const { return loaded_; }
+
+    uint8_t GetTileAt(int x, int y, int z) const;
+    void GetTileRgb(uint8_t tile, uint8_t &r, uint8_t &g, uint8_t &b) const;
+    void GetTileQuadRgb(uint8_t tile, int qx, int qy, uint8_t &r, uint8_t &g, uint8_t &b) const;
+
+private:
+    bool loaded_ = false;
+    std::vector<uint16_t> surface_chunks_;      /* 128 * 128 */
+    std::vector<uint16_t> under_chunks_[5];     /* 32 * 32 each */
+    std::vector<uint8_t> chunks_;               /* 1024 * 64 */
+    uint8_t tile_rgb_[256][3] = {};
+    uint8_t tile_quad_rgb_[256][4][3] = {};
+};
+
+/* Per-level 4x4-tile Fog of War tracker with compact binary persistence (~10.5 KB). */
+class AutomapFogOfWar {
+public:
+    static constexpr int kCellTiles = 4;
+    static constexpr int kSurfaceCells = 256; /* 1024 / 4 */
+    static constexpr int kUnderCells = 64;    /* 256 / 4 */
+    static constexpr size_t kSurfaceBytes = (kSurfaceCells * kSurfaceCells) / 8; /* 8192 */
+    static constexpr size_t kUnderBytes = (kUnderCells * kUnderCells) / 8;       /* 512 */
+
+    AutomapFogOfWar();
+    void Clear();
+    bool RevealAround(int tile_x, int tile_y, int z, int radius_tiles = 10);
+    bool IsExplored(int tile_x, int tile_y, int z) const;
+    bool HasAnyExplored(int z) const;
+    int ExploredPercentTenth(int z) const; /* 0..1000 (e.g. 32 -> 3.2%) */
+
+    std::vector<uint8_t> Serialize() const;
+    bool Deserialize(const uint8_t *data, size_t len);
+
+private:
+    std::vector<uint8_t> surf_bits_;
+    std::vector<uint8_t> under_bits_[5];
+};
+
 } /* namespace wou_zh */
 
 #endif /* WOU_ZH_CORE_H */

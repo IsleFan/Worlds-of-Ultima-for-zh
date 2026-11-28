@@ -75,7 +75,7 @@ GOG 提供的原版離線安裝檔為 Windows `.exe` 格式；在 macOS 上可�
 
 ## 已知狀態與回報
 
-- 本版本為 **`beta.1` macOS Apple Silicon（arm64）** 公開測試版（由 GitHub Actions `macos-14` 原生建置）。歡迎 Mac 玩家回報實機畫面、手把、輸入法或翻譯潤稿建議至 [GitHub Issues](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/issues)！
+- 本版本為 **`beta.1` macOS Apple Silicon（arm64）** 公開測試版（由 GitHub Actions `macos-15` 原生建置）。歡迎 Mac 玩家回報實機畫面、手把、輸入法或翻譯潤稿建議至 [GitHub Issues](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/issues)！
 - 若您使用舊款 **Intel Mac（x86_64）**，亦可利用壓縮包內的 `runtime/dosboxx/` 補丁從原始碼自行建置，或於 Issues 留言回報需求。
 
 ## 授權聲明

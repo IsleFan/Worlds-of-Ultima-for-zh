@@ -565,6 +565,7 @@ struct RuntimeState {
     bool hud_labels_enabled = true;
     bool hover_tooltip_enabled = true;
     bool party_hud_enabled = true;
+    bool combat_hud_enabled = true;
     bool disable_ime_on_start = true;
     bool u7_mouse_enabled = true;
     bool u7_drag_enabled = true;
@@ -599,6 +600,50 @@ struct RuntimeState {
         int64_t last_visible_ms = 0;
         void Reset() { last_zone = 0; last_key = -1; hover_since_ms = 0; last_visible_ms = 0; }
     } hover_tip;
+
+    /* Combat HUD state: Enemy floating HP bars & Floating Damage/Heal Popups */
+    struct NpcCombatTrack {
+        bool valid = false;
+        uint8_t last_hp = 0;
+        uint8_t peak_hp = 0;
+        uint8_t ghost_hp = 0;
+        int64_t ghost_start_ms = 0;
+        int64_t last_hurt_ms = 0;
+        uint16_t last_type = 0;
+        uint8_t last_nst = 0;
+        int16_t last_x = 0;
+        int16_t last_y = 0;
+        uint8_t last_z = 0;
+        bool last_visible = false;
+    };
+    struct FloatingHpPopup {
+        int16_t world_x = 0;
+        int16_t world_y = 0;
+        uint8_t world_z = 0;
+        int16_t delta = 0;
+        bool is_party = false;
+        bool is_kill = false;
+        std::string text;
+        uint8_t r = 255, g = 88, b = 74;
+        int64_t start_ms = 0;
+        int duration_ms = 1350;
+        int stagger_vpx = 0;
+        int stagger_vpy = 0;
+    };
+    struct CombatHudState {
+        NpcCombatTrack npc[256];
+        std::vector<FloatingHpPopup> popups;
+        int16_t last_map_x = -1;
+        int16_t last_map_y = -1;
+        int16_t last_map_z = -1;
+        int64_t suppress_until_ms = 0;
+        void Reset(int64_t suppress_ms = 0) {
+            for (int i = 0; i < 256; ++i) npc[i] = NpcCombatTrack{};
+            popups.clear();
+            last_map_x = last_map_y = last_map_z = -1;
+            suppress_until_ms = suppress_ms;
+        }
+    } combat_hud;
 
     /* Multi-Slot Save Manager metadata & host paths */
     struct SaveSlotMeta {
@@ -662,6 +707,7 @@ struct RuntimeState {
     bool cached_npc_has_yes_no = false;
     std::vector<ClickHotspot> win2_hotspots;
     bool win2_waiting_pause = false;
+    uint16_t win2_last_digit_prompt_pc = 0xFFFF;
     int win2_sb_x0 = 0, win2_sb_y0 = 0, win2_sb_x1 = 0, win2_sb_y1 = 0;
     int win2_sb_thumb_y0 = 0, win2_sb_thumb_y1 = 0;
     int win2_sb_max_scroll = 0;
@@ -880,6 +926,7 @@ struct RuntimeState {
         int right_scroll = 0;
         bool take_all_active = false;
         int take_all_cooldown = 0;
+        bool dirty = false;
         std::string toast_msg;
         int toast_frames = 0;
         std::vector<EscHitbox> hitboxes;
@@ -889,6 +936,7 @@ struct RuntimeState {
             container_obj = -1;
             take_all_active = false;
             take_all_cooldown = 0;
+            dirty = false;
             toast_msg.clear();
             toast_frames = 0;
             hitboxes.clear();
@@ -901,6 +949,7 @@ struct RuntimeState {
         int right_member = 1;
         int left_scroll = 0;
         int right_scroll = 0;
+        bool dirty = false;
         std::string toast_msg;
         int toast_frames = 0;
         std::vector<EscHitbox> hitboxes;
@@ -909,6 +958,7 @@ struct RuntimeState {
             open = false;
             left_scroll = 0;
             right_scroll = 0;
+            dirty = false;
             toast_msg.clear();
             toast_frames = 0;
             hitboxes.clear();
@@ -985,6 +1035,8 @@ struct RuntimeState {
     bool suppress_win2_script = false;
     int zh_lines_since_pause = 0;
     std::string win2_pending_prefix; /* Combines CON_printf("You see ") inline with NPC description */
+    std::string win2_active_speaker; /* Current portrait nameplate speaker in Window 2 conversation */
+    std::string win2_pending_speaker_tag; /* Emitted as 【角色名】 before next interjection line */
     std::string win2_book_para;      /* Reflows wrapped MDTEXT.LZC book lines into clean CJK paragraphs */
 
     /* Look combiner (Window 3 Message Log) */
@@ -1054,7 +1106,10 @@ struct RuntimeState {
         suppress_win2_script = false;
         zh_lines_since_pause = 0;
         win2_waiting_pause = false;
+        win2_last_digit_prompt_pc = 0xFFFF;
         win2_pending_prefix.clear();
+        win2_active_speaker.clear();
+        win2_pending_speaker_tag.clear();
         win2_book_para.clear();
         look_pending = false;
         look_buf.clear();
@@ -1085,6 +1140,7 @@ struct RuntimeState {
         cont_modal.Close();
         trade_modal.Close();
         hover_tip.Reset();
+        combat_hud.Reset(0);
         hud_toast_msg.clear();
         hud_toast_frames = 0;
         cached_slots.clear();
@@ -1318,6 +1374,51 @@ uint8_t ComputeNpcMaxHp(uint8_t npc) {
     if (hp < 1) hp = 1;
     if (hp > 255) hp = 255;
     return uint8_t(hp);
+}
+
+/* Verified MonsterHP tables from SE monsdata.c (47 classes) & MD MONSDATA.ASM (49 classes). */
+uint8_t LookupMonsterBaseHp(bool is_md, uint16_t obj_type) {
+    struct MonHpEntry { uint16_t type; uint8_t hp; };
+    if (is_md) {
+        static const MonHpEntry kMdMonHp[] = {
+            {0x157, 90}, {0x158, 90}, {0x156, 60}, {0x159, 30}, {0x15A, 60}, {0x15B, 60},
+            {0x15C, 90}, {0x15D, 90}, {0x15E, 90}, {0x15F, 90}, {0x160, 90}, {0x161, 90},
+            {0x162, 90}, {0x163, 90}, {0x164, 90}, {0x165, 90}, {0x166, 40}, {0x171, 30},
+            {0x167, 45}, {0x168, 35}, {0x169, 20}, {0x174, 40}, {0x179, 80}, {0x17A, 10},
+            {0x17C, 30}, {0x175, 100}, {0x16A, 10}, {0x17F, 30}, {0x16B, 20}, {0x16C, 20},
+            {0x091, 20}, {0x180, 25}, {0x181, 10}, {0x16D, 20}, {0x176, 20}, {0x178, 30},
+            {0x17B, 30}, {0x17D, 255}, {0x182, 40}, {0x177, 20}, {0x16E, 30}, {0x16F, 30},
+            {0x183, 20}, {0x170, 20}, {0x18E, 90}, {0x187, 255}, {0x198, 90}, {0x1A8, 90},
+            {0x193, 255}
+        };
+        for (const auto &e : kMdMonHp) {
+            if (e.type == obj_type) return e.hp;
+        }
+        return 0;
+    } else {
+        static const MonHpEntry kSeMonHp[] = {
+            {0x136, 10}, {0x137, 10}, {0x138, 10}, {0x139, 10}, {0x13A, 10}, {0x13B, 10},
+            {0x13C, 10}, {0x13E, 10}, {0x13F, 10}, {0x140, 10}, {0x141, 10}, {0x142, 10},
+            {0x143, 10}, {0x144, 10}, {0x145, 15}, {0x146, 10}, {0x13D, 3},  {0x126, 255},
+            {0x128, 40}, {0x11C, 20}, {0x121, 50}, {0x129, 60}, {0x12F, 25}, {0x131, 50},
+            {0x120, 10}, {0x11B, 20}, {0x12C, 20}, {0x147, 25}, {0x14A, 20}, {0x14B, 35},
+            {0x14C, 20}, {0x14D, 25}, {0x14E, 20}, {0x14F, 40}, {0x123, 30}, {0x12B, 3},
+            {0x12D, 30}, {0x12E, 25}, {0x133, 25}, {0x134, 5},  {0x135, 8},  {0x150, 10},
+            {0x151, 7},  {0x148, 20}, {0x149, 10}, {0x11A, 10}, {0x124, 10}
+        };
+        for (const auto &e : kSeMonHp) {
+            if (e.type == obj_type) return e.hp;
+        }
+        return 0;
+    }
+}
+
+uint8_t ComputeNpcDisplayMaxHp(uint8_t npc, bool is_party, uint16_t obj_type) {
+    const bool is_md = (g_rt.prof.game_id == "md");
+    if (is_party || (is_md && npc == 6)) return ComputeNpcMaxHp(npc);
+    uint8_t mon_hp = LookupMonsterBaseHp(is_md, obj_type);
+    if (mon_hp > 0) return mon_hp;
+    return ComputeNpcMaxHp(npc);
 }
 
 std::string ReadPartyMemberNameZh(int party_idx) {
@@ -1899,75 +2000,6 @@ void ReadGuestObjTileFlags(int16_t obj_num, uint8_t &out_tf1, uint8_t &out_tf2) 
     }
 }
 
-/* Safely unlink ONE child item from a map container and place it at the HEAD of the container's map square
- * (updating MapObjPtr[rel_y][rel_x]) so COMBAT_GetTargetAt / CmdGet picks up ONLY that single item! */
-bool PopSingleChildToMapTop(int16_t container_obj, int16_t item_obj) {
-    if (container_obj < 0x100 || item_obj < 0x100 || g_rt.dgroup_seg == 0 ||
-        g_rt.prof.ds_Link == 0 || g_rt.prof.ds_MapObjPtr == 0 ||
-        g_rt.prof.ds_AreaX == 0 || g_rt.prof.ds_AreaY == 0) return false;
-    uint8_t cont_ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + container_obj)));
-    uint8_t item_ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + item_obj)));
-    if ((cont_ost & 0x18u) != 0 || (item_ost & 0x18u) == 0) return false;
-    if (GuestGetAssoc(item_obj) != container_obj) return false;
-
-    /* Read container's exact (cx, cy, cz) and resolve MapObjPtr[rel_y][rel_x] head */
-    PhysPt cpt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + container_obj * 3));
-    uint8_t cb0 = mem_readb(cpt + 0), cb1 = mem_readb(cpt + 1), cb2 = mem_readb(cpt + 2);
-    int cx = (int(cb0) | (int(cb1) << 8)) & 0x3FF;
-    int cy = ((int(cb1) | (int(cb2) << 8)) >> 2) & 0x3FF;
-    int cz = (cb2 >> 4) & 0x0F;
-    int mask = (cz == 0) ? 0x3FF : 0xFF;
-    int16_t area_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_AreaX)));
-    int16_t area_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_AreaY)));
-    int rel_x = (cx - int(area_x)) & mask;
-    int rel_y = (cy - int(area_y)) & mask;
-    if (rel_x < 0 || rel_x >= 40 || rel_y < 0 || rel_y >= 40) return false;
-
-    PhysPt mp_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_MapObjPtr + (rel_y * 40 + rel_x) * 2));
-    int16_t sq_head = int16_t(mem_readw(mp_pt));
-    if (sq_head < 0 || sq_head >= 2048 || sq_head == 0x100) return false;
-
-    /* Find predecessor of sq_head in the active Link[] list */
-    int16_t prev_head = -1;
-    for (int p = 0; p < 2048; ++p) {
-        if (p != 0x100) {
-            uint16_t sh = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + p * 2)));
-            if ((sh & 0x3FFu) == 0) continue;
-        }
-        int16_t lnk = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + p * 2))));
-        if (lnk == sq_head) { prev_head = int16_t(p); break; }
-    }
-    if (prev_head < 0) return false;
-
-    /* Find prev node linking to item_obj within container_obj's subtree */
-    int16_t prev = container_obj;
-    bool found = false;
-    for (int guard = 0; guard < 1024; ++guard) {
-        int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + prev * 2))));
-        if (nxt == item_obj) { found = true; break; }
-        if (nxt < 0 || nxt >= 2048 || nxt == prev) break;
-        uint8_t nost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + nxt)));
-        if ((nost & 0x18u) == 0) break;
-        prev = nxt;
-    }
-    if (!found) return false;
-
-    /* 1. Unlink [item_obj .. item_last] from container_obj */
-    int16_t item_last = GuestLastOfSubtree(item_obj);
-    int16_t after_item = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + item_last * 2))));
-    mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + prev * 2)), uint16_t(after_item));
-
-    /* 2. Insert [item_obj .. item_last] right BEFORE sq_head and update MapObjPtr[rel_y][rel_x] */
-    mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + item_last * 2)), uint16_t(sq_head));
-    mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + prev_head * 2)), uint16_t(item_obj));
-    mem_writew(mp_pt, uint16_t(item_obj));
-
-    /* 3. Mark item_obj as LOCXYZ at (cx, cy, cz) */
-    GuestSetXYZ(item_obj, cx, cy, cz);
-    mem_writeb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + item_obj)), uint8_t(item_ost & ~0x18u));
-    return true;
-}
-
 /* Safely move an unequipped item between an NPC/container and another owner (exact InsertObj relink). */
 bool RelinkItemIntoOwner(int16_t item_obj, int16_t old_owner, int16_t new_owner, uint8_t new_coord_use) {
     if (item_obj < 0x100 || old_owner < 0 || new_owner < 0 || old_owner == new_owner ||
@@ -1997,14 +2029,48 @@ bool RelinkItemIntoOwner(int16_t item_obj, int16_t old_owner, int16_t new_owner,
     mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + new_owner * 2)), uint16_t(item_obj));
 
     uint8_t next_ost = uint8_t((item_ost & ~0x18u) | (new_coord_use & 0x18u));
-    if (g_rt.prof.game_id == "se") next_ost |= 0x01u; /* SetOkToGet */
+    next_ost |= 0x01u; /* SetOkToGet / Au */
     mem_writeb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + item_obj)), next_ost);
     GuestSetAssoc(item_obj, new_owner);
+
+    /* MD InsertObj rule: a lit candle (0x5b) unlights to 0x62 when placed in inventory/container */
+    if (g_rt.prof.game_id == "md") {
+        PhysPt sh_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + item_obj * 2));
+        uint16_t sh = mem_readw(sh_pt);
+        if ((sh & 0x3FFu) == 0x5Bu) {
+            mem_writew(sh_pt, uint16_t((sh & 0xFC00u) | 0x62u));
+        }
+    }
 
     if (g_rt.prof.ds_StatusDirty != 0) {
         mem_writeb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDirty), 1);
     }
     return true;
+}
+
+/* Force DOS CON_getch() to immediately execute RefreshStatus() -> STAT_ShowInventory(StatusMember)
+ * without passing a game turn, so VGA icons, InvenSlotObj[0..15], and weights sync instantaneously! */
+void TriggerGuestStatusRefresh() {
+    if (!g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) return;
+    if (g_rt.prof.ds_StatusDirty != 0) {
+        mem_writeb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDirty), 1);
+    }
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0) return;
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0) return;
+    if (mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_SelectMode)) != 0) return;
+    if (mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)) != 0) return;
+    const bool is_md = (g_rt.prof.game_id == "md");
+    if (is_md && g_rt.prof.ds_GameFlags != 0 &&
+        (mem_readd(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_GameFlags)) & 0x10u) != 0) {
+        return; /* In Dream World */
+    }
+    uint8_t sd = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay));
+    int st_mem = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusMember))));
+    int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+    if ((sd == 0x92 || sd == 0x90) && st_mem >= 0 && st_mem < psz && st_mem < 8) {
+        /* F1..F8 (0x3B00..0x4200) -> CON_getch() keeps current view & calls RefreshStatus() in-place! */
+        BIOS_AddKeyToBuffer(uint16_t((0x3B + st_mem) << 8));
+    }
 }
 
 /* ---- Host UTF-8 Filesystem Helpers (for Multi-Slot Save Manager) ---- */
@@ -2953,6 +3019,7 @@ std::string FormatRawEnglishFallback(const std::string &raw, const TokenContext 
 
 void HandleTalkScriptChar() {
     g_rt.win2_waiting_pause = false;
+    g_rt.win2_last_digit_prompt_pc = 0xFFFF;
     ClipSnapshot clip = ReadCurrentClip();
     if (clip.win_idx != 2) return;
     SyncWindowGeom(2, clip);
@@ -3065,6 +3132,23 @@ void HandleTalkScriptChar() {
             }
             RecordJournalDialogue(npc_id, ctx.var_N, runs, had_prefix);
             g_rt.win2_pending_prefix.clear();
+            if (!had_prefix && !g_rt.win2_pending_speaker_tag.empty()) {
+                std::string spk_tag = "【" + g_rt.win2_pending_speaker_tag + "】";
+                g_rt.win2_pending_speaker_tag.clear();
+                CommitResult scr = ValidateAndLayout({{spk_tag, SpanStyle::Prompt}}, WindowInnerWidth2x(2), measurer);
+                if (scr.committed && !scr.lines.empty()) {
+                    if (!g_rt.win[2].lines.empty() && !g_rt.win[2].lines.back().chars.empty()) {
+                        g_rt.win[2].AppendLines({StyledLine{}}, false);
+                        g_rt.zh_lines_since_pause += 1;
+                    }
+                    g_rt.win[2].AppendLines(scr.lines, false);
+                    g_rt.zh_lines_since_pause += int(scr.lines.size());
+                    /* Strip leading blank lines from spoken reply so it sits snugly under 【角色名】 */
+                    while (cr.lines.size() > 1 && cr.lines.front().chars.empty()) {
+                        cr.lines.erase(cr.lines.begin());
+                    }
+                }
+            }
             g_rt.win[2].AppendLines(cr.lines, false);
             g_rt.zh_lines_since_pause += int(cr.lines.size());
             /* Preserve the original blank paragraph separator after "You see <NPC description>." */
@@ -3166,6 +3250,7 @@ void HandleConPrintf() {
             g_rt.win2_waiting_pause = false;
             flush_book_para();
             g_rt.win2_pending_prefix.clear();
+            g_rt.win2_pending_speaker_tag.clear();
             std::string zh;
             if (!g_rt.pack.LookupUi(2, fmt, zh)) zh = "你說：";
             while (!zh.empty() && zh[0] == '\n') zh.erase(zh.begin());
@@ -3268,10 +3353,16 @@ void HandleConPrintf() {
         if (g_rt.win[2].active) {
             if (fmt == "\n" || fmt == "\n\n") {
                 flush_book_para();
-                /* End of typed keyword line: bake input_echo onto last line */
+                /* End of typed keyword/number line: bake input_echo onto last line */
                 if (!g_rt.win[2].input_echo.empty()) {
-                    MarkConvTopicAsked(g_rt.win[2].input_echo);
-                    RecordDiscoveredTopic(g_rt.win[2].input_echo, "");
+                    bool has_alpha = false;
+                    for (unsigned char c : g_rt.win[2].input_echo) {
+                        if (std::isalpha(c)) { has_alpha = true; break; }
+                    }
+                    if (has_alpha) {
+                        MarkConvTopicAsked(g_rt.win[2].input_echo);
+                        RecordDiscoveredTopic(g_rt.win[2].input_echo, "");
+                    }
                     CommitResult cr = ValidateAndLayout({{g_rt.win[2].input_echo, SpanStyle::Prompt}},
                                                         WindowInnerWidth2x(2), measurer);
                     if (cr.committed) {
@@ -3280,8 +3371,55 @@ void HandleConPrintf() {
                     g_rt.win[2].input_echo.clear();
                 }
                 g_rt.win[2].show_cursor = false;
+                g_rt.win2_last_digit_prompt_pc = 0xFFFF;
                 g_rt.suppress_printf = true;
                 return;
+            }
+            if (in_conv != 0 && fmt == "%d\n\n") {
+                /* OP_GETDIGIT (0xFC) prints CON_printf("%d\n\n", number) after single-digit entry */
+                int16_t num = int16_t(mem_readw(sp_pt + 8));
+                std::string ns = std::to_string(num);
+                CommitResult cr = ValidateAndLayout({{ns, SpanStyle::Prompt}},
+                                                    WindowInnerWidth2x(2), measurer);
+                if (cr.committed) {
+                    g_rt.win[2].AppendLines(cr.lines, g_rt.win[2].show_cursor);
+                }
+                g_rt.win[2].input_echo.clear();
+                g_rt.win[2].show_cursor = false;
+                g_rt.win2_last_digit_prompt_pc = 0xFFFF;
+                g_rt.suppress_printf = true;
+                return;
+            }
+            if (in_conv != 0 && fmt == "%s\n\n" && !arg0_s.empty()) {
+                /* OP_GETCHR (0xFA) prints CON_printf("%s\n\n", TalkInput) */
+                CommitResult cr = ValidateAndLayout({{arg0_s, SpanStyle::Prompt}},
+                                                    WindowInnerWidth2x(2), measurer);
+                if (cr.committed) {
+                    g_rt.win[2].AppendLines(cr.lines, g_rt.win[2].show_cursor);
+                }
+                g_rt.win[2].input_echo.clear();
+                g_rt.win[2].show_cursor = false;
+                g_rt.win2_last_digit_prompt_pc = 0xFFFF;
+                g_rt.suppress_printf = true;
+                return;
+            }
+            if (in_conv != 0 && fmt == "%c") {
+                /* OP_GET (0xF8) single-key echo (e.g. Y / N) */
+                char ch = char(mem_readw(sp_pt + 8) & 0xFF);
+                if (ch >= 0x20 && ch < 0x7F) {
+                    std::string cs(1, ch);
+                    CommitResult cr = ValidateAndLayout({{cs, SpanStyle::Prompt}},
+                                                        WindowInnerWidth2x(2), measurer);
+                    if (cr.committed) {
+                        if (!g_rt.win[2].lines.empty() && !g_rt.win[2].lines.back().chars.empty()) {
+                            g_rt.win[2].AppendLines({StyledLine{}}, false);
+                        }
+                        g_rt.win[2].AppendLines(cr.lines, false);
+                    }
+                    g_rt.win[2].show_cursor = false;
+                    g_rt.suppress_printf = true;
+                    return;
+                }
             }
         }
         return;
@@ -3751,6 +3889,23 @@ void HandleConPrintf() {
                 span.fg_pal = clip.fg;
                 span.line = cr.lines[0];
                 g_rt.win[1].UpsertPanelLabel(span);
+                if (portrait_plaque && mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0) {
+                    std::string spk = zh_lbl;
+                    if (lookup_key == "yourself" || spk == "你自己") {
+                        std::string pname = ReadPartyMemberNameZh(0);
+                        if (!pname.empty()) spk = pname;
+                    }
+                    if (!spk.empty()) {
+                        if (g_rt.win2_active_speaker.empty()) {
+                            g_rt.win2_active_speaker = spk;
+                        } else if (g_rt.win2_active_speaker != spk) {
+                            g_rt.win2_active_speaker = spk;
+                            if (g_rt.win[2].active && !g_rt.win[2].lines.empty()) {
+                                g_rt.win2_pending_speaker_tag = spk;
+                            }
+                        }
+                    }
+                }
                 g_rt.suppress_printf = true;
                 g_rt.stat_ui_hits++;
             }
@@ -4020,6 +4175,21 @@ void DrawUtf8TextCentered32(
     int font_px, const char *utf8,
     uint8_t fg_r, uint8_t fg_g, uint8_t fg_b,
     unsigned int rs, unsigned int gs, unsigned int bs);
+
+/* Detect active TalkDriver input opcode right before Talk_PC (0xF7=ASKTOP, 0xF8=GET,
+ * 0xF9=GETSTR, 0xFA=GETCHR, 0xFB=GETINT, 0xFC=GETDIGIT). Returns 0 if none. */
+uint8_t DetectActiveTalkInputOp() {
+    if (g_rt.is_launcher || !g_rt.win[2].active || g_rt.dgroup_seg == 0) return 0;
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) == 0) return 0;
+    uint16_t tpc = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Talk_PC));
+    if (tpc == 0 || tpc >= 16384) return 0;
+    uint16_t tb_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkBuf));
+    uint16_t tb_seg = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TalkBuf + 2));
+    if (tb_seg == 0) return 0;
+    uint8_t op = mem_readb(PhysMake(tb_seg, uint16_t(tb_off + tpc - 1)));
+    if (op >= 0xF7 && op <= 0xFC) return op;
+    return 0;
+}
 
 /* Detect active 0xF8 (ASKC single-key choice like "yn") in TalkBuf near Talk_PC */
 std::string DetectActiveAskChoices() {
@@ -4729,6 +4899,13 @@ void WOU_ZH_DrawPartyStatusHud32(
     const uint8_t *vga_pal_rgba,
     unsigned int rs, unsigned int gs, unsigned int bs);
 
+void WOU_ZH_TickAndDrawCombatHud32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    const uint8_t *vga_src_8bpp, Bitu vga_w, Bitu vga_h, Bitu vga_pitch,
+    const uint8_t *vga_pal_rgba,
+    unsigned int rs, unsigned int gs, unsigned int bs);
+
 void WOU_ZH_DrawHoverTooltip32(
     uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
     double sx, double sy, int scale_factor,
@@ -5359,6 +5536,28 @@ void CompositeAllOverlays32(
         GetPalRgb(vga_pal_rgba, w.bg_pal, bg_r, bg_g, bg_b);
         FillRect32(out_base, out_w, out_h, out_pitch, rx0, ry0, rw, rh, bg_r, bg_g, bg_b, rs, gs, bs);
 
+        uint8_t active_talk_op = (widx == 2) ? DetectActiveTalkInputOp() : 0;
+        /* OP_GETDIGIT (0xFC) waits in CON_getch() without calling CON_printf or CON_gets:
+         * append a clean prompt line once so the player immediately sees the blinking cursor. */
+        if (widx == 2 && !in_gets && !g_rt.win2_waiting_pause && active_talk_op == 0xFC) {
+            uint16_t cur_tpc = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Talk_PC));
+            if (g_rt.win2_last_digit_prompt_pc != cur_tpc) {
+                g_rt.win2_last_digit_prompt_pc = cur_tpc;
+                GlyphMeasurer measurer = g_rt.font.MakeMeasurer(14);
+                CommitResult cr = ValidateAndLayout({{"數量 (0–9)：", SpanStyle::Prompt}},
+                                                    WindowInnerWidth2x(2), measurer);
+                if (cr.committed) {
+                    if (!w.lines.empty() && !w.lines.back().chars.empty()) {
+                        w.AppendLines({StyledLine{}}, false);
+                    }
+                    w.AppendLines(cr.lines, false);
+                    w.input_echo.clear();
+                    w.show_cursor = true;
+                    w.scroll_offset = 0;
+                }
+            }
+        }
+
         std::string askc_choices = (widx == 2 && !in_gets) ? DetectActiveAskChoices() : std::string();
         bool pin_bye = false;
         bool has_clues = false;
@@ -5367,9 +5566,12 @@ void CompositeAllOverlays32(
             topic_pills = BuildMatchedTopicPills(pin_bye, has_clues);
         }
         bool show_unified_bar = (widx == 2 && in_gets && w.rows >= 6 && (!topic_pills.empty() || pin_bye));
+        bool show_getint_bar = (widx == 2 && in_gets && !show_unified_bar && active_talk_op == 0xFB && w.rows >= 6);
+        bool show_getstr_bar = (widx == 2 && in_gets && !show_unified_bar && active_talk_op == 0xF9 && w.rows >= 6);
+        bool show_getdigit_bar = (widx == 2 && !in_gets && !g_rt.win2_waiting_pause && askc_choices.empty() && active_talk_op == 0xFC && w.rows >= 6);
         bool show_askc_bar = (widx == 2 && !in_gets && !askc_choices.empty() && w.rows >= 6);
-        bool show_pause_bar = (widx == 2 && !in_gets && askc_choices.empty() && g_rt.win2_waiting_pause && w.rows >= 6);
-        bool any_bottom_bar = (show_unified_bar || show_askc_bar || show_pause_bar);
+        bool show_pause_bar = (widx == 2 && !in_gets && askc_choices.empty() && !show_getdigit_bar && g_rt.win2_waiting_pause && w.rows >= 6);
+        bool any_bottom_bar = (show_unified_bar || show_getint_bar || show_getstr_bar || show_getdigit_bar || show_askc_bar || show_pause_bar);
         int bar_h = any_bottom_bar ? (line_h_px + 2 * scale_factor) : 0;
         int bar_top_gap = any_bottom_bar ? std::max(2, scale_factor) : 0;
         int avail_rows = any_bottom_bar ? std::max(1, (rh - bar_h - bar_top_gap) / line_h_px) : w.rows;
@@ -5452,6 +5654,25 @@ void CompositeAllOverlays32(
                                rx0, bar_y0, rw, bar_h,
                                scale_factor, w, vga_pal_rgba, rs, gs, bs,
                                topic_pills, pin_bye, has_clues);
+        } else if (show_getint_bar) {
+            std::vector<std::pair<std::string, std::string>> btns = {
+                {"1", "1"}, {"2", "2"}, {"3", "3"}, {"5", "5"}, {"10", "10"}, {"取消", "0"}
+            };
+            DrawWin2ChoiceBar32(out_base, out_w, out_h, out_pitch,
+                                rx0, bar_y0, rw, bar_h,
+                                scale_factor, w, vga_pal_rgba, rs, gs, bs, btns, false);
+        } else if (show_getdigit_bar) {
+            std::vector<std::pair<std::string, std::string>> btns = {
+                {"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}, {"5", "5"}, {"取消", "0"}
+            };
+            DrawWin2ChoiceBar32(out_base, out_w, out_h, out_pitch,
+                                rx0, bar_y0, rw, bar_h,
+                                scale_factor, w, vga_pal_rgba, rs, gs, bs, btns, true);
+        } else if (show_getstr_bar) {
+            std::vector<std::pair<std::string, std::string>> btns = {{"鍵盤輸入後按 Enter 送出", "\r"}};
+            DrawWin2ChoiceBar32(out_base, out_w, out_h, out_pitch,
+                                rx0, bar_y0, rw, bar_h,
+                                scale_factor, w, vga_pal_rgba, rs, gs, bs, btns, true);
         } else if (show_askc_bar) {
             std::vector<std::pair<std::string, std::string>> btns;
             if (askc_choices == "yn" || askc_choices == "ny" || askc_choices == "YN" || askc_choices == "NY") {
@@ -5531,6 +5752,12 @@ void CompositeAllOverlays32(
     /* Optional Cheats (all OFF by default) */
     WOU_ZH_TickCheats();
 
+    /* Enemy Floating HP Bars & Floating Damage/Heal Popups (strictly clipped to Map Viewport) */
+    WOU_ZH_TickAndDrawCombatHud32(out_base, out_w, out_h, out_pitch,
+                                  sx, sy, scale_factor,
+                                  vga_src_8bpp, vga_w, vga_h, vga_pitch,
+                                  vga_pal_rgba, rs, gs, bs);
+
     /* Ultima VII mouse mode: tick paced action queue & draw drag visual overlay */
     WOU_ZH_TickAndDrawU7Mouse32(out_base, out_w, out_h, out_pitch,
                                 sx, sy, scale_factor, rs, gs, bs);
@@ -5567,6 +5794,7 @@ void WOU_ZH_Init(void) {
     g_rt.hud_labels_enabled = (GetEnvStr("WOU_ZH_HUD_LABELS") != "0");
     g_rt.hover_tooltip_enabled = (GetEnvStr("WOU_ZH_HOVER_TOOLTIP") != "0");
     g_rt.party_hud_enabled = (GetEnvStr("WOU_ZH_PARTY_HUD") != "0");
+    g_rt.combat_hud_enabled = (GetEnvStr("WOU_ZH_COMBAT_HUD") != "0");
     g_rt.disable_ime_on_start = (GetEnvStr("WOU_ZH_DISABLE_IME") != "0");
     {
         std::string cs = GetEnvStr("WOU_ZH_CONTROL_SCHEME");
@@ -6209,6 +6437,29 @@ bool WOU_ZH_OnInstruction(void) {
             }
             return false;
         }
+        if (cur_ip == g_rt.prof.off_CON_gets) {
+            /* OP_GETINT (0xFB) & OP_GETSTR (0xF9) call CON_gets directly without printing
+             * "You say:" first. Append a clean Chinese prompt + cursor so input never looks
+             * invisible or clipped against the end of the NPC's question line. */
+            ClipSnapshot clip = ReadCurrentClip();
+            if (clip.win_idx == 2 && g_rt.win[2].active && !g_rt.win[2].show_cursor) {
+                uint8_t op = DetectActiveTalkInputOp();
+                const char *prompt_zh = (op == 0xFB) ? "數量：" : "輸入：";
+                GlyphMeasurer measurer = g_rt.font.MakeMeasurer(14);
+                CommitResult cr = ValidateAndLayout({{prompt_zh, SpanStyle::Prompt}},
+                                                    WindowInnerWidth2x(2), measurer);
+                if (cr.committed) {
+                    if (!g_rt.win[2].lines.empty() && !g_rt.win[2].lines.back().chars.empty()) {
+                        g_rt.win[2].AppendLines({StyledLine{}}, false);
+                    }
+                    g_rt.win[2].AppendLines(cr.lines, false);
+                }
+                g_rt.win[2].input_echo.clear();
+                g_rt.win[2].show_cursor = true;
+                g_rt.win[2].scroll_offset = 0;
+            }
+            return false;
+        }
         if (cur_ip == g_rt.prof.off_CON_EchoChar) {
             if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0) {
                 ClipSnapshot clip = ReadCurrentClip();
@@ -6255,6 +6506,8 @@ bool WOU_ZH_OnInstruction(void) {
         g_rt.win[1].Clear(); /* Clear prior Party/Inventory labels before ShowPortrait() draws portrait */
         g_rt.win[2].Clear();
         g_rt.win2_pending_prefix.clear();
+        g_rt.win2_active_speaker.clear();
+        g_rt.win2_pending_speaker_tag.clear();
         g_rt.active_run_start = g_rt.active_run_end = 0xFFFF;
         g_rt.active_run_committed = false;
         g_rt.suppress_win2_script = false;
@@ -6324,8 +6577,14 @@ namespace {
 
 void InjectKeywordToGuest(const std::string &en_keyword, const std::string &display_label = "") {
     if (en_keyword.empty()) return;
-    MarkConvTopicAsked(en_keyword);
-    RecordDiscoveredTopic(en_keyword, "");
+    bool has_alpha = false;
+    for (unsigned char c : en_keyword) {
+        if (std::isalpha(c)) { has_alpha = true; break; }
+    }
+    if (has_alpha) {
+        MarkConvTopicAsked(en_keyword);
+        RecordDiscoveredTopic(en_keyword, "");
+    }
     /* Erase any partially typed ASCII characters in CON_gets first */
     size_t erase_n = std::min<size_t>(g_rt.win[2].input_echo.size(), 6);
     for (size_t i = 0; i < erase_n; ++i) {
@@ -7626,6 +7885,577 @@ void WOU_ZH_DrawPartyStatusHud32(
     }
 }
 
+/* ============================================================================
+ * 8C. Enemy Floating HP Bars & Floating Damage/Heal Popups (SE / MD)
+ * ============================================================================ */
+
+bool IsMapTileVisibleInVga(
+    const uint8_t *vga_src_8bpp, Bitu vga_w, Bitu vga_h, Bitu vga_pitch,
+    const uint8_t *vga_pal_rgba, int tile_vx0, int tile_vy0) {
+    if (!vga_src_8bpp || !vga_pal_rgba) return true;
+    static const int kSampleOfs[4] = {3, 6, 10, 13};
+    int bright_hits = 0;
+    for (int sy_o : kSampleOfs) {
+        int vy = tile_vy0 + sy_o;
+        if (vy < 16 || vy > 159) continue;
+        for (int sx_o : kSampleOfs) {
+            int vx = tile_vx0 + sx_o;
+            if (vx < 8 || vx > 167) continue;
+            uint8_t r = 0, g = 0, b = 0;
+            SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba, vx, vy, r, g, b);
+            if (int(r) + int(g) + int(b) >= 24) {
+                if (++bright_hits >= 2) return true;
+            }
+        }
+    }
+    return false;
+}
+
+void DrawOutlinedUtf8TextClipped32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    int center_x, int baseline_y,
+    int clip_x0, int clip_y0, int clip_x1, int clip_y1,
+    int font_px, const char *utf8,
+    uint8_t fg_r, uint8_t fg_g, uint8_t fg_b, uint8_t master_alpha,
+    int outline_px,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    if (!utf8 || !utf8[0] || master_alpha == 0) return;
+    std::vector<uint32_t> cps;
+    if (!DecodeUtf8Strict(utf8, cps) || cps.empty()) return;
+    int total_w = 0;
+    for (uint32_t cp : cps) total_w += g_rt.font.GetGlyph(font_px, cp).advance_px;
+    int start_x = center_x - total_w / 2;
+    if (start_x < clip_x0 + 2) start_x = clip_x0 + 2;
+    if (start_x + total_w > clip_x1 - 2) start_x = std::max(clip_x0 + 2, clip_x1 - 2 - total_w);
+
+    auto draw_pass = [&](int ox, int oy, uint8_t r, uint8_t g, uint8_t b, uint8_t alpha_scale) {
+        int pen_x = start_x + ox;
+        int by = baseline_y + oy;
+        for (uint32_t cp : cps) {
+            const CachedGlyph &cg = g_rt.font.GetGlyph(font_px, cp);
+            if (!cg.valid) continue;
+            int gx0 = pen_x + cg.left;
+            int gy0 = by - cg.top;
+            for (int row = 0; row < cg.height; ++row) {
+                int dy = gy0 + row;
+                if (dy < clip_y0 || dy >= clip_y1 || dy < 0 || dy >= int(out_h)) continue;
+                uint8_t *dst_row = out_base + size_t(dy) * out_pitch;
+                const uint8_t *src_row = cg.alpha.data() + size_t(row) * size_t(cg.width);
+                for (int col = 0; col < cg.width; ++col) {
+                    int dx = gx0 + col;
+                    if (dx < clip_x0 || dx >= clip_x1 || dx < 0 || dx >= int(out_w)) continue;
+                    uint8_t a = src_row[col];
+                    if (a > 0) {
+                        uint8_t eff_a = uint8_t((uint32_t(a) * uint32_t(alpha_scale)) / 255u);
+                        if (eff_a > 0) {
+                            BlendPixel32(dst_row + size_t(dx) * 4, r, g, b, eff_a, rs, gs, bs);
+                        }
+                    }
+                }
+            }
+            pen_x += cg.advance_px;
+        }
+    };
+
+    uint8_t shadow_a = uint8_t((uint32_t(master_alpha) * 235u) / 255u);
+    int o = std::max(1, outline_px);
+    draw_pass(-o,  0, 12, 8, 8, shadow_a);
+    draw_pass( o,  0, 12, 8, 8, shadow_a);
+    draw_pass( 0, -o, 12, 8, 8, shadow_a);
+    draw_pass( 0,  o, 12, 8, 8, shadow_a);
+    draw_pass( o,  o,  8, 6, 6, shadow_a);
+    draw_pass( 0,  0, fg_r, fg_g, fg_b, master_alpha);
+}
+
+void WOU_ZH_TickAndDrawCombatHud32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    const uint8_t *vga_src_8bpp, Bitu vga_w, Bitu vga_h, Bitu vga_pitch,
+    const uint8_t *vga_pal_rgba,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    if (!g_rt.combat_hud_enabled || !g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) {
+        return;
+    }
+
+    int64_t now_ms = U7NowMs();
+    auto &ch = g_rt.combat_hud;
+    const bool is_md = (g_rt.prof.game_id == "md");
+
+    /* Check whether map viewport is actually visible (not title fade / black screen / conversation / full modal) */
+    bool in_conv = (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0);
+    bool win2_blocking = (g_rt.win[2].active && ReadCurrentClip().win_idx == 2);
+    bool ui_blocking = g_rt.esc_menu.IsOpen() || g_rt.cont_modal.open || g_rt.trade_modal.open;
+    bool allow_draw = !in_conv && !win2_blocking && !ui_blocking;
+
+    if (allow_draw) {
+        bool screen_lit = false;
+        static const int kProbeX[3] = {206, 88, 40};
+        static const int kProbeY[3] = {10, 88, 48};
+        for (int k = 0; k < 3; ++k) {
+            uint8_t pr = 0, pg = 0, pb = 0;
+            SampleVgaRgbAtVirtual(vga_src_8bpp, vga_w, vga_h, vga_pitch, vga_pal_rgba,
+                                  kProbeX[k], kProbeY[k], pr, pg, pb);
+            if (int(pr) + int(pg) + int(pb) >= 48) { screen_lit = true; break; }
+        }
+        if (!screen_lit) allow_draw = false;
+    }
+
+    int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+    int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+    int16_t map_z = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ))) & 0x0F;
+    bool in_combat = (g_rt.prof.ds_InCombat != 0 &&
+                      mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InCombat)) != 0);
+
+    int mask = (map_z == 0) ? 0x3FF : 0xFF;
+    int half = (mask + 1) >> 1;
+    auto wrapped_delta = [&](int a, int b) -> int {
+        int d = (a - b) & mask;
+        if (d >= half) d -= (mask + 1);
+        return d;
+    };
+
+    /* Plane switch or sudden teleport / save load -> re-sync silently without bogus popups */
+    if (ch.last_map_z != map_z) {
+        ch.Reset(now_ms + 500);
+        ch.last_map_x = map_x;
+        ch.last_map_y = map_y;
+        ch.last_map_z = map_z;
+    } else if (ch.last_map_x >= 0) {
+        int jx = std::abs(wrapped_delta(map_x, ch.last_map_x));
+        int jy = std::abs(wrapped_delta(map_y, ch.last_map_y));
+        if (jx > 16 || jy > 16) {
+            ch.Reset(now_ms + 500);
+            ch.last_map_z = map_z;
+        }
+    }
+    ch.last_map_x = map_x;
+    ch.last_map_y = map_y;
+
+    /* Cache party membership bitset */
+    bool in_party[256] = {};
+    int party_sz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+    if (party_sz > 16) party_sz = 16;
+    for (int p = 0; p < party_sz; ++p) {
+        uint8_t pn = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + p)));
+        in_party[pn] = true;
+    }
+
+    auto spawn_popup = [&](int16_t wx, int16_t wy, uint8_t wz, int16_t delta,
+                           bool is_party, bool is_kill, const std::string &txt,
+                           uint8_t r, uint8_t g, uint8_t b, int dur_ms) {
+        /* Stagger slightly if another fresh popup was recently spawned on the same tile */
+        int same_cnt = 0;
+        for (const auto &ep : ch.popups) {
+            if (ep.world_z == wz && ep.world_x == wx && ep.world_y == wy &&
+                (now_ms - ep.start_ms) < 420) {
+                same_cnt++;
+            }
+        }
+        RuntimeState::FloatingHpPopup fp;
+        fp.world_x = wx;
+        fp.world_y = wy;
+        fp.world_z = wz;
+        fp.delta = delta;
+        fp.is_party = is_party;
+        fp.is_kill = is_kill;
+        fp.text = txt;
+        fp.r = r;
+        fp.g = g;
+        fp.b = b;
+        fp.start_ms = now_ms;
+        fp.duration_ms = dur_ms;
+        static const int kStagX[4] = {0, 6, -6, 3};
+        fp.stagger_vpx = kStagX[same_cnt & 3];
+        fp.stagger_vpy = same_cnt * 7;
+        if (ch.popups.size() >= 48) ch.popups.erase(ch.popups.begin());
+        ch.popups.push_back(std::move(fp));
+    };
+
+    int start_npc = (is_md && g_rt.prof.ds_GameFlags != 0 &&
+                     (mem_readd(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_GameFlags)) & 0x10u) != 0)
+                        ? 0
+                        : 1;
+
+    /* Determine hovered map tile so hovered enemies always show numeric HP/MaxHP */
+    int hov_wx = -1, hov_wy = -1;
+    if (allow_draw && U7IsInMapView(g_rt.u7.cur_vx, g_rt.u7.cur_vy)) {
+        hov_wx = ((g_rt.u7.cur_vx >> 4) + int(map_x) - 5) & mask;
+        hov_wy = ((g_rt.u7.cur_vy >> 4) + int(map_y) - 5) & mask;
+    }
+
+    struct VisibleBar {
+        uint8_t npc = 0;
+        bool is_party = false;
+        bool is_hostile = false;
+        bool is_hovered = false;
+        uint8_t hp = 0;
+        uint8_t max_hp = 1;
+        uint8_t ghost_hp = 0;
+        int64_t ghost_start_ms = 0;
+        uint8_t nst = 0;
+        uint8_t ost = 0;
+        int svx0 = 0;
+        int svx1 = 0;
+        int svy0 = 0;
+        int svy1 = 0;
+        bool double_h = false;
+    };
+    std::vector<VisibleBar> bars;
+    bars.reserve(24);
+
+    for (int i = start_npc; i < 256; ++i) {
+        auto &tr = ch.npc[i];
+        uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + i * 2)));
+        uint16_t obj_type = shape & 0x3FFu;
+        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + i)));
+        uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + i)));
+        uint8_t hp = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_HitPoints + i)));
+        bool is_party = in_party[i];
+        bool dead = ((nst & 0x10u) != 0);
+        bool on_map = (obj_type != 0 && (ost & 0x18u) == 0 && (ost & 0x02u) == 0);
+
+        PhysPt pos_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + i * 3));
+        uint8_t b0 = mem_readb(pos_pt + 0);
+        uint8_t b1 = mem_readb(pos_pt + 1);
+        uint8_t b2 = mem_readb(pos_pt + 2);
+        int ox = (int(b0) | (int(b1) << 8)) & mask;
+        int oy = ((int(b1) | (int(b2) << 8)) >> 2) & mask;
+        int oz = (b2 >> 4) & 0x0F;
+
+        int dx = wrapped_delta(ox, map_x);
+        int dy = wrapped_delta(oy, map_y);
+        uint8_t tf1 = 0, tf2 = 0;
+        if (on_map && oz == map_z && dx >= -5 && dx <= 6 && dy >= -4 && dy <= 5) {
+            ReadGuestObjTileFlags(int16_t(i), tf1, tf2);
+        }
+        bool double_h = ((tf1 & 0x80u) != 0);
+        bool double_v = ((tf1 & 0x40u) != 0);
+
+        int svx0 = (dx + 5) * 16 - (double_h ? 16 : 0);
+        int svx1 = (dx + 5) * 16 + 16;
+        int svy0 = (dy + 5) * 16 - (double_v ? 16 : 0);
+        int svy1 = (dy + 5) * 16 + 16;
+
+        bool in_view_rect = (on_map && oz == map_z &&
+                             svx1 > 8 && svx0 < 168 && svy1 > 16 && svy0 < 160);
+        bool cur_visible = false;
+        if (in_view_rect && allow_draw) {
+            cur_visible = IsMapTileVisibleInVga(vga_src_8bpp, vga_w, vga_h, vga_pitch,
+                                                vga_pal_rgba, (dx + 5) * 16, (dy + 5) * 16);
+            if (!cur_visible && double_h) {
+                cur_visible = IsMapTileVisibleInVga(vga_src_8bpp, vga_w, vga_h, vga_pitch,
+                                                    vga_pal_rgba, (dx + 4) * 16, (dy + 5) * 16);
+            }
+            if (!cur_visible && double_v) {
+                cur_visible = IsMapTileVisibleInVga(vga_src_8bpp, vga_w, vga_h, vga_pitch,
+                                                    vga_pal_rgba, (dx + 5) * 16, (dy + 4) * 16);
+            }
+        }
+
+        /* ---- Delta & Status Change Detection ---- */
+        if (tr.valid && now_ms >= ch.suppress_until_ms && allow_draw) {
+            bool was_dead = ((tr.last_nst & 0x10u) != 0);
+            bool same_plane = (tr.last_z == uint8_t(map_z));
+            int move_dist = std::abs(wrapped_delta(ox, tr.last_x)) + std::abs(wrapped_delta(oy, tr.last_y));
+
+            if (!was_dead && tr.last_hp > 0 && same_plane &&
+                (dead || hp == 0 || (!on_map && tr.last_visible && (tr.last_nst & 0x20u) != 0 &&
+                                     std::abs(wrapped_delta(tr.last_x, map_x)) <= 5 &&
+                                     std::abs(wrapped_delta(tr.last_y, map_y)) <= 4))) {
+                if (tr.last_visible || cur_visible) {
+                    int dmg = int(tr.last_hp);
+                    int16_t px = on_map ? int16_t(ox) : tr.last_x;
+                    int16_t py = on_map ? int16_t(oy) : tr.last_y;
+                    char buf[32];
+                    if (is_party) {
+                        snprintf(buf, sizeof(buf), "-%d 倒下", dmg);
+                        spawn_popup(px, py, uint8_t(map_z), int16_t(-dmg), true, true,
+                                    buf, 255, 84, 96, 1600);
+                    } else {
+                        snprintf(buf, sizeof(buf), "-%d 擊倒", dmg);
+                        spawn_popup(px, py, uint8_t(map_z), int16_t(-dmg), false, true,
+                                    buf, 255, 214, 78, 1550);
+                    }
+                    tr.ghost_hp = tr.last_hp;
+                    tr.ghost_start_ms = now_ms;
+                    tr.last_hurt_ms = now_ms;
+                }
+            } else if (!was_dead && !dead && on_map && oz == map_z &&
+                       (is_party || tr.last_type == obj_type) && move_dist <= 5) {
+                int delta = int(hp) - int(tr.last_hp);
+                if (delta != 0 && (cur_visible || tr.last_visible)) {
+                    char buf[24];
+                    if (delta < 0) {
+                        snprintf(buf, sizeof(buf), "%d", delta);
+                        uint8_t cr = 255, cg = 88, cb = 72;
+                        if (is_party) {
+                            cr = 255; cg = 76; cb = 112;
+                        } else if (-delta >= 25) {
+                            cr = 255; cg = 204; cb = 64; /* Heavy hit */
+                        }
+                        spawn_popup(int16_t(ox), int16_t(oy), uint8_t(oz), int16_t(delta),
+                                    is_party, false, buf, cr, cg, cb, 1350);
+                        if (now_ms - tr.ghost_start_ms > 500 || tr.ghost_hp < tr.last_hp) {
+                            tr.ghost_hp = tr.last_hp;
+                        }
+                        tr.ghost_start_ms = now_ms;
+                        tr.last_hurt_ms = now_ms;
+                    } else {
+                        snprintf(buf, sizeof(buf), "+%d", delta);
+                        spawn_popup(int16_t(ox), int16_t(oy), uint8_t(oz), int16_t(delta),
+                                    is_party, false, buf, 86, 248, 128, 1300);
+                        tr.last_hurt_ms = now_ms;
+                    }
+                }
+                /* Newly inflicted combat status popups */
+                if (cur_visible) {
+                    if ((nst & 0x08u) && !(tr.last_nst & 0x08u)) {
+                        spawn_popup(int16_t(ox), int16_t(oy), uint8_t(oz), 0, is_party, false,
+                                    "中毒", 118, 244, 126, 1250);
+                    } else if ((nst & 0x04u) && !(tr.last_nst & 0x04u)) {
+                        spawn_popup(int16_t(ox), int16_t(oy), uint8_t(oz), 0, is_party, false,
+                                    "昏睡", 176, 198, 255, 1250);
+                    } else if ((nst & 0x02u) && !(tr.last_nst & 0x02u)) {
+                        spawn_popup(int16_t(ox), int16_t(oy), uint8_t(oz), 0, is_party, false,
+                                    "麻痺", 234, 148, 255, 1250);
+                    }
+                }
+            }
+        }
+
+        /* ---- Update Per-NPC Snapshot ---- */
+        if (!on_map || dead || hp == 0) {
+            if (dead || hp == 0) {
+                tr.valid = true;
+                tr.last_hp = 0;
+                tr.last_nst = nst;
+                tr.last_visible = false;
+            } else {
+                tr.valid = false;
+            }
+            continue;
+        }
+
+        bool same_actor = (tr.valid && !(tr.last_nst & 0x10u) &&
+                           (is_party || tr.last_type == obj_type) &&
+                           tr.last_z == uint8_t(oz) &&
+                           std::abs(wrapped_delta(ox, tr.last_x)) <= 6 &&
+                           std::abs(wrapped_delta(oy, tr.last_y)) <= 6);
+        if (!same_actor) {
+            uint8_t base_max = ComputeNpcDisplayMaxHp(uint8_t(i), is_party, obj_type);
+            tr.peak_hp = uint8_t(std::max<int>(hp, base_max));
+            tr.ghost_hp = hp;
+            tr.ghost_start_ms = 0;
+            tr.last_hurt_ms = 0;
+        } else {
+            if (is_party) {
+                tr.peak_hp = ComputeNpcMaxHp(uint8_t(i));
+            } else if (hp > tr.peak_hp) {
+                tr.peak_hp = hp;
+            }
+            if (tr.peak_hp == 0) tr.peak_hp = std::max<uint8_t>(1, hp);
+        }
+        tr.valid = true;
+        tr.last_hp = hp;
+        tr.last_type = obj_type;
+        tr.last_nst = nst;
+        tr.last_x = int16_t(ox);
+        tr.last_y = int16_t(oy);
+        tr.last_z = uint8_t(oz);
+        tr.last_visible = cur_visible;
+
+        if (!allow_draw || !cur_visible) continue;
+
+        bool is_hostile = ((nst & 0x20u) != 0);
+        bool recently_changed = (tr.last_hurt_ms > 0 && (now_ms - tr.last_hurt_ms) < 2800);
+        bool show_bar = false;
+        if (!is_party && is_hostile) {
+            show_bar = true; /* Always show crisp HP bar on visible hostile enemies */
+        } else if (!is_party && (recently_changed || (in_combat && hp < tr.peak_hp))) {
+            show_bar = true; /* Show bar on damaged neutral NPCs during combat / after hit */
+        } else if (is_party && recently_changed) {
+            show_bar = true; /* Brief 2.8s mini-bar on party member when hit/healed */
+        }
+
+        if (show_bar) {
+            bool hov = (hov_wx >= 0 &&
+                        ((ox == hov_wx && oy == hov_wy) ||
+                         (double_h && ((ox - 1) & mask) == hov_wx && oy == hov_wy) ||
+                         (double_v && ox == hov_wx && ((oy - 1) & mask) == hov_wy) ||
+                         (double_h && double_v && ((ox - 1) & mask) == hov_wx && ((oy - 1) & mask) == hov_wy)));
+            VisibleBar vb;
+            vb.npc = uint8_t(i);
+            vb.is_party = is_party;
+            vb.is_hostile = is_hostile;
+            vb.is_hovered = hov;
+            vb.hp = hp;
+            vb.max_hp = std::max<uint8_t>(1, std::max(tr.peak_hp, hp));
+            vb.ghost_hp = tr.ghost_hp;
+            vb.ghost_start_ms = tr.ghost_start_ms;
+            vb.nst = nst;
+            vb.ost = ost;
+            vb.svx0 = svx0;
+            vb.svx1 = svx1;
+            vb.svy0 = svy0;
+            vb.svy1 = svy1;
+            vb.double_h = double_h;
+            bars.push_back(vb);
+        }
+    }
+
+    /* Prune expired popups even when drawing is paused */
+    ch.popups.erase(
+        std::remove_if(ch.popups.begin(), ch.popups.end(),
+                       [&](const RuntimeState::FloatingHpPopup &p) {
+                           return (now_ms - p.start_ms) >= p.duration_ms || p.world_z != uint8_t(map_z);
+                       }),
+        ch.popups.end());
+
+    if (!allow_draw) return;
+
+    const int vp_x0 = int(8 * sx);
+    const int vp_y0 = int(16 * sy);
+    const int vp_x1 = int(168 * sx);
+    const int vp_y1 = int(160 * sy);
+
+    auto fill_clipped = [&](int x0, int y0, int w, int h,
+                            uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+        int cx0 = std::max(vp_x0, x0);
+        int cy0 = std::max(vp_y0, y0);
+        int cx1 = std::min(vp_x1, x0 + w);
+        int cy1 = std::min(vp_y1, y0 + h);
+        if (cx0 < cx1 && cy0 < cy1) {
+            if (a >= 255) {
+                FillRect32(out_base, out_w, out_h, out_pitch, cx0, cy0, cx1 - cx0, cy1 - cy0, r, g, b, rs, gs, bs);
+            } else {
+                FillRectAlpha32(out_base, out_w, out_h, out_pitch, cx0, cy0, cx1 - cx0, cy1 - cy0, r, g, b, a, rs, gs, bs);
+            }
+        }
+    };
+
+    /* ---- 1. Draw Enemy / Active Combat Floating HP Bars ---- */
+    int hp_num_fpx = std::max(9, 4 * scale_factor);
+    for (const auto &vb : bars) {
+        int bar_vw = vb.double_h ? 24 : 15;
+        int bar_vh = vb.is_party ? 2 : 3;
+        int cx_v = (vb.svx0 + vb.svx1) / 2;
+        int bx_v = cx_v - bar_vw / 2;
+        if (bx_v < 9) bx_v = 9;
+        if (bx_v + bar_vw > 167) bx_v = 167 - bar_vw;
+
+        int by_v = vb.svy0 - 4;
+        if (by_v < 17) by_v = std::min(156, vb.svy1 - bar_vh - 1);
+
+        int bx0 = int(bx_v * sx);
+        int by0 = int(by_v * sy);
+        int bw  = std::max(14, int(bar_vw * sx));
+        int bh  = std::max(4, int(bar_vh * sy));
+
+        /* Frame & dark backdrop */
+        uint8_t bd_r = vb.is_party ? 40 : (vb.is_hostile ? 168 : 152);
+        uint8_t bd_g = vb.is_party ? 104 : (vb.is_hostile ? 48 : 118);
+        uint8_t bd_b = vb.is_party ? 54 : (vb.is_hostile ? 44 : 44);
+        if (vb.nst & 0x08u) { bd_r = 72; bd_g = 192; bd_b = 82; } /* Poisoned rim */
+        fill_clipped(bx0 - 1, by0 - 1, bw + 2, bh + 2, 12, 8, 8, 220);
+        fill_clipped(bx0, by0, bw, bh, 32, 20, 20, 232);
+
+        int inner_w = std::max(1, bw - 2);
+        int inner_h = std::max(2, bh - 2);
+
+        /* Trailing ghost damage bar (smoothly drains over 460ms) */
+        if (vb.ghost_hp > vb.hp && vb.ghost_start_ms > 0) {
+            int64_t dt = now_ms - vb.ghost_start_ms;
+            if (dt < 460) {
+                double frac = 1.0 - double(dt) / 460.0;
+                double cur_ghost = double(vb.hp) + double(vb.ghost_hp - vb.hp) * frac;
+                int gw = int(std::round(double(inner_w) * std::min<double>(cur_ghost, vb.max_hp) / double(vb.max_hp)));
+                if (gw > 0) {
+                    fill_clipped(bx0 + 1, by0 + 1, gw, inner_h, 255, 224, 146, 240);
+                }
+            }
+        }
+
+        /* Main HP fill */
+        int pct = (int(vb.hp) * 100) / int(vb.max_hp);
+        int fw = (inner_w * std::min<int>(vb.hp, vb.max_hp)) / int(vb.max_hp);
+        if (vb.hp > 0 && fw < 2) fw = 2;
+        uint8_t fr = 216, fg = 48, fb = 46;
+        if (vb.is_party) {
+            fr = (pct >= 60) ? 56 : ((pct >= 30) ? 232 : 220);
+            fg = (pct >= 60) ? 196 : ((pct >= 30) ? 174 : 62);
+            fb = (pct >= 60) ? 84 : ((pct >= 30) ? 46 : 56);
+        } else if (vb.is_hostile) {
+            if (pct <= 30) { fr = 248; fg = 92; fb = 38; }
+            else { fr = 218; fg = 48; fb = 46; }
+        } else {
+            fr = 228; fg = 178; fb = 56;
+        }
+        if (fw > 0) {
+            fill_clipped(bx0 + 1, by0 + 1, fw, inner_h, fr, fg, fb, 255);
+            if (inner_h >= 4) {
+                fill_clipped(bx0 + 1, by0 + 1, fw, 1,
+                             uint8_t(std::min(255, int(fr) + 46)),
+                             uint8_t(std::min(255, int(fg) + 48)),
+                             uint8_t(std::min(255, int(fb) + 40)), 255);
+            }
+        }
+        /* Crisp 1px top/bottom/side rim */
+        fill_clipped(bx0, by0, bw, 1, bd_r, bd_g, bd_b, 210);
+        fill_clipped(bx0, by0 + bh - 1, bw, 1, bd_r, bd_g, bd_b, 210);
+        fill_clipped(bx0, by0, 1, bh, bd_r, bd_g, bd_b, 210);
+        fill_clipped(bx0 + bw - 1, by0, 1, bh, bd_r, bd_g, bd_b, 210);
+
+        /* Numeric HP readout right above bar when enemy is damaged, hovered, or in active combat */
+        bool show_num = (!vb.is_party && (vb.hp < vb.max_hp || vb.is_hovered || in_combat));
+        if (show_num) {
+            char hp_txt[24];
+            snprintf(hp_txt, sizeof(hp_txt), "%d/%d", int(vb.hp), int(vb.max_hp));
+            int num_base_y = by0 - std::max(2, scale_factor / 2);
+            if (num_base_y - hp_num_fpx < vp_y0 + 1) {
+                num_base_y = by0 + bh + hp_num_fpx;
+            }
+            uint8_t tr_c = (pct <= 30) ? 255 : 252;
+            uint8_t tg_c = (pct <= 30) ? 186 : 238;
+            uint8_t tb_c = (pct <= 30) ? 148 : 226;
+            DrawOutlinedUtf8TextClipped32(
+                out_base, out_w, out_h, out_pitch,
+                bx0 + bw / 2, num_base_y,
+                vp_x0, vp_y0, vp_x1, vp_y1,
+                hp_num_fpx, hp_txt, tr_c, tg_c, tb_c, 245,
+                std::max(1, scale_factor / 3), rs, gs, bs);
+        }
+    }
+
+    /* ---- 2. Draw Floating Damage / Heal / Status Popups ---- */
+    int pop_fpx = std::max(12, 6 * scale_factor);
+    int kill_fpx = std::max(13, 6 * scale_factor + scale_factor);
+    for (const auto &fp : ch.popups) {
+        int64_t elapsed = now_ms - fp.start_ms;
+        if (elapsed < 0 || elapsed >= fp.duration_ms) continue;
+        int dx = wrapped_delta(fp.world_x, map_x);
+        int dy = wrapped_delta(fp.world_y, map_y);
+        if (dx < -6 || dx > 6 || dy < -5 || dy > 5) continue;
+
+        double t = double(elapsed) / double(fp.duration_ms);
+        double ease = 1.0 - (1.0 - t) * (1.0 - t); /* Smooth ease-out rise */
+        double rise_vpx = 20.0 * ease;
+        uint8_t alpha = (t < 0.65) ? 255 : uint8_t(std::max(0.0, 255.0 * (1.0 - (t - 0.65) / 0.35)));
+        if (alpha == 0) continue;
+
+        int cx = int(((dx + 5) * 16 + 8 + fp.stagger_vpx) * sx);
+        int by = int(((dy + 5) * 16 + 2 - fp.stagger_vpy - rise_vpx) * sy);
+        int use_fpx = fp.is_kill ? kill_fpx : pop_fpx;
+
+        DrawOutlinedUtf8TextClipped32(
+            out_base, out_w, out_h, out_pitch,
+            cx, by,
+            vp_x0, vp_y0, vp_x1, vp_y1,
+            use_fpx, fp.text.c_str(),
+            fp.r, fp.g, fp.b, alpha,
+            std::max(1, scale_factor / 2), rs, gs, bs);
+    }
+}
+
 int PickEquipSlotAtVirtual(int vx, int vy) {
     if (vx >= 208 && vx < 224 && vy >= 16 && vy < 32) return 0; /* head */
     if (vx >= 184 && vx < 200 && vy >= 24 && vy < 72) return ((vy - 24) >> 4) + 1; /* 1=neck, 2=RH, 3=Rring */
@@ -7867,9 +8697,15 @@ void WOU_ZH_DrawHoverTooltip32(
                         sub = b;
                         accent_r = 128; accent_g = 224; accent_b = 148;
                     } else if (nst & 0x20) {
+                        uint16_t ot = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj * 2))) & 0x3FFu;
+                        uint8_t emax = ComputeNpcDisplayMaxHp(uint8_t(obj), false, ot);
+                        if (g_rt.combat_hud.npc[obj].valid && g_rt.combat_hud.npc[obj].peak_hp > emax) {
+                            emax = g_rt.combat_hud.npc[obj].peak_hp;
+                        }
+                        if (hp > emax) emax = hp;
                         char b[64];
-                        snprintf(b, sizeof(b), "敵對 · HP %d%s%s",
-                                 int(hp), st.label ? " · " : "", st.label ? st.label : "");
+                        snprintf(b, sizeof(b), "敵對 · HP %d/%d%s%s",
+                                 int(hp), int(emax), st.label ? " · " : "", st.label ? st.label : "");
                         sub = b;
                         accent_r = 242; accent_g = 112; accent_b = 98;
                     } else {
@@ -8044,6 +8880,18 @@ void PartyTradeShowToast(const std::string &msg, int frames = 135) {
     g_rt.trade_modal.toast_frames = frames;
 }
 
+void ClosePartyTradeModal() {
+    bool was_dirty = g_rt.trade_modal.dirty;
+    g_rt.trade_modal.Close();
+    if (was_dirty) TriggerGuestStatusRefresh();
+}
+
+void CloseContainerModal() {
+    bool was_dirty = g_rt.cont_modal.dirty;
+    g_rt.cont_modal.Close();
+    if (was_dirty) TriggerGuestStatusRefresh();
+}
+
 bool OpenPartyTradeModal(int preferred_left = -1, int preferred_right = -1) {
     if (g_rt.dgroup_seg == 0) return false;
     if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InCombat)) != 0) {
@@ -8118,6 +8966,7 @@ bool PartyTradeTransferItem(int16_t item_obj, bool left_to_right) {
     if (dnm.empty()) dnm = "夥伴";
 
     if (RelinkItemIntoOwner(item_obj, src_npc, dst_npc, 0x10 /* INVEN */)) {
+        tm.dirty = true;
         PartyTradeShowToast("✓ 已將「" + inm + "」移交給 " + dnm);
         return true;
     }
@@ -8129,7 +8978,7 @@ void PartyTradeActivateAction(int action_id) {
     auto &tm = g_rt.trade_modal;
     if (!tm.open) return;
     if (action_id == 5000) {
-        tm.Close();
+        ClosePartyTradeModal();
         return;
     }
     if (action_id == 5001) { /* Swap Left <-> Right */
@@ -8178,10 +9027,12 @@ void OpenContainerModal(int16_t container_obj, bool is_map_container) {
     if (IsContainerStrictlyLocked(container_obj)) return;
     /* If the lid is closed but unlocked (frame == 1), flip lid open (frame -> 0) cleanly
      * WITHOUT calling SearchObj() so contents stay neatly inside the container! */
+    bool lid_flipped = false;
     if (IsContainerClosedUnlocked(container_obj)) {
         PhysPt sh_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + container_obj * 2));
         uint16_t typ = mem_readw(sh_pt) & 0x3FFu;
         mem_writew(sh_pt, typ); /* frame = 0 (open lid) */
+        lid_flipped = true;
         if (!is_map_container && g_rt.prof.ds_StatusDirty != 0) {
             mem_writeb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDirty), 1);
         }
@@ -8190,6 +9041,7 @@ void OpenContainerModal(int16_t container_obj, bool is_map_container) {
     auto &cm = g_rt.cont_modal;
     cm.Close();
     cm.open = true;
+    cm.dirty = (lid_flipped && !is_map_container);
     cm.container_obj = container_obj;
     cm.is_map_container = is_map_container;
     if (is_map_container) {
@@ -8238,66 +9090,49 @@ bool ContainerTakeItem(int16_t item_obj) {
     }
     int str_v = int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_STREN + rec_npc))));
     int cur_w = ComputeActorWeightTenths(rec_npc);
-    int item_w = GetGuestObjWeightTenths(item_obj);
+    int item_w = GetSubtreeWeightTenths(item_obj);
     if (cm.is_map_container && cur_w + item_w > str_v * 20) {
         ContainerShowToast("負重不足，無法拿取（可切換其他隊員）");
         cm.take_all_active = false;
         return false;
     }
     auto rec_inv = CollectDirectChildren(rec_npc, true);
-    bool can_stack = false;
-    if (IsStackableObjType(item_typ) && g_rt.prof.ds_Amount != 0) {
-        int iq = int(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + item_obj * 2))) & 0xFFu);
-        if (iq <= 0) iq = 1;
-        for (int16_t ex : rec_inv) {
-            uint16_t et = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + ex * 2))) & 0x3FFu;
-            int eq = int(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + ex * 2))) & 0xFFu);
-            if (et == item_typ && eq + iq < 0x90) { can_stack = true; break; }
-        }
-    }
-    if (!can_stack && rec_inv.size() >= 16) {
+    if (rec_inv.size() >= 16) {
         ContainerShowToast("該隊員背包已滿（最多 16 格）");
         cm.take_all_active = false;
         return false;
     }
 
+    if (cm.is_map_container) {
+        int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+        int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+        int16_t map_z = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
+        if (int(map_z) != cm.cont_wz) {
+            CloseContainerModal();
+            return false;
+        }
+        int dx = U7WrappedDelta(cm.cont_wx, int(map_x));
+        int dy = U7WrappedDelta(cm.cont_wy, int(map_y));
+        if (std::max(std::abs(dx), std::abs(dy)) > 1) {
+            ContainerShowToast("距離容器過遠，請先靠近");
+            cm.take_all_active = false;
+            return false;
+        }
+    }
+
     std::string nm = LookupObjDisplayNameZh(item_obj);
     if (nm.empty()) nm = "物品";
 
-    if (!cm.is_map_container) {
-        /* Inventory container -> direct atomic relink to recipient's backpack */
-        if (RelinkItemIntoOwner(item_obj, cm.container_obj, rec_npc, 0x10 /* INVEN */)) {
-            ContainerShowToast("✓ 已取出：" + nm);
-            return true;
-        }
-        return false;
+    /* Direct atomic relink into recipient's backpack (no floor pop, no Solo-Mode camera jump,
+     * no orphaned items on map, instant Take-All, 100% Link[] / save-format fidelity!) */
+    if (RelinkItemIntoOwner(item_obj, cm.container_obj, rec_npc, 0x10 /* INVEN */)) {
+        cm.dirty = true;
+        ContainerShowToast(cm.is_map_container ? ("✓ 已拿取：" + nm) : ("✓ 已取出：" + nm));
+        return true;
     }
-
-    /* Map container -> verify reach <= 1, pop ONLY this 1 item onto map square top, run native CmdGet! */
-    int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
-    int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
-    int16_t map_z = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
-    if (int(map_z) != cm.cont_wz) {
-        cm.Close();
-        return false;
-    }
-    int dx = U7WrappedDelta(cm.cont_wx, int(map_x));
-    int dy = U7WrappedDelta(cm.cont_wy, int(map_y));
-    if (std::max(std::abs(dx), std::abs(dy)) > 1) {
-        ContainerShowToast("距離容器過遠，請先靠近");
-        cm.take_all_active = false;
-        return false;
-    }
-    if (!PopSingleChildToMapTop(cm.container_obj, item_obj)) {
-        ContainerShowToast("無法取出此物品");
-        cm.take_all_active = false;
-        return false;
-    }
-    int cvx = std::max(12, std::min(162, (dx + 5) * 16 + 8));
-    int cvy = std::max(20, std::min(154, (dy + 5) * 16 + 8));
-    U7StartMapGetForMember(cvx, cvy, mem_idx);
-    ContainerShowToast("✓ 拿取：" + nm);
-    return true;
+    ContainerShowToast("無法取出此物品");
+    cm.take_all_active = false;
+    return false;
 }
 
 bool ContainerDepositItem(int16_t item_obj) {
@@ -8332,6 +9167,7 @@ bool ContainerDepositItem(int16_t item_obj) {
     std::string nm = LookupObjDisplayNameZh(item_obj);
     if (nm.empty()) nm = "物品";
     if (RelinkItemIntoOwner(item_obj, src_npc, cm.container_obj, 0x08 /* CONTAINED */)) {
+        cm.dirty = true;
         ContainerShowToast("✓ 已存入：" + nm);
         return true;
     }
@@ -8343,7 +9179,7 @@ void ContainerModalActivateAction(int action_id) {
     auto &cm = g_rt.cont_modal;
     if (!cm.open) return;
     if (action_id == 900) {
-        cm.Close();
+        CloseContainerModal();
         return;
     }
     if (action_id >= 910 && action_id < 918) {
@@ -8813,7 +9649,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
                     ContainerShowToast("✓ 已拿取容器內所有物品");
                 } else {
                     if (ContainerTakeItem(next_item)) {
-                        cm.take_all_cooldown = cm.is_map_container ? 6 : 1;
+                        cm.take_all_cooldown = 1;
                     } else {
                         cm.take_all_active = false;
                     }
@@ -9362,16 +10198,16 @@ void EscMenuShowToast(const std::string &msg, int frames = 150) {
 }
 
 int EscMenuSettingsRowCount() {
-    return (g_rt.prof.game_id == "md") ? 12 : 11;
+    return (g_rt.prof.game_id == "md") ? 13 : 12;
 }
 
 int EscMenuSettingsActionAt(int row) {
     if (g_rt.prof.game_id == "md") {
-        static const int kMdActs[12] = {300, 301, 302, 310, 303, 304, 305, 306, 307, 308, 309, 399};
-        return (row >= 0 && row < 12) ? kMdActs[row] : 399;
+        static const int kMdActs[13] = {300, 301, 302, 310, 303, 304, 305, 306, 307, 308, 309, 311, 399};
+        return (row >= 0 && row < 13) ? kMdActs[row] : 399;
     } else {
-        static const int kSeActs[11] = {300, 302, 310, 303, 304, 305, 306, 307, 308, 309, 399};
-        return (row >= 0 && row < 11) ? kSeActs[row] : 399;
+        static const int kSeActs[12] = {300, 302, 310, 303, 304, 305, 306, 307, 308, 309, 311, 399};
+        return (row >= 0 && row < 12) ? kSeActs[row] : 399;
     }
 }
 
@@ -9546,6 +10382,7 @@ void EscMenuActivateAction(int action_id) {
             }
             g_rt.hud_toast_msg = "✓ 已讀取" + SlotDisplayTitle(sid);
             g_rt.hud_toast_frames = 160;
+            g_rt.combat_hud.Reset(U7NowMs() + 1200);
             EscMenuCloseToGame();
             em.cmd_stage = RuntimeState::EscCmdStage::SendLoadKey;
             em.cmd_quit_after_save = false;
@@ -9638,6 +10475,10 @@ void EscMenuActivateAction(int action_id) {
         case 310: /* Left-Click Floating Context Menu toggle */
             g_rt.context_menu_enabled = !g_rt.context_menu_enabled;
             g_rt.ctx_menu.Close();
+            break;
+        case 311: /* Enemy Floating HP Bars & Damage/Heal Popups toggle */
+            g_rt.combat_hud_enabled = !g_rt.combat_hud_enabled;
+            g_rt.combat_hud.Reset(U7NowMs() + 300);
             break;
         case 399:
             em.page = RuntimeState::EscMenuPage::Main;
@@ -11118,11 +11959,14 @@ void WOU_ZH_TickAndDrawEscMenu32(
         srows.push_back({"隊伍血條與狀態 HUD",
                          g_rt.party_hud_enabled ? "開啟" : "關閉",
                          g_rt.party_hud_enabled, false, 309});
+        srows.push_back({"敵人血條與傷害跳字",
+                         g_rt.combat_hud_enabled ? "開啟" : "關閉",
+                         g_rt.combat_hud_enabled, false, 311});
         srows.push_back({"返回主選單", "", false, false, 399});
 
-        int row_step = is_md ? 12 : 13;
-        int row_h = is_md ? 10 : 11;
-        int start_y = 26;
+        int row_step = is_md ? 11 : 12;
+        int row_h = is_md ? 9 : 10;
+        int start_y = 24;
         int fpx = std::max(10, 5 * scale_factor + scale_factor / 2);
         int bpx = std::max(9,  5 * scale_factor);
         for (size_t i = 0; i < srows.size(); ++i) {
@@ -11355,7 +12199,7 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
         if (!is_down) return true;
         g_rt.esc_menu.swallow_mouse_up = true;
         if (sdl_btn == 3 /* SDL_BUTTON_RIGHT */) {
-            g_rt.trade_modal.Close();
+            ClosePartyTradeModal();
         } else if (sdl_btn == 1 /* SDL_BUTTON_LEFT */) {
             bool hit = false;
             for (const auto &hb : g_rt.trade_modal.hitboxes) {
@@ -11367,7 +12211,7 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
             }
             if (!hit && (sx < g_rt.trade_modal.panel_x0 || sx >= g_rt.trade_modal.panel_x1 ||
                          sy < g_rt.trade_modal.panel_y0 || sy >= g_rt.trade_modal.panel_y1)) {
-                g_rt.trade_modal.Close();
+                ClosePartyTradeModal();
             }
         }
         return true;
@@ -11378,7 +12222,7 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
         if (!is_down) return true;
         g_rt.esc_menu.swallow_mouse_up = true;
         if (sdl_btn == 3 /* SDL_BUTTON_RIGHT */) {
-            g_rt.cont_modal.Close();
+            CloseContainerModal();
         } else if (sdl_btn == 1 /* SDL_BUTTON_LEFT */) {
             bool hit = false;
             for (const auto &hb : g_rt.cont_modal.hitboxes) {
@@ -11390,7 +12234,7 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
             }
             if (!hit && (sx < g_rt.cont_modal.panel_x0 || sx >= g_rt.cont_modal.panel_x1 ||
                          sy < g_rt.cont_modal.panel_y0 || sy >= g_rt.cont_modal.panel_y1)) {
-                g_rt.cont_modal.Close();
+                CloseContainerModal();
             }
         }
         return true;
@@ -11577,7 +12421,8 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
                         if (!hs.en_keyword.empty()) {
                             unsigned char c = static_cast<unsigned char>(hs.en_keyword[0]);
                             if (c >= 'a' && c <= 'z') c = static_cast<unsigned char>(c - 'a' + 'A');
-                            BIOS_AddKeyToBuffer(c == ' ' ? 0x3920 : uint16_t(c));
+                            uint16_t key = (c == '\r') ? 0x1C0D : ((c == ' ') ? 0x3920 : uint16_t(c));
+                            BIOS_AddKeyToBuffer(key);
                         }
                         return true;
                     }
@@ -11717,7 +12562,7 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
     }
     if (g_wou_zh_hooks_active && !g_rt.is_launcher && g_rt.trade_modal.open) {
         if (sdl_sym == 27 /* Esc */ || sdl_sym == 'i' || sdl_sym == 'I') {
-            g_rt.trade_modal.Close();
+            ClosePartyTradeModal();
         } else if (sdl_sym == 9 /* Tab */) {
             PartyTradeActivateAction(5001); /* Swap Left <-> Right */
         }
@@ -11725,7 +12570,7 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
     }
     if (g_wou_zh_hooks_active && !g_rt.is_launcher && g_rt.cont_modal.open) {
         if (sdl_sym == 27 /* Esc */) {
-            g_rt.cont_modal.Close();
+            CloseContainerModal();
         } else if (sdl_sym == 'a' || sdl_sym == 'A') {
             ContainerModalActivateAction(950);
         } else if (sdl_sym >= '1' && sdl_sym <= '8') {

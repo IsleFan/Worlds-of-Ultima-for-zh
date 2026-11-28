@@ -790,6 +790,8 @@ struct RuntimeState {
         int16_t inven_action_obj = -1;         /* Target object handle in InvenSlotObj[] or Equipment[] */
         bool inven_action_is_equip = false;    /* true = Equipment[0..7], false = InvenSlotObj[0..15] */
         int inven_action_cmd = 0;              /* 3=Use, 6=Look, 8=Equip/Unequip, 9=Drop */
+        int16_t equip_feedback_obj = -1;       /* >= 0x100: show in-modal Equip/Unequip toast after click */
+        bool equip_feedback_was_eq = false;
     };
     struct U7MouseState {
         bool rmb_moving = false;
@@ -1030,6 +1032,26 @@ struct RuntimeState {
     uint8_t prev_select_mode = 0;
     uint32_t aim_pulse_tick = 0;
 
+    /* Native Windows XInput Gamepad + Right-Stick Virtual Cursor state */
+    struct GamepadState {
+        bool connected = false;
+        bool mode_active = false;   /* True after gamepad input; auto-hides on real kbd/mouse */
+        bool in_dispatch = false;   /* Re-entrancy guard during synthetic dispatch */
+        uint16_t prev_buttons = 0;
+        bool prev_lt = false;
+        bool prev_rt = false;
+        int prev_dir8 = -1;
+        int prev_nav_dir = -1;
+        int64_t dir_repeat_ms = 0;
+        int64_t nav_repeat_ms = 0;
+        int64_t rscroll_ms = 0;
+        int64_t last_poll_ms = 0;
+        double vcur_fx = 320.0;
+        double vcur_fy = 200.0;
+        int vcur_vis_frames = 0;
+        int active_slot = -1;
+    } gamepad;
+
     uint16_t active_psp = 0;
     uint16_t load_seg = 0;
     uint16_t dgroup_seg = 0;
@@ -1193,6 +1215,13 @@ struct RuntimeState {
         win2_focus_pin_bye = false;
         prev_select_mode = 0;
         aim_pulse_tick = 0;
+        gamepad.prev_buttons = 0;
+        gamepad.prev_lt = false;
+        gamepad.prev_rt = false;
+        gamepad.prev_dir8 = -1;
+        gamepad.prev_nav_dir = -1;
+        gamepad.vcur_vis_frames = 0;
+        gamepad.in_dispatch = false;
         party_modal.Close();
         conv_asked_stems.clear();
         topic_bar_page = 0;
@@ -1849,8 +1878,9 @@ bool IsWeightPer10ObjType(uint16_t typ) {
         for (uint16_t t : kMdW10) if (t == typ) return true;
         return false;
     } else {
-        static const uint16_t kSeW10[21] = {
-            0x24,0x2d,0x29,0x36,0x37,0x38,0x48,0x46,0x49,0x4a,0x66,0x67,0x68,0x69,0x6c,0x6d,0x6e,0xd2,0x84,0x2c,0x85
+        /* Exact SE status.c WeightPer10Types[17] (C_0E13_057F) */
+        static const uint16_t kSeW10[17] = {
+            0x29,0x36,0x37,0x38,0x47,0x40,0x49,0x4a,0x7b,0x81,0x82,0x86,0xbf,0x45,0x78,0x48,0x30
         };
         for (uint16_t t : kSeW10) if (t == typ) return true;
         return false;
@@ -1866,8 +1896,10 @@ bool IsPushableObjType(uint16_t typ) {
 
 bool IsEquipableObjType(uint16_t typ) {
     if (g_rt.prof.game_id == "md") {
-        if ((typ >= 1 && typ <= 0x17) || (typ >= 0x19 && typ <= 0x1e) ||
-            (typ >= 0x21 && typ <= 0x27) || typ == 0xea || typ == 0x5a) return true;
+        /* Exact MD objtype.c STAT_GetEquipSlot (C_100B_02C0) */
+        if ((typ >= 1 && typ <= 0x0f) || (typ >= 0x11 && typ <= 0x17) ||
+            (typ >= 0x19 && typ <= 0x1e) || (typ >= 0x21 && typ <= 0x27) ||
+            typ == 0xea || typ == 0x5a) return true;
         static const uint16_t kMdHand[] = {
             0x2b,0x2c,0x2d,0x2e,0x2f,0x30,0x34,0x41,0x42,0x43,0x44,0x45,0x46,0x47,0x48,0x191,
             0xf0,0xf1,0x139,0xa2,0xa1,0x28,
@@ -1877,10 +1909,21 @@ bool IsEquipableObjType(uint16_t typ) {
         for (uint16_t t : kMdHand) if (t == typ) return true;
         return false;
     } else {
-        if (typ >= 1 && typ <= 0x2b) return true;
-        if (typ == 0x2d || typ == 0x2e || typ == 0x39 || typ == 0x3a || typ == 0x45 ||
-            typ == 0x46 || typ == 0x47 || typ == 0x48 || typ == 0x49 || typ == 0x4a ||
-            typ == 0xd0 || typ == 0xd1) return true;
+        /* Exact SE status.c STAT_GetEquipSlot (C_0E13_04C3) + OneHandedTypes[22] */
+        static const uint16_t kSeEquip[] = {
+            /* Neck (1) */
+            0x54,0x55,0x87,
+            /* Chest (4) */
+            0x07,0x08,0x09,
+            /* Two-handed (8) */
+            0x1f,0x20,0x22,0x28,0x32,0x5e,0x76,0x80,0x83,0xaf,0xd4,
+            /* Left hand (5) */
+            0x02,0x0d,0x0e,0x0f,0x43,
+            /* Right hand (2, OneHandedTypes[22], incl. 0x2c knife!) */
+            0x01,0x18,0x19,0x1a,0x1b,0x1c,0x1d,0x21,0x25,0x27,0x2c,0x34,0x77,0x89,0xb1,0xd0,
+            0xce,0xf0,0x15,0x8a,0xd1,0xf1
+        };
+        for (uint16_t t : kSeEquip) if (t == typ) return true;
         return false;
     }
 }
@@ -2202,15 +2245,18 @@ void TurnActiveActorToward(int dir) {
     bool is_humanoid = is_md ? (typ >= 0x156u && typ <= 0x166u)
                              : ((typ >= 0x136u && typ <= 0x146u) || typ == 0x12Du);
     if (is_humanoid) {
-        int dir_fram = int((frm >> 2) & 3u);
+        int cur_dir_fram = int((frm >> 2) & 3u);
+        int dir_fram = cur_dir_fram;
         if ((dir & 1) == 0) {
             dir_fram = (dir >> 1) & 3;
         } else if ((((dir >> 1) - dir_fram + 1) & 3) > 1) {
             dir_fram = (dir_fram + 2) & 3;
         }
-        int sub_frm = ((frm & 3u) == 3u) ? 3 : 1; /* keep sitting if seated, else crisp standing pose */
-        uint16_t new_frm = uint16_t((dir_fram << 2) | sub_frm);
-        if (new_frm != frm) {
+        /* Only change sprite frame when actually turning to a new cardinal facing!
+         * Never clobber DOS's live walk-stride sub-frame (0/1/2) while walking in the same direction. */
+        if (dir_fram != cur_dir_fram) {
+            int sub_frm = ((frm & 3u) == 3u) ? 3 : 1; /* keep sitting if seated, else crisp standing pose */
+            uint16_t new_frm = uint16_t((dir_fram << 2) | sub_frm);
             mem_writew(sh_pt, uint16_t(typ | (new_frm << 10)));
             if (g_rt.prof.ds_VisibilityDirty != 0) {
                 mem_writew(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_VisibilityDirty), 1);
@@ -5133,6 +5179,12 @@ void WOU_ZH_TickAndDrawEscMenu32(
     double sx, double sy, int scale_factor,
     unsigned int rs, unsigned int gs, unsigned int bs);
 
+void WOU_ZH_TickGamepad();
+void WOU_ZH_DrawGamepadHudBar32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    unsigned int rs, unsigned int gs, unsigned int bs);
+
 void WOU_ZH_TickCheats(void) {
     if (!g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) return;
     if (g_rt.prof.ds_PartySize == 0) return;
@@ -5229,6 +5281,7 @@ void CompositeAllOverlays32(
 
     g_rt.last_out_w = int(out_w);
     g_rt.last_out_h = int(out_h);
+    WOU_ZH_TickGamepad();
     g_rt.win2_hotspots.clear();
 
     double sx = double(out_w) / 320.0;
@@ -5788,9 +5841,9 @@ void CompositeAllOverlays32(
             if (bar_kind != g_rt.win2_focus_bar_kind || cur_tpc != g_rt.win2_focus_pc) {
                 g_rt.win2_focus_bar_kind = bar_kind;
                 g_rt.win2_focus_pc = cur_tpc;
-                /* Auto-focus first chip on Y/N or single-digit choice bars so Enter works right away;
-                 * keep unified/getint unfocused until Left/Right so normal typing & empty-Enter stay unchanged. */
-                g_rt.win2_focus_idx = (bar_kind == 3 || bar_kind == 4) ? 0 : -1;
+                /* Auto-focus first chip on Y/N or single-digit choice bars (and on unified bar in gamepad mode)
+                 * so pressing A/Enter works right away without extra navigation. */
+                g_rt.win2_focus_idx = (bar_kind == 3 || bar_kind == 4 || (bar_kind == 1 && g_rt.gamepad.mode_active)) ? 0 : -1;
             }
             g_rt.win2_focus_pin_bye = (show_unified_bar && pin_bye);
         }
@@ -5997,9 +6050,14 @@ void CompositeAllOverlays32(
     WOU_ZH_TickAndDrawEscMenu32(out_base, out_w, out_h, out_pitch,
                                 sx, sy, scale_factor, rs, gs, bs);
 
-    /* Always render a crisp high-res pointer cursor above our opaque modals & context menus
-     * (DOSBox-X hides the OS cursor while the game's DOS software cursor sits underneath). */
-    if ((g_rt.esc_menu.IsOpen() || g_rt.trade_modal.open || g_rt.cont_modal.open || g_rt.party_modal.open || g_rt.ctx_menu.open) &&
+    /* Dynamic Gamepad Prompt Bar (auto-shown on XInput activity, auto-hidden on mouse/kbd) */
+    WOU_ZH_DrawGamepadHudBar32(out_base, out_w, out_h, out_pitch,
+                               sx, sy, scale_factor, rs, gs, bs);
+
+    /* Always render a crisp high-res pointer cursor above our opaque modals & context menus,
+     * OR when the gamepad right-stick virtual mouse cursor is active. */
+    if ((g_rt.esc_menu.IsOpen() || g_rt.trade_modal.open || g_rt.cont_modal.open || g_rt.party_modal.open || g_rt.ctx_menu.open ||
+         g_rt.gamepad.vcur_vis_frames > 0) &&
         g_rt.mouse_surf_x >= 0 && g_rt.mouse_surf_y >= 0 &&
         g_rt.mouse_surf_x < int(out_w) && g_rt.mouse_surf_y < int(out_h)) {
         static const char *kArrow[18] = {
@@ -6923,6 +6981,10 @@ void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h) {
     if (!g_wou_zh_hooks_active || surf_w <= 0 || surf_h <= 0) return;
     int cx = std::max(0, std::min(surf_w - 1, win_x));
     int cy = std::max(0, std::min(surf_h - 1, win_y));
+    if (!g_rt.gamepad.in_dispatch) {
+        g_rt.gamepad.mode_active = false;
+        g_rt.gamepad.vcur_vis_frames = 0;
+    }
     g_rt.mouse_surf_x = (cx * g_rt.last_out_w) / surf_w;
     g_rt.mouse_surf_y = (cy * g_rt.last_out_h) / surf_h;
     if (g_rt.win2_focus_idx >= 0 && !g_rt.win2_nav_items.empty()) {
@@ -7533,8 +7595,12 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                         }
                         int cmd = a.inven_action_cmd;
                         if (vx >= 0 && vy >= 0) {
+                            int16_t fobj = a.inven_action_obj;
+                            bool fwaseq = a.inven_action_is_equip;
                             if (cmd == 8) {
                                 U7StartAction(0, vx, vy, false);
+                                g_rt.u7.act.equip_feedback_obj = fobj;
+                                g_rt.u7.act.equip_feedback_was_eq = fwaseq;
                             } else if (cmd == 3) {
                                 U7StartAction(0x1675 /* 'u' */, vx, vy, false);
                             } else if (cmd == 6) {
@@ -7552,10 +7618,21 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                             } else {
                                 a = RuntimeState::U7Action{};
                             }
+                        } else if (--a.timeout_frames > 0) {
+                            /* InvenSlotObj[] may still be refreshing from F1..F8: wait & retry */
+                            if ((a.timeout_frames % 8) == 0) {
+                                BIOS_AddKeyToBuffer(uint16_t(0x3B00 + mem_idx * 0x100));
+                                a.wait_frames = 2;
+                            }
                         } else {
                             a = RuntimeState::U7Action{};
-                            g_rt.hud_toast_msg = "無法在右側物品欄定位該物件";
-                            g_rt.hud_toast_frames = 100;
+                            if (g_rt.trade_modal.open) {
+                                g_rt.trade_modal.toast_msg = "無法在右側物品欄定位該物件";
+                                g_rt.trade_modal.toast_frames = 110;
+                            } else {
+                                g_rt.hud_toast_msg = "無法在右側物品欄定位該物件";
+                                g_rt.hud_toast_frames = 100;
+                            }
                         }
                     } else if (--a.timeout_frames <= 0) {
                         a = RuntimeState::U7Action{};
@@ -7722,7 +7799,7 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                         a.timeout_frames = 8;
                     } else {
                         a.stage = RuntimeState::U7ActStage::RestoreCursor;
-                        a.wait_frames = 1;
+                        a.wait_frames = (a.equip_feedback_obj >= 0x100) ? 4 : 1;
                     }
                     break;
                 case RuntimeState::U7ActStage::WaitBeforeClick2: {
@@ -7794,6 +7871,22 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                     break;
                 }
                 case RuntimeState::U7ActStage::RestoreCursor:
+                    if (a.equip_feedback_obj >= 0x100 && g_rt.trade_modal.open && g_rt.dgroup_seg != 0) {
+                        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + a.equip_feedback_obj)));
+                        bool now_eq = ((ost & 0x18u) == 0x18u);
+                        std::string nm = LookupObjDisplayNameZh(a.equip_feedback_obj);
+                        if (nm.empty()) nm = "裝備";
+                        if (now_eq && !a.equip_feedback_was_eq) {
+                            g_rt.trade_modal.toast_msg = "✓ 已裝備：" + nm;
+                        } else if (!now_eq && a.equip_feedback_was_eq) {
+                            g_rt.trade_modal.toast_msg = "✓ 已卸下：" + nm;
+                        } else {
+                            g_rt.trade_modal.toast_msg = a.equip_feedback_was_eq
+                                                             ? "無法卸下「" + nm + "」（背包可能已滿）"
+                                                             : "無法裝備「" + nm + "」（部位已有裝備或不可穿戴）";
+                        }
+                        g_rt.trade_modal.toast_frames = 135;
+                    }
                     U7MoveGuestCursor(g_rt.u7.cur_vx, g_rt.u7.cur_vy);
                     a = RuntimeState::U7Action{};
                     break;
@@ -9435,11 +9528,17 @@ std::vector<int16_t> CollectEquippedItems(int16_t npc_obj) {
 
 void U7StartInventoryItemAction(int mem_idx, int16_t item_obj, bool is_equip, int cmd_id) {
     if (g_rt.dgroup_seg == 0 || item_obj < 0x100) return;
+    if (g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle) return;
     int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
     if (psz < 1 || psz > 8) psz = 1;
     if (mem_idx < 0 || mem_idx >= psz) mem_idx = 0;
     int16_t target_npc = int16_t(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + mem_idx))));
-    g_rt.trade_modal.Close();
+    /* Keep Party Trade / Equipment modal open during Equip/Unequip (cmd 8) so player can swap multiple pieces seamlessly! */
+    bool keep_trade_open = (cmd_id == 8 && g_rt.trade_modal.open);
+    bool was_dirty = g_rt.trade_modal.dirty;
+    if (!keep_trade_open) {
+        g_rt.trade_modal.Close();
+    }
     g_rt.cont_modal.Close();
     g_rt.ctx_menu.Close();
     auto &a = g_rt.u7.act;
@@ -9454,9 +9553,10 @@ void U7StartInventoryItemAction(int mem_idx, int16_t item_obj, bool is_equip, in
     uint8_t sd = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay));
     int st_mem = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusMember))));
     int16_t inv_owner = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InvenOwner)));
-    if (sd != 0x92 || st_mem != mem_idx || inv_owner != target_npc) {
+    if (was_dirty || sd != 0x92 || st_mem != mem_idx || inv_owner != target_npc) {
         if (sd == 0x90) BIOS_AddKeyToBuffer(0x372A /* '*' */);
         BIOS_AddKeyToBuffer(uint16_t(0x3B00 + mem_idx * 0x100)); /* F1..F8 */
+        if (keep_trade_open) g_rt.trade_modal.dirty = false;
         a.wait_frames = 2;
     } else {
         a.wait_frames = 1;
@@ -10484,8 +10584,11 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
             FillRectAlpha32(out_base, out_w, out_h, out_pitch, map_x0, by_hint, bw, bh, 16, 14, 12, 192, rs, gs, bs);
             DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, map_x0 + int(2 * sx), by_hint, bw - int(4 * sx), bh,
                                   std::max(8, 4 * scale_factor),
-                                  (sel_range >= 1) ? "方向鍵移格 · Q 切換鎖定 · E/Enter 確認 · Esc 取消"
-                                                   : "按方向鍵指定相鄰格 · Esc 取消",
+                                  g_rt.gamepad.mode_active
+                                      ? ((sel_range >= 1) ? "[左搖桿]移格 · [LB/RB]切鎖定 · [A]確認 · [B]取消"
+                                                          : "[左搖桿]指定相鄰格 · [B]取消")
+                                      : ((sel_range >= 1) ? "方向鍵移格 · Q 切換鎖定 · E/Enter 確認 · Esc 取消"
+                                                          : "按方向鍵指定相鄰格 · Esc 取消"),
                                   1, 212, 198, 164, rs, gs, bs);
         }
     } else {
@@ -10705,7 +10808,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
 
         /* Two Side-by-Side Panes: Left = Container Contents (Take), Right = Recipient Backpack (Deposit) */
         int pane_y = py0 + int(37 * sy);
-        int pane_h = int(134 * sy);
+        int pane_h = int(125 * sy);
         int pane_gap = int(6 * sx);
         int pane_w = (bar_w - pane_gap) / 2;
         int lp_x = bar_x;
@@ -10926,8 +11029,11 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
                                   ok_t ? 168 : 252, ok_t ? 242 : 146, ok_t ? 174 : 118, rs, gs, bs);
         } else {
             DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, px0 + int(8 * sx), fy, pw - int(16 * sx), fh,
-                                  ffpx, "方向鍵選取  ·  Enter/E 拿取或存入  ·  A 全部拿取  ·  Q/R 換隊員  ·  Esc 關閉", 1,
-                                  166, 152, 130, rs, gs, bs);
+                                  ffpx,
+                                  g_rt.gamepad.mode_active
+                                      ? "方向鍵選取  ·  [A] 拿取或存入  ·  [Y] 全部拿取  ·  [LB/RB] 換隊員  ·  [B] 關閉"
+                                      : "方向鍵選取  ·  Enter/E 拿取或存入  ·  A 全部拿取  ·  Q/R 換隊員  ·  Esc 關閉",
+                                  1, 166, 152, 130, rs, gs, bs);
         }
     }
 
@@ -11031,7 +11137,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
         int bar_x = px0 + int(6 * sx);
         int bar_w = pw - int(12 * sx);
         int pane_y = py0 + int(19 * sy);
-        int pane_h = int(152 * sy);
+        int pane_h = int(143 * sy);
         int pane_gap = int(6 * sx);
         int pane_w = (bar_w - pane_gap) / 2;
 
@@ -11122,8 +11228,8 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
                                   tfpx, wbuf, 1, 248, 240, 214, rs, gs, bs);
 
             /* Breadcrumb & "回上一層" Bar when drilled into a nested container */
-            int list_y = pane_y + int(32 * sy);
-            int row_h = int(14 * sy);
+            int list_y = pane_y + int(31 * sy);
+            int row_h = int(13 * sy);
             int kVisRows = 7;
             int rfpx = std::max(10, 5 * scale_factor);
             int bfpx = std::max(9,  4 * scale_factor + scale_factor / 2);
@@ -11315,7 +11421,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
                 if (tm.right_sel >= int(eq_items.size())) tm.right_sel = int(eq_items.size()) - 1;
             }
             int list_y = pane_y + sub_h + int(4 * sy);
-            int row_h = int(14 * sy);
+            int row_h = int(13 * sy);
             int kVisRows = 8;
             int rfpx = std::max(10, 5 * scale_factor);
             int bfpx = std::max(9,  4 * scale_factor + scale_factor / 2);
@@ -11385,9 +11491,13 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
         } else {
             DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, px0 + int(8 * sx), fy, pw - int(16 * sx), fh,
                                   ffpx,
-                                  tm.equip_view
-                                      ? "方向鍵選取  ·  Enter 裝備/卸下  ·  U 使用  ·  L 察看  ·  X 丟棄  ·  G 切換夥伴  ·  Esc 關閉"
-                                      : "方向鍵選取  ·  Enter 移交  ·  E 展開/使用  ·  F 裝備  ·  G 裝備欄  ·  Q/R 換隊員  ·  Esc 關閉",
+                                  g_rt.gamepad.mode_active
+                                      ? (tm.equip_view
+                                             ? "方向鍵選取  ·  [A] 裝備/卸下  ·  [X] 使用  ·  [LT] 察看  ·  [Y] 夥伴交換  ·  [B] 返回/關閉"
+                                             : "方向鍵選取  ·  [A] 移交  ·  [X] 展開/使用  ·  [RT] 裝備  ·  [Y] 裝備欄  ·  [LB/RB] 換人  ·  [B] 返回")
+                                      : (tm.equip_view
+                                             ? "方向鍵選取  ·  Enter 裝備/卸下  ·  U 使用  ·  L 察看  ·  X 丟棄  ·  G 切換夥伴  ·  Esc 關閉"
+                                             : "方向鍵選取  ·  Enter 移交  ·  E 展開/使用  ·  F 裝備  ·  G 裝備欄  ·  Q/R 換隊員  ·  Esc 關閉"),
                                   1, 166, 152, 130, rs, gs, bs);
         }
     }
@@ -11812,8 +11922,11 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
                                   ok_t ? 168 : 252, ok_t ? 242 : 146, ok_t ? 174 : 118, rs, gs, bs);
         } else {
             DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, px0 + int(8 * sx), fy, pw - int(16 * sx), fh,
-                                  ffpx, "↑↓ 選隊員  ·  C/Enter 切換戰鬥AI  ·  S 單人/全隊  ·  I 背包裝備  ·  O 切右上角  ·  Esc 關閉", 1,
-                                  166, 152, 130, rs, gs, bs);
+                                  ffpx,
+                                  g_rt.gamepad.mode_active
+                                      ? "↑↓ / [LB/RB] 選隊員  ·  [A] 切換戰鬥AI  ·  [X] 單人/全隊  ·  [Y] 背包裝備  ·  [B] 關閉"
+                                      : "↑↓ 選隊員  ·  C/Enter 切換戰鬥AI  ·  S 單人/全隊  ·  I 背包裝備  ·  O 切右上角  ·  Esc 關閉",
+                                  1, 166, 152, 130, rs, gs, bs);
         }
     }
 }
@@ -12067,7 +12180,7 @@ void EscMenuActivateAction(int action_id) {
             break;
 
         /* Controls Guide Tabs & Back */
-        case 200: case 201: case 202: case 203:
+        case 200: case 201: case 202: case 203: case 204:
             em.controls_tab = action_id - 200;
             break;
         case 299:
@@ -12366,6 +12479,10 @@ void EscMenuOnKeyDown(int sdl_sym) {
                 em.map_zoom = (em.map_zoom == 4) ? 2 : 1;
             } else if (sdl_sym >= '0' && sdl_sym <= '5') {
                 EscMenuActivateAction(800 + (sdl_sym - '0'));
+            } else if (sdl_sym == '[' || is_pgup) {
+                EscMenuActivateAction(800 + ((em.map_view_z + 5) % 6));
+            } else if (sdl_sym == ']' || is_pgdn) {
+                EscMenuActivateAction(800 + ((em.map_view_z + 1) % 6));
             } else if (sdl_sym == 32 || sdl_sym == 278 || sdl_sym == 0x4000004A || sdl_sym == 'c' || sdl_sym == 'C') {
                 EscMenuActivateAction(820);
             } else if (sdl_sym == 'f' || sdl_sym == 'F') {
@@ -12455,10 +12572,10 @@ void EscMenuOnKeyDown(int sdl_sym) {
         }
         case RuntimeState::EscMenuPage::Controls: {
             if (is_left || is_pgup) {
-                em.controls_tab = (em.controls_tab + 3) % 4;
+                em.controls_tab = (em.controls_tab + 4) % 5;
             } else if (is_right || is_pgdn) {
-                em.controls_tab = (em.controls_tab + 1) % 4;
-            } else if (sdl_sym >= '1' && sdl_sym <= '4') {
+                em.controls_tab = (em.controls_tab + 1) % 5;
+            } else if (sdl_sym >= '1' && sdl_sym <= '5') {
                 em.controls_tab = sdl_sym - '1';
             } else if (sdl_sym == 8 /* Backspace */) {
                 EscMenuGoBack();
@@ -12647,7 +12764,7 @@ void WOU_ZH_TickAndDrawEscMenu32(
             {"探索地圖",         "按 Tab",    false, 3},
             {"冒險日誌",         "按 J 開啟", false, 4},
             {"夥伴物品交換",     "按 I 開啟", false, 8},
-            {"按鍵與操作說明",   "4 頁速查",  false, 5},
+            {"按鍵與操作說明",   "5 頁速查",  false, 5},
             {"即時設定",         "提示·HUD",  false, 6},
             {"離開遊戲",         "Ctrl+Q",    true,  7},
         };
@@ -13013,9 +13130,12 @@ void WOU_ZH_TickAndDrawEscMenu32(
         }
         DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, int(14 * sx), fy0, int(120 * sx), fh,
                               fpx, pbuf, 0, 236, 208, 128, rs, gs, bs);
-        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, int(124 * sx), fy0, int(182 * sx), fh,
-                              fpx, "拖曳/方向鍵平移 · 滾輪縮放 · Space置中 · F迷霧 · Tab關閉", 2,
-                              170, 156, 134, rs, gs, bs);
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, int(116 * sx), fy0, int(190 * sx), fh,
+                              fpx,
+                              g_rt.gamepad.mode_active
+                                  ? "[LT/RT]樓層 · [LB/RB]縮放 · [Y]置中 · [X]全圖 · [B]返回"
+                                  : "方向鍵平移 · []樓層 · 滾輪縮放 · Space置中 · F迷霧 · Tab關閉",
+                              2, 170, 156, 134, rs, gs, bs);
         return;
     }
 
@@ -13272,11 +13392,23 @@ void WOU_ZH_TickAndDrawEscMenu32(
                 int max_scr = std::max(0, int(wrapped.size()) - max_rows);
                 if (em.journal_line_scroll > max_scr) em.journal_line_scroll = max_scr;
                 if (em.journal_line_scroll < 0) em.journal_line_scroll = 0;
+                int draw_tw = (max_scr > 0) ? (max_tw - int(6 * sx)) : max_tw;
                 for (int r = 0; r < max_rows && (em.journal_line_scroll + r) < int(wrapped.size()); ++r) {
                     const std::string &ln = wrapped[size_t(em.journal_line_scroll + r)];
                     DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
-                                          rx0 + int(5 * sx), body_y0 + r * txt_lh, max_tw, txt_lh,
+                                          rx0 + int(5 * sx), body_y0 + r * txt_lh, draw_tw, txt_lh,
                                           txt_fpx, ln.c_str(), 0, 234, 226, 206, rs, gs, bs);
+                }
+                if (max_scr > 0) {
+                    int sb_w = std::max(4, int(3 * sx));
+                    int sb_x = rx0 + rw - sb_w - int(3 * sx);
+                    int sb_y = body_y0;
+                    int sb_h = body_h;
+                    FillRect32(out_base, out_w, out_h, out_pitch, sb_x, sb_y, sb_w, sb_h, 34, 28, 20, rs, gs, bs);
+                    int th = std::max(int(12 * sy), (sb_h * max_rows) / std::max(1, int(wrapped.size())));
+                    if (th > sb_h) th = sb_h;
+                    int ty = sb_y + ((sb_h - th) * em.journal_line_scroll) / max_scr;
+                    FillRect32(out_base, out_w, out_h, out_pitch, sb_x + 1, ty, std::max(2, sb_w - 2), th, 198, 162, 82, rs, gs, bs);
                 }
             }
         } else if (em.journal_tab == 1) {
@@ -13407,26 +13539,29 @@ void WOU_ZH_TickAndDrawEscMenu32(
         DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
                               int(18 * sx), int(174 * sy), int(284 * sx), int(13 * sy),
                               std::max(10, 5 * scale_factor),
-                              "1–3 / ←→ 切換分頁  ·  ↑↓ 選人物  ·  滾輪 / PgUp PgDn 捲動  ·  J 鍵關閉", 1,
-                              166, 152, 130, rs, gs, bs);
+                              g_rt.gamepad.mode_active
+                                  ? "[LB/RB] 或 ←→ 切分頁  ·  ↑↓ 選人物  ·  [右搖桿 / LT RT] 翻頁捲動  ·  [B] 返回"
+                                  : "1–3 / ←→ 切換分頁  ·  ↑↓ 選人物  ·  滾輪 / PgUp PgDn 捲動  ·  J 鍵關閉",
+                              1, 166, 152, 130, rs, gs, bs);
         return;
     }
 
-    /* ---- Page 2: 4-Tab In-Game Controls & Keybindings Guide ---- */
+    /* ---- Page 2: 5-Tab In-Game Controls & Keybindings Guide ---- */
     if (em.page == RuntimeState::EscMenuPage::Controls) {
         draw_card(12, 10, 296, 180, std::string("按鍵與操作說明 — ") + game_title, 299);
 
-        static const char *kTabs[4] = {
-            "1 滑鼠與移動",
-            "2 指令與隊伍",
-            "3 對話與系統",
-            "4 進階與密技",
+        static const char *kTabs[5] = {
+            "1 滑鼠移動",
+            "2 指令隊伍",
+            "3 對話系統",
+            "4 手把操作",
+            "5 進階密技",
         };
-        int tab_x0 = 18, tab_y0 = 29, tab_gap = 3;
-        int tab_w = (284 - tab_gap * 3) / 4;
+        int tab_x0 = 18, tab_y0 = 29, tab_gap = 2;
+        int tab_w = (284 - tab_gap * 4) / 5;
         int tab_h = 13;
-        int tab_fpx = std::max(11, 5 * scale_factor + scale_factor / 2);
-        for (int t = 0; t < 4; ++t) {
+        int tab_fpx = std::max(10, 5 * scale_factor + scale_factor / 4);
+        for (int t = 0; t < 5; ++t) {
             int vx = tab_x0 + t * (tab_w + tab_gap);
             int rx0 = int(vx * sx), ry0 = int(tab_y0 * sy);
             int rw = int(tab_w * sx), rh = int(tab_h * sy);
@@ -13492,6 +13627,16 @@ void WOU_ZH_TickAndDrawEscMenu32(
             rows.push_back({"Ctrl + Z",     is_md ? "切換遊戲音效開關；Ctrl+A 切換背景音樂開關"
                                                   : "切換遊戲音效與背景音樂開關"});
             rows.push_back({"Alt + Enter",  "切換全螢幕／視窗（Ctrl+H 切換原版指令提示）"});
+        } else if (em.controls_tab == 3) {
+            rows.push_back({"左搖桿 / 十字鍵", "八方向移動並支援原地轉向；選單與對話中移動焦點"});
+            rows.push_back({"A / B 鍵",       "地圖：A 正前方互動、B 待機；選單/對話：A 確認、B 返回或再見"});
+            rows.push_back({"X / Y 鍵",       "地圖：X 攻擊（自動鎖定敵人）、Y 背包與裝備交換"});
+            rows.push_back({"LB / RB 鍵",     "地圖：LB 戰鬥模式開關、RB 全隊狀態與個人屬性；瞄準時切換鎖定"});
+            rows.push_back({"LT / RT 鍵",     "地圖：LT 休息紮營、RT 備用游標點擊；背包中 LT 察看、RT 穿脫"});
+            rows.push_back({"Back / Start",   "Back 開啟探索地圖（Tab）；Start 開啟系統總選單（Esc）"});
+            rows.push_back({"L3 左搖桿按壓",  "循環切換原版右上區塊視圖（全隊狀態 / 紙娃娃背包 / 個人屬性）"});
+            rows.push_back({"右搖桿 / R3",    "備用虛擬游標（R3 或 RT 左鍵點擊）；對話與日誌中上下捲動"});
+            rows.push_back({"手把支援狀態",   g_rt.gamepad.connected ? "已偵測到 XInput 控制器（隨插即玩）" : "未偵測到手把（接上 Xbox / XInput 手把即自動啟用）"});
         } else {
             rows.push_back({"Alt + 字母",   "將 A/T/L/G/D/M/U 設為原版右鍵預設指令"});
             rows.push_back({"拖曳給夥伴",   "開夥伴背包後拖曳地面或背包物品即自動交付"});
@@ -13556,7 +13701,7 @@ void WOU_ZH_TickAndDrawEscMenu32(
         DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
                               int(18 * sx), int(174 * sy), int(284 * sx), int(13 * sy),
                               std::max(10, 5 * scale_factor),
-                              "← → 或 1–4 / 滾輪切換分頁  ·  點擊分頁  ·  Esc 返回遊戲選單", 1,
+                              "← → 或 1–5 / 滾輪切換分頁  ·  點擊分頁  ·  Esc 返回遊戲選單", 1,
                               166, 152, 130, rs, gs, bs);
         return;
     }
@@ -13728,12 +13873,12 @@ bool WOU_ZH_OnMouseWheel(int delta_lines) {
             return true;
         }
         if (g_rt.esc_menu.page == RuntimeState::EscMenuPage::Controls) {
-            g_rt.esc_menu.controls_tab = (g_rt.esc_menu.controls_tab + (delta_lines > 0 ? 3 : 1)) % 4;
+            g_rt.esc_menu.controls_tab = (g_rt.esc_menu.controls_tab + (delta_lines > 0 ? 4 : 1)) % 5;
         } else if (g_rt.esc_menu.page == RuntimeState::EscMenuPage::Journal) {
             if (g_rt.esc_menu.journal_tab == 0) {
-                /* Scroll left NPC list if mouse is on left column, else scroll right dialogue log */
+                /* Scroll left NPC list if physical mouse is on left column; gamepad always scrolls dialogue log */
                 int split_x = int(106.0 * double(g_rt.last_out_w) / 320.0);
-                if (g_rt.mouse_surf_x < split_x) {
+                if (!g_rt.gamepad.in_dispatch && g_rt.mouse_surf_x < split_x) {
                     if (delta_lines > 0 && g_rt.esc_menu.journal_npc_scroll > 0) g_rt.esc_menu.journal_npc_scroll--;
                     else if (delta_lines < 0 && g_rt.esc_menu.journal_npc_scroll + 8 < int(g_rt.journal_npcs.size())) g_rt.esc_menu.journal_npc_scroll++;
                 } else {
@@ -14244,6 +14389,10 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
     if ((sdl_sym >= 303 && sdl_sym <= 310) ||
         (sdl_sym >= 0x400000E0 && sdl_sym <= 0x400000E7)) {
         return false;
+    }
+    if (!g_rt.gamepad.in_dispatch) {
+        g_rt.gamepad.mode_active = false;
+        g_rt.gamepad.vcur_vis_frames = 0;
     }
     if (g_wou_zh_hooks_active && g_rt.is_launcher && g_rt.se_menu_target >= 0) {
         g_rt.se_menu_target = -1;
@@ -14860,3 +15009,550 @@ bool WOU_ZH_OnImeUtf8(const char *utf8) {
     }
     return true;
 }
+
+/* ============================================================================
+ * 11. Native Windows XInput Controller Support + Right-Stick Virtual Cursor
+ * ============================================================================ */
+
+namespace {
+
+#ifdef _WIN32
+struct WouXInputGamepad {
+    uint16_t wButtons;
+    uint8_t bLeftTrigger;
+    uint8_t bRightTrigger;
+    int16_t sThumbLX;
+    int16_t sThumbLY;
+    int16_t sThumbRX;
+    int16_t sThumbRY;
+};
+struct WouXInputState {
+    uint32_t dwPacketNumber;
+    WouXInputGamepad Gamepad;
+};
+typedef uint32_t (WINAPI *PFN_WouXInputGetState)(uint32_t dwUserIndex, WouXInputState *pState);
+
+PFN_WouXInputGetState ResolveXInputGetState() {
+    static bool s_tried = false;
+    static PFN_WouXInputGetState s_fn = nullptr;
+    if (!s_tried) {
+        s_tried = true;
+        static const char *kDlls[3] = {"xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll"};
+        for (const char *name : kDlls) {
+            HMODULE hm = LoadLibraryA(name);
+            if (hm) {
+                s_fn = reinterpret_cast<PFN_WouXInputGetState>(GetProcAddress(hm, "XInputGetState"));
+                if (s_fn) break;
+            }
+        }
+    }
+    return s_fn;
+}
+#endif
+
+void GamepadDispatchKey(int sdl_sym) {
+    g_rt.gamepad.in_dispatch = true;
+    WOU_ZH_OnKeyDown(sdl_sym);
+    g_rt.gamepad.in_dispatch = false;
+}
+
+void GamepadDispatchWheel(int delta) {
+    g_rt.gamepad.in_dispatch = true;
+    WOU_ZH_OnMouseWheel(delta);
+    g_rt.gamepad.in_dispatch = false;
+}
+
+void GamepadDispatchVirtualClick() {
+    int ow = std::max(320, g_rt.last_out_w);
+    int oh = std::max(200, g_rt.last_out_h);
+    int sx = std::max(0, std::min(ow - 1, g_rt.mouse_surf_x));
+    int sy = std::max(0, std::min(oh - 1, g_rt.mouse_surf_y));
+    int vx = std::max(0, std::min(319, (sx * 320) / ow));
+    int vy = std::max(0, std::min(199, (sy * 200) / oh));
+    g_rt.gamepad.in_dispatch = true;
+    U7MoveGuestCursor(vx, vy);
+    bool handled = WOU_ZH_OnMouseButton(1, true, sx, sy, ow, oh);
+    if (handled) {
+        WOU_ZH_OnMouseButton(1, false, sx, sy, ow, oh);
+    } else {
+        Mouse_ButtonPressed(0);
+        Mouse_ButtonReleased(0);
+    }
+    g_rt.gamepad.in_dispatch = false;
+}
+
+void WOU_ZH_TickGamepad() {
+#ifdef _WIN32
+    auto &gp = g_rt.gamepad;
+    if (gp.vcur_vis_frames > 0) gp.vcur_vis_frames--;
+
+    PFN_WouXInputGetState pGetState = ResolveXInputGetState();
+    if (!pGetState) return;
+
+    int64_t now_ms = U7NowMs();
+    if (now_ms - gp.last_poll_ms < 15) return;
+    double dt_sec = std::min(0.05, std::max(0.008, double(now_ms - gp.last_poll_ms) / 1000.0));
+    gp.last_poll_ms = now_ms;
+
+    /* Only accept gamepad input when DOSBox-X window is foreground */
+    HWND fg = GetForegroundWindow();
+    DWORD fg_pid = 0;
+    if (!fg || (GetWindowThreadProcessId(fg, &fg_pid), fg_pid != GetCurrentProcessId())) {
+        gp.prev_buttons = 0;
+        gp.prev_lt = false;
+        gp.prev_rt = false;
+        gp.prev_dir8 = -1;
+        gp.prev_nav_dir = -1;
+        return;
+    }
+
+    WouXInputState st{};
+    bool found = false;
+    if (gp.active_slot >= 0 && gp.active_slot < 4 && pGetState(uint32_t(gp.active_slot), &st) == 0) {
+        found = true;
+    } else {
+        for (int s = 0; s < 4; ++s) {
+            if (pGetState(uint32_t(s), &st) == 0) {
+                gp.active_slot = s;
+                found = true;
+                break;
+            }
+        }
+    }
+    gp.connected = found;
+    if (!found) {
+        gp.active_slot = -1;
+        gp.prev_buttons = 0;
+        gp.prev_lt = false;
+        gp.prev_rt = false;
+        gp.prev_dir8 = -1;
+        gp.prev_nav_dir = -1;
+        return;
+    }
+
+    const uint16_t btns = st.Gamepad.wButtons;
+    const uint16_t pressed = uint16_t(btns & ~gp.prev_buttons);
+    const bool lt = (st.Gamepad.bLeftTrigger > 90);
+    const bool rt = (st.Gamepad.bRightTrigger > 90);
+    const bool lt_pressed = (lt && !gp.prev_lt);
+    const bool rt_pressed = (rt && !gp.prev_rt);
+    gp.prev_buttons = btns;
+    gp.prev_lt = lt;
+    gp.prev_rt = rt;
+
+    /* XInput button bitmasks */
+    constexpr uint16_t kUp    = 0x0001;
+    constexpr uint16_t kDown  = 0x0002;
+    constexpr uint16_t kLeft  = 0x0004;
+    constexpr uint16_t kRight = 0x0008;
+    constexpr uint16_t kStart = 0x0010;
+    constexpr uint16_t kBack  = 0x0020;
+    constexpr uint16_t kL3    = 0x0040;
+    constexpr uint16_t kR3    = 0x0080;
+    constexpr uint16_t kLB    = 0x0100;
+    constexpr uint16_t kRB    = 0x0200;
+    constexpr uint16_t kA     = 0x1000;
+    constexpr uint16_t kB     = 0x2000;
+    constexpr uint16_t kX     = 0x4000;
+    constexpr uint16_t kY     = 0x8000;
+
+    auto norm_axis = [](int16_t v) -> double {
+        return (v < 0) ? (double(v) / 32768.0) : (double(v) / 32767.0);
+    };
+    const double lx = norm_axis(st.Gamepad.sThumbLX);
+    const double ly = norm_axis(st.Gamepad.sThumbLY);
+    const double rx = norm_axis(st.Gamepad.sThumbRX);
+    const double ry = norm_axis(st.Gamepad.sThumbRY);
+    const double lmag = std::hypot(lx, ly);
+    const double rmag = std::hypot(rx, ry);
+
+    /* Activate gamepad HUD mode on any deliberate button/stick input */
+    if (pressed != 0 || lt_pressed || rt_pressed || lmag > 0.32 || rmag > 0.25) {
+        gp.mode_active = true;
+    }
+
+    /* Compute 8-way movement direction (D-Pad supports diagonals; Left Stick uses 8 clean 45° sectors) */
+    int dir8 = -1;
+    {
+        int dx = ((btns & kRight) ? 1 : 0) - ((btns & kLeft) ? 1 : 0);
+        int dy = ((btns & kDown)  ? 1 : 0) - ((btns & kUp)   ? 1 : 0);
+        if (dx != 0 || dy != 0) {
+            static const int kD8[3][3] = {
+                {7, 0, 1},
+                {6, -1, 2},
+                {5, 4, 3}
+            };
+            dir8 = kD8[dy + 1][dx + 1];
+        } else if (lmag > 0.30) {
+            constexpr double kPi = 3.14159265358979323846;
+            int sec = int(std::floor((std::atan2(lx, ly) + kPi / 8.0) / (kPi / 4.0)));
+            dir8 = ((sec % 8) + 8) % 8;
+        }
+    }
+
+    /* Compute 4-way UI navigation direction (0=Up, 1=Right, 2=Down, 3=Left) */
+    int nav_dir = -1;
+    if (btns & kUp) nav_dir = 0;
+    else if (btns & kDown) nav_dir = 2;
+    else if (btns & kLeft) nav_dir = 3;
+    else if (btns & kRight) nav_dir = 1;
+    else if (lmag > 0.36) {
+        if (std::abs(ly) >= std::abs(lx)) nav_dir = (ly > 0.0) ? 0 : 2;
+        else nav_dir = (lx > 0.0) ? 1 : 3;
+    }
+
+    auto poll_nav_step = [&]() -> int {
+        if (nav_dir < 0) {
+            gp.prev_nav_dir = -1;
+            return -1;
+        }
+        if (nav_dir != gp.prev_nav_dir) {
+            gp.prev_nav_dir = nav_dir;
+            gp.nav_repeat_ms = now_ms + 230;
+            return nav_dir;
+        }
+        if (now_ms >= gp.nav_repeat_ms) {
+            gp.nav_repeat_ms = now_ms + 115;
+            return nav_dir;
+        }
+        return -1;
+    };
+
+    auto poll_dir8_step = [&]() -> int {
+        if (dir8 < 0) {
+            gp.prev_dir8 = -1;
+            return -1;
+        }
+        if (dir8 != gp.prev_dir8) {
+            gp.prev_dir8 = dir8;
+            gp.dir_repeat_ms = now_ms + 185;
+            return dir8;
+        }
+        if (now_ms >= gp.dir_repeat_ms) {
+            gp.dir_repeat_ms = now_ms + 105;
+            return dir8;
+        }
+        return -1;
+    };
+
+    static const int kNavSdlSym[4] = {273 /* Up */, 275 /* Right */, 274 /* Down */, 276 /* Left */};
+    static const uint16_t kDir8Bios[8] = {
+        0x4800 /* N */,  0x4900 /* NE */, 0x4D00 /* E */,  0x5100 /* SE */,
+        0x5000 /* S */,  0x4F00 /* SW */, 0x4B00 /* W */,  0x4700 /* NW */
+    };
+
+    /* Universal Right-Stick Virtual Mouse Cursor helper */
+    auto update_virtual_cursor = [&]() {
+        if (rmag > 0.22) {
+            int ow = std::max(320, g_rt.last_out_w);
+            int oh = std::max(200, g_rt.last_out_h);
+            if (gp.vcur_vis_frames <= 0 && g_rt.mouse_surf_x >= 0 && g_rt.mouse_surf_y >= 0) {
+                gp.vcur_fx = double(g_rt.mouse_surf_x);
+                gp.vcur_fy = double(g_rt.mouse_surf_y);
+            }
+            double mag_adj = (rmag - 0.22) / 0.78;
+            double speed = (double(ow) * 0.65) * (0.25 + 0.75 * mag_adj * mag_adj);
+            gp.vcur_fx += (rx / rmag) * speed * dt_sec;
+            gp.vcur_fy -= (ry / rmag) * speed * dt_sec; /* XInput +Y is Up */
+            gp.vcur_fx = std::max(0.0, std::min(double(ow - 1), gp.vcur_fx));
+            gp.vcur_fy = std::max(0.0, std::min(double(oh - 1), gp.vcur_fy));
+            int sx = int(gp.vcur_fx);
+            int sy = int(gp.vcur_fy);
+            int vx = std::max(0, std::min(319, (sx * 320) / ow));
+            int vy = std::max(0, std::min(199, (sy * 200) / oh));
+            gp.vcur_vis_frames = 180;
+            gp.in_dispatch = true;
+            WOU_ZH_OnMouseMove(sx, sy, ow, oh);
+            U7MoveGuestCursor(vx, vy);
+            gp.in_dispatch = false;
+        }
+    };
+
+    /* ---- State 0: Launcher / Title Screen / Character Creation ---- */
+    if (g_rt.is_launcher) {
+        update_virtual_cursor();
+        if (pressed & kR3) GamepadDispatchVirtualClick();
+        int step = poll_nav_step();
+        if (step == 0) BIOS_AddKeyToBuffer(0x4800); /* Up */
+        else if (step == 2) BIOS_AddKeyToBuffer(0x5000); /* Down */
+        if (pressed & kA) {
+            BIOS_AddKeyToBuffer(g_rt.launcher_click_anywhere_continue ? 0x3920 : 0x1C0D);
+        } else if (pressed & kStart) {
+            BIOS_AddKeyToBuffer(0x1C0D);
+        } else if (pressed & kB) {
+            BIOS_AddKeyToBuffer(0x011B);
+        } else if (pressed & kX) {
+            BIOS_AddKeyToBuffer(0x1E61); /* 'a' */
+        } else if (pressed & kY) {
+            BIOS_AddKeyToBuffer(0x3062); /* 'b' */
+        }
+        return;
+    }
+
+    if (g_rt.dgroup_seg == 0) return;
+
+    /* ---- State 1: Integrated Esc System Menu (Main, Save/Load, Journal, Automap, Controls, Settings) ---- */
+    if (g_rt.esc_menu.IsOpen()) {
+        auto &em = g_rt.esc_menu;
+        if (em.page == RuntimeState::EscMenuPage::Automap) {
+            if (rmag > 0.35 && now_ms >= gp.rscroll_ms) {
+                gp.rscroll_ms = now_ms + 70;
+                if (std::abs(ry) >= std::abs(rx)) GamepadDispatchKey((ry > 0.0) ? 273 : 274);
+                else GamepadDispatchKey((rx > 0.0) ? 275 : 276);
+            }
+            if (pressed & kLB) GamepadDispatchKey('-');
+            if (pressed & kRB) GamepadDispatchKey('=');
+            if (pressed & kX) GamepadDispatchKey('f');
+            if (pressed & (kY | kA)) GamepadDispatchKey('c');
+            if (lt_pressed) GamepadDispatchKey('[');
+            if (rt_pressed) GamepadDispatchKey(']');
+            if (pressed & kBack) { EscMenuCloseToGame(); return; }
+        } else if (em.page == RuntimeState::EscMenuPage::Journal) {
+            if (std::abs(ry) > 0.35 && now_ms >= gp.rscroll_ms) {
+                gp.rscroll_ms = now_ms + 85;
+                GamepadDispatchWheel((ry > 0.0) ? +3 : -3);
+            }
+            if (lt_pressed) GamepadDispatchKey(280); /* PgUp: scroll dialogue / clues up */
+            if (rt_pressed) GamepadDispatchKey(281); /* PgDn: scroll dialogue / clues down */
+            if (pressed & kLB) GamepadDispatchKey(276);
+            if (pressed & kRB) GamepadDispatchKey(275);
+        } else if (em.page == RuntimeState::EscMenuPage::Controls) {
+            if (pressed & kLB) GamepadDispatchKey(276);
+            if (pressed & kRB) GamepadDispatchKey(275);
+        } else {
+            update_virtual_cursor();
+            if (pressed & kR3) GamepadDispatchVirtualClick();
+        }
+        int step = poll_nav_step();
+        if (step >= 0) GamepadDispatchKey(kNavSdlSym[step]);
+        if (pressed & kA) GamepadDispatchKey(13);
+        if (pressed & kB) GamepadDispatchKey(27);
+        if (pressed & kStart) EscMenuCloseToGame();
+        return;
+    }
+
+    /* ---- State 2: Party Status & Character Attributes Modal (P) ---- */
+    if (g_rt.party_modal.open) {
+        update_virtual_cursor();
+        if (pressed & kR3) GamepadDispatchVirtualClick();
+        int step = poll_nav_step();
+        if (step == 0 || step == 3) GamepadDispatchKey(273);
+        else if (step == 2 || step == 1) GamepadDispatchKey(274);
+        if (pressed & kLB) GamepadDispatchKey(273);
+        if (pressed & kRB) GamepadDispatchKey(274);
+        if (pressed & kA) GamepadDispatchKey('c');
+        if (pressed & kX) GamepadDispatchKey('s');
+        if (pressed & kY) GamepadDispatchKey('i');
+        if (pressed & (kB | kStart)) GamepadDispatchKey(27);
+        return;
+    }
+
+    /* ---- State 3: Backpack / Equipment / Party Trade Modal (I) ---- */
+    if (g_rt.trade_modal.open) {
+        update_virtual_cursor();
+        if (pressed & kR3) GamepadDispatchVirtualClick();
+        int step = poll_nav_step();
+        if (step >= 0) GamepadDispatchKey(kNavSdlSym[step]);
+        if (pressed & kA) GamepadDispatchKey(13);
+        if (pressed & kX) GamepadDispatchKey('e');
+        if (pressed & kY) GamepadDispatchKey('g');
+        if (pressed & kLB) GamepadDispatchKey('q');
+        if (pressed & kRB) GamepadDispatchKey('r');
+        if (lt_pressed) GamepadDispatchKey('l');
+        if (rt_pressed) GamepadDispatchKey('f');
+        if (pressed & kL3) GamepadDispatchKey(9); /* Tab: Swap Left <-> Right */
+        if (pressed & kBack) GamepadDispatchKey('p'); /* Jump to Party Status */
+        if (pressed & kB) {
+            auto &tm = g_rt.trade_modal;
+            bool in_nested = (!tm.equip_view && tm.focus_right) ? !tm.right_stack.empty()
+                                                                : (!tm.focus_right && !tm.left_stack.empty());
+            GamepadDispatchKey(in_nested ? 8 /* Backspace: Up Level */ : 27 /* Esc: Close */);
+        }
+        if (pressed & kStart) GamepadDispatchKey(27);
+        return;
+    }
+
+    /* ---- State 4: Container Loot & Stash Modal ---- */
+    if (g_rt.cont_modal.open) {
+        update_virtual_cursor();
+        if (pressed & kR3) GamepadDispatchVirtualClick();
+        int step = poll_nav_step();
+        if (step >= 0) GamepadDispatchKey(kNavSdlSym[step]);
+        if (pressed & kA) GamepadDispatchKey(13);
+        if (pressed & kY) GamepadDispatchKey('a'); /* Take All */
+        if (pressed & kLB) GamepadDispatchKey('q');
+        if (pressed & kRB) GamepadDispatchKey('r');
+        if (pressed & (kB | kStart)) GamepadDispatchKey(27);
+        return;
+    }
+
+    /* ---- State 5: Floating Context Menu ---- */
+    if (g_rt.ctx_menu.open) {
+        int step = poll_nav_step();
+        if (step == 0) GamepadDispatchKey(273);
+        else if (step == 2) GamepadDispatchKey(274);
+        if (pressed & kA) GamepadDispatchKey(13);
+        if (pressed & (kB | kStart)) GamepadDispatchKey(27);
+        return;
+    }
+
+    /* ---- State 6: Window 2 Dialogue (Topics, ASKC Y/N, Quantity Bar, Pause, History Scroll) ---- */
+    bool in_talk_gets = WOU_ZH_IsInTalkInput();
+    bool in_win2_dialog = g_rt.win[2].active &&
+                          (in_talk_gets ||
+                           mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0 ||
+                           ReadCurrentClip().win_idx == 2);
+    if (in_win2_dialog) {
+        if (std::abs(ry) > 0.35 && now_ms >= gp.rscroll_ms) {
+            gp.rscroll_ms = now_ms + 80;
+            GamepadDispatchWheel((ry > 0.0) ? +2 : -2);
+        }
+        int step = poll_nav_step();
+        if (step == 1) GamepadDispatchKey(275); /* Right */
+        else if (step == 3) GamepadDispatchKey(276); /* Left */
+        else if (step == 0) GamepadDispatchWheel(+2); /* Up scrolls history */
+        else if (step == 2) GamepadDispatchWheel(-2); /* Down scrolls history */
+
+        if (pressed & kLB) {
+            if (g_rt.win2_focus_bar_kind == 1 && g_rt.topic_bar_total_pages > 1) {
+                g_rt.topic_bar_page = (g_rt.topic_bar_page + g_rt.topic_bar_total_pages - 1) % g_rt.topic_bar_total_pages;
+                g_rt.win2_focus_idx = 0;
+            }
+        }
+        if (pressed & kRB) {
+            if (g_rt.win2_focus_bar_kind == 1 && g_rt.topic_bar_total_pages > 1) {
+                g_rt.topic_bar_page = (g_rt.topic_bar_page + 1) % g_rt.topic_bar_total_pages;
+                g_rt.win2_focus_idx = 0;
+            }
+        }
+        if (pressed & kA) {
+            if (!in_talk_gets && g_rt.win2_waiting_pause) {
+                GamepadDispatchKey(32);
+            } else if (g_rt.win2_focus_idx < 0 && !g_rt.win2_nav_items.empty()) {
+                g_rt.win2_focus_idx = 0;
+                GamepadDispatchKey(13);
+            } else {
+                GamepadDispatchKey(13);
+            }
+        }
+        if (pressed & kB) {
+            GamepadDispatchKey(27);
+        }
+        return;
+    }
+
+    /* ---- State 7: Ranged Aiming / Target Selection (SelectMode == 1, MouseMode != 0) ---- */
+    if (g_rt.prof.ds_SelectMode != 0 && g_rt.u7.act.stage == RuntimeState::U7ActStage::Idle) {
+        uint8_t sel_mode = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_SelectMode));
+        int16_t mouse_mode = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)));
+        if (sel_mode == 1 && mouse_mode != 0) {
+            int dstep = poll_dir8_step();
+            if (dstep >= 0) BIOS_AddKeyToBuffer(kDir8Bios[dstep]);
+            if (pressed & kLB) GamepadDispatchKey('[');
+            if (pressed & kRB) GamepadDispatchKey(']');
+            if (pressed & kA) BIOS_AddKeyToBuffer(0x1C0D); /* Enter: Confirm */
+            if (pressed & kB) BIOS_AddKeyToBuffer(0x011B); /* Esc: Cancel */
+            if (pressed & kY) BIOS_AddKeyToBuffer(0x0F09); /* Tab: Map <-> Slot Cursor */
+            return;
+        }
+    }
+
+    /* ---- State 8: Main Map Exploration & Combat ---- */
+    update_virtual_cursor();
+    if ((pressed & kR3) || (rt_pressed && gp.vcur_vis_frames > 0)) {
+        GamepadDispatchVirtualClick();
+        return;
+    }
+
+    bool in_map_walkable = (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) == 0 &&
+                            mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) == 0 &&
+                            mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseOn)) != 0 &&
+                            mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)) == 0 &&
+                            (g_rt.prof.ds_SelectMode == 0 || mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_SelectMode)) == 0) &&
+                            !U7HasPendingCommand(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PendingCommand)))));
+    if (in_map_walkable) {
+        int dstep = poll_dir8_step();
+        if (dstep >= 0) {
+            TurnActiveActorToward(dstep);
+            BIOS_AddKeyToBuffer(kDir8Bios[dstep]);
+        }
+    }
+    if (EscMenuCanOpen()) {
+        if (pressed & kA) {
+            GamepadDispatchKey('e'); /* Front-tile Floating Context Menu */
+        } else if (pressed & kB) {
+            BIOS_AddKeyToBuffer(0x3920); /* Space: Pass turn */
+        } else if (pressed & kX) {
+            BIOS_AddKeyToBuffer(0x1E61); /* 'a': Attack (auto-locks closest enemy!) */
+        } else if (pressed & kY) {
+            GamepadDispatchKey('i'); /* Backpack / Equipment / Party Trade */
+        } else if (pressed & kRB) {
+            GamepadDispatchKey('p'); /* Party Overview & Character Attributes */
+        } else if (pressed & kLB) {
+            BIOS_AddKeyToBuffer(0x3062); /* 'b': Begin / Break Combat mode */
+        } else if (lt_pressed) {
+            BIOS_AddKeyToBuffer(0x1372); /* 'r': Rest / Camp */
+        } else if (rt_pressed) {
+            GamepadDispatchKey(']'); /* Cycle right-panel party member */
+        } else if (pressed & kL3) {
+            GamepadDispatchKey('o'); /* Cycle top-right native view */
+        } else if (pressed & kBack) {
+            GamepadDispatchKey(9); /* Tab: Interactive Automap */
+        } else if (pressed & kStart) {
+            GamepadDispatchKey(27); /* Esc: System Menu */
+        }
+    } else {
+        /* Fallback during native DOS prompts (e.g. Rest hours / Save Y/N) */
+        if (pressed & kA) BIOS_AddKeyToBuffer(0x1C0D);
+        else if (pressed & kB) BIOS_AddKeyToBuffer(0x011B);
+    }
+#endif
+}
+
+void WOU_ZH_DrawGamepadHudBar32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    if (!g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) return;
+    if (!g_rt.gamepad.mode_active) return;
+    /* Modals already adapt their own footer bars to gamepad legends */
+    if (g_rt.esc_menu.IsOpen() || g_rt.party_modal.open || g_rt.trade_modal.open ||
+        g_rt.cont_modal.open || g_rt.ctx_menu.open) {
+        return;
+    }
+
+    const char *hint = nullptr;
+    bool in_talk_gets = WOU_ZH_IsInTalkInput();
+    bool in_win2 = g_rt.win[2].active &&
+                   (in_talk_gets ||
+                    mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0 ||
+                    ReadCurrentClip().win_idx == 2);
+    if (in_win2) {
+        hint = (!in_talk_gets && g_rt.win2_waiting_pause)
+                   ? "[A] 繼續  ·  [右搖桿] 捲動對話紀錄"
+                   : "[←→] 選話題  ·  [A] 送出  ·  [B] 再見/取消  ·  [LB/RB] 翻頁  ·  [右搖桿] 捲動";
+    } else if (g_rt.prof.ds_SelectMode != 0 &&
+               mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_SelectMode)) == 1 &&
+               mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseMode)) != 0) {
+        /* Aiming reticle draws its own gamepad legend directly on map viewport */
+        return;
+    } else if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) == 0 &&
+               mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) == 0 &&
+               mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MouseOn)) != 0) {
+        hint = (g_rt.gamepad.vcur_vis_frames > 0)
+                   ? "[右搖桿] 移動游標  ·  [R3 / RT] 左鍵點擊  ·  [A] 前方互動  ·  [Start] 選單"
+                   : "[A] 互動  [X] 攻擊  [Y] 背包  [RB] 隊伍  [LB] 戰鬥  [LT] 休息  [Back] 地圖  [Start] 選單";
+    }
+    if (!hint) return;
+
+    int bar_h = int(11 * sy);
+    int bar_y = int(out_h) - bar_h;
+    int bar_x = int(4 * sx);
+    int bar_w = int(out_w) - int(8 * sx);
+    FillRectAlpha32(out_base, out_w, out_h, out_pitch, bar_x, bar_y, bar_w, bar_h, 16, 14, 12, 212, rs, gs, bs);
+    DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bar_x, bar_y, bar_w, bar_h, 1, 148, 122, 68, rs, gs, bs);
+    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bar_x + int(4 * sx), bar_y, bar_w - int(8 * sx), bar_h,
+                          std::max(8, 4 * scale_factor + scale_factor / 4), hint, 1, 244, 232, 194, rs, gs, bs);
+}
+
+} /* namespace */

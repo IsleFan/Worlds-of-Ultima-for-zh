@@ -584,6 +584,8 @@ struct RuntimeState {
     bool hover_tooltip_enabled = true;
     bool party_hud_enabled = true;
     bool combat_hud_enabled = true;
+    bool quick_heal_enabled = true;
+    bool gamepad_enabled = true;
     bool disable_ime_on_start = true;
     bool u7_mouse_enabled = true;
     bool u7_drag_enabled = true;
@@ -6290,6 +6292,9 @@ void WOU_ZH_Init(void) {
     g_rt.hover_tooltip_enabled = (GetEnvStr("WOU_ZH_HOVER_TOOLTIP") != "0");
     g_rt.party_hud_enabled = (GetEnvStr("WOU_ZH_PARTY_HUD") != "0");
     g_rt.combat_hud_enabled = (GetEnvStr("WOU_ZH_COMBAT_HUD") != "0");
+    g_rt.context_menu_enabled = (GetEnvStr("WOU_ZH_CONTEXT_MENU") != "0");
+    g_rt.quick_heal_enabled = (GetEnvStr("WOU_ZH_QUICK_HEAL") != "0");
+    g_rt.gamepad_enabled = (GetEnvStr("WOU_ZH_GAMEPAD") != "0");
     g_rt.disable_ime_on_start = (GetEnvStr("WOU_ZH_DISABLE_IME") != "0");
     {
         std::string cs = GetEnvStr("WOU_ZH_CONTROL_SCHEME");
@@ -9670,6 +9675,10 @@ void PartyStatusActivateAction(int action_id) {
         return;
     }
     if (action_id == 20204) { /* Quick Heal selected (or most wounded) party member */
+        if (!g_rt.quick_heal_enabled) {
+            PartyStatusShowToast("一鍵快速治療已於啟動器設定中關閉");
+            return;
+        }
         int sel = std::max(0, std::min(psz - 1, pm.sel_member));
         ExecuteQuickHeal(sel, true);
         return;
@@ -15275,7 +15284,7 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
         }
     }
     /* Hotkey E: open Floating Context Menu on the tile directly in front of the active character */
-    if ((sdl_sym == 'e' || sdl_sym == 'E') && EscMenuCanOpen()) {
+    if ((sdl_sym == 'e' || sdl_sym == 'E') && g_rt.context_menu_enabled && EscMenuCanOpen()) {
 #ifdef _WIN32
         bool mod_held = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
                         ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
@@ -15335,7 +15344,7 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
         }
     }
     /* Hotkey H: Authentic 1-key Quick Heal (consumes SE bandage 0x86 / MD O2 bottle 0x144 for most wounded member) */
-    if ((sdl_sym == 'h' || sdl_sym == 'H') && EscMenuCanOpen()) {
+    if ((sdl_sym == 'h' || sdl_sym == 'H') && g_rt.quick_heal_enabled && EscMenuCanOpen()) {
 #ifdef _WIN32
         bool mod_held = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
                         ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
@@ -15723,6 +15732,11 @@ int DetectNativeDosPromptKind() {
 
 void WOU_ZH_TickGamepad() {
 #ifdef _WIN32
+    if (!g_rt.gamepad_enabled) {
+        g_rt.gamepad.mode_active = false;
+        g_rt.gamepad.vcur_vis_frames = 0;
+        return;
+    }
     auto &gp = g_rt.gamepad;
     if (gp.vcur_vis_frames > 0) gp.vcur_vis_frames--;
 
@@ -16189,7 +16203,7 @@ void WOU_ZH_DrawGamepadHudBar32(
     uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
     double sx, double sy, int scale_factor,
     unsigned int rs, unsigned int gs, unsigned int bs) {
-    if (!g_wou_zh_hooks_active || !g_rt.gamepad.mode_active) return;
+    if (!g_wou_zh_hooks_active || !g_rt.gamepad_enabled || !g_rt.gamepad.mode_active) return;
 
     const char *hint = nullptr;
     if (g_rt.is_launcher) {

@@ -113,6 +113,11 @@ DEFAULT_GAME_SETTINGS: dict[str, Any] = {
     "u7_drag": True,
     "u7_autowalk": True,
     "u7_dblclick": True,
+    "hover_tooltip": True,
+    "combat_hud": True,
+    "context_menu": True,
+    "quick_heal": True,
+    "gamepad_enabled": True,
     "direct_game": False,
     "backup_saves": False,
     "cheat_debug_keys": False,
@@ -283,6 +288,11 @@ def build_launch_command(gid: str, cfg: dict[str, Any]) -> list[str]:
         f"-U7Drag:{'1' if cfg.get('u7_drag', True) else '0'}",
         f"-U7AutoWalk:{'1' if cfg.get('u7_autowalk', True) else '0'}",
         f"-U7DblClick:{'1' if cfg.get('u7_dblclick', True) else '0'}",
+        f"-HoverTooltip:{'1' if cfg.get('hover_tooltip', True) else '0'}",
+        f"-CombatHud:{'1' if cfg.get('combat_hud', True) else '0'}",
+        f"-ContextMenu:{'1' if cfg.get('context_menu', True) else '0'}",
+        f"-QuickHeal:{'1' if cfg.get('quick_heal', True) else '0'}",
+        f"-GamepadEnabled:{'1' if cfg.get('gamepad_enabled', True) else '0'}",
         f"-CheatDebugKeys:{'1' if cfg.get('cheat_debug_keys', False) else '0'}",
         f"-CheatGodMode:{'1' if cfg.get('cheat_god_mode', False) else '0'}",
         f"-CheatNoClip:{'1' if cfg.get('cheat_noclip', False) else '0'}",
@@ -873,6 +883,11 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 "u7_drag": tk.BooleanVar(),
                 "u7_autowalk": tk.BooleanVar(),
                 "u7_dblclick": tk.BooleanVar(),
+                "hover_tooltip": tk.BooleanVar(),
+                "combat_hud": tk.BooleanVar(),
+                "context_menu": tk.BooleanVar(),
+                "quick_heal": tk.BooleanVar(),
+                "gamepad_enabled": tk.BooleanVar(),
                 "disable_ime_on_start": tk.BooleanVar(),
                 "direct_game": tk.BooleanVar(),
                 "backup_saves": tk.BooleanVar(),
@@ -1193,6 +1208,36 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
 
             self._add_checkbox(
                 s3,
+                v["context_menu"],
+                "啟用左鍵／E 鍵浮動互動選單與原地轉向",
+                "左鍵點地圖／背包或按 E 鍵對正前方一格彈出互動指令選單（察看、使用、交談、裝備、開啟容器清單等）；關閉時左鍵回復單純察看。",
+            )
+            self._add_checkbox(
+                s3,
+                v["hover_tooltip"],
+                "啟用物品懸停提示與武器／防具／保暖／彈藥屬性檢視",
+                "滑鼠指在背包、紙娃娃裝備格或地圖物件上時顯示中文名稱、傷害、射程、防禦 AC、保暖度與剩餘彈藥數。",
+            )
+            self._add_checkbox(
+                s3,
+                v["combat_hud"],
+                "啟用戰鬥浮動血條與傷害／治療跳字",
+                "於敵我雙方頭頂顯示即時體力條與紅／綠數值跳字，掌握戰況更直覺。",
+            )
+            self._add_checkbox(
+                s3,
+                v["quick_heal"],
+                "啟用一鍵快速治療（H 鍵／手把 RT／隊伍視窗按鈕）",
+                "自動找最殘血隊員並真實消耗隊伍背包中的原版醫療物資（SE 消耗布條、MD 消耗含氧氣瓶），不破壞原版平衡。",
+            )
+            self._add_checkbox(
+                s3,
+                v["gamepad_enabled"],
+                "啟用原生 Windows XInput 搖桿支援與動態手把提示列",
+                "隨插即玩（支援 Xbox / XInput 控制器、右搖桿備用虛擬游標與創角／休息提示）；純鍵鼠玩家若擔心誤觸可關閉。",
+            )
+            self._add_checkbox(
+                s3,
                 v["disable_ime_on_start"],
                 "啟動遊戲時自動切換回英文輸入法（推薦）",
                 "防止注音／倉頡輸入法攔截遊戲快捷鍵；進入 NPC 對話輸入時仍可隨時切換中文輸入法直打關鍵詞。",
@@ -1385,6 +1430,11 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
             v["u7_drag"].set(bool(cfg.get("u7_drag", True)))
             v["u7_autowalk"].set(bool(cfg.get("u7_autowalk", True)))
             v["u7_dblclick"].set(bool(cfg.get("u7_dblclick", True)))
+            v["hover_tooltip"].set(bool(cfg.get("hover_tooltip", True)))
+            v["combat_hud"].set(bool(cfg.get("combat_hud", True)))
+            v["context_menu"].set(bool(cfg.get("context_menu", True)))
+            v["quick_heal"].set(bool(cfg.get("quick_heal", True)))
+            v["gamepad_enabled"].set(bool(cfg.get("gamepad_enabled", True)))
             v["disable_ime_on_start"].set(bool(cfg.get("disable_ime_on_start", True)))
             v["direct_game"].set(bool(cfg.get("direct_game", False)))
             v["backup_saves"].set(bool(cfg.get("backup_saves", False)))
@@ -1411,6 +1461,11 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
                 "u7_drag": bool(v["u7_drag"].get()),
                 "u7_autowalk": bool(v["u7_autowalk"].get()),
                 "u7_dblclick": bool(v["u7_dblclick"].get()),
+                "hover_tooltip": bool(v["hover_tooltip"].get()),
+                "combat_hud": bool(v["combat_hud"].get()),
+                "context_menu": bool(v["context_menu"].get()),
+                "quick_heal": bool(v["quick_heal"].get()),
+                "gamepad_enabled": bool(v["gamepad_enabled"].get()),
                 "direct_game": bool(v["direct_game"].get()),
                 "backup_saves": bool(v["backup_saves"].get()),
                 "cheat_debug_keys": bool(v["cheat_debug_keys"].get()),

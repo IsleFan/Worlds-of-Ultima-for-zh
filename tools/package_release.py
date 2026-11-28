@@ -35,18 +35,22 @@ FORBIDDEN_NAMES = {
 FORBIDDEN_EXTS = {".lzc", ".ovl", ".u6", ".sav"}
 
 REQUIRED_FILES = [
+    "開始遊玩_創世紀外傳繁中版.bat",
     "README.md",
     "NOTICE.md",
     "config/local.example.json",
     "config/user_settings.example.json",
     "docs/RELEASE_CHECKLIST.md",
     "docs/authority/AUTHORITY_STYLE_GUIDE.md",
+    "docs/licenses/OFL-1.1-jf-openhuninn.txt",
     "translations/manifest.json",
     "translations/glossary/authority_glossary.json",
     "translations/se/wou_zhtw.woupack",
     "translations/se/input_aliases.json",
     "translations/md/wou_zhtw.woupack",
     "translations/md/input_aliases.json",
+    "tools/wou_launcher.py",
+    "scripts/launch_wou_zhtw.bat",
     "scripts/play_wou_zhtw.ps1",
     "scripts/play_se_zhtw.bat",
     "scripts/play_md_zhtw.bat",
@@ -81,7 +85,29 @@ def audit_staging(stage_dir: Path) -> list[str]:
     return violations
 
 
-def build_release(version: str, include_dosbox: bool) -> dict:
+def resolve_font_path(explicit_font: str) -> Path:
+    candidates: list[Path] = []
+    if explicit_font:
+        candidates.append(Path(explicit_font))
+    candidates.append(ROOT / "fonts" / "jf-openhuninn-2.1.ttf")
+    local_cfg = ROOT / "config" / "local.json"
+    if local_cfg.is_file():
+        try:
+            data = json.loads(local_cfg.read_text(encoding="utf-8"))
+            fp = data.get("font_path")
+            if fp:
+                candidates.append(Path(fp))
+        except Exception:
+            pass
+    for c in candidates:
+        if c.is_file():
+            return c
+    raise FileNotFoundError(
+        "Could not locate jf-openhuninn-2.1.ttf (checked --font, fonts/, and config/local.json)"
+    )
+
+
+def build_release(version: str, include_dosbox: bool, include_font: bool, explicit_font: str = "") -> dict:
     pkg_name = f"Worlds-of-Ultima-zhTW-{version}"
     dist_root = ROOT / "dist"
     stage_dir = dist_root / pkg_name
@@ -116,6 +142,16 @@ def build_release(version: str, include_dosbox: bool) -> dict:
             shutil.copy2(copying_src, stage_dir / "dosbox-x" / "COPYING")
             copied.append("dosbox-x/COPYING")
 
+    if include_font:
+        font_src = resolve_font_path(explicit_font)
+        ofl_src = ROOT / "docs" / "licenses" / "OFL-1.1-jf-openhuninn.txt"
+        dst_font = stage_dir / "fonts" / "jf-openhuninn-2.1.ttf"
+        dst_font.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(font_src, dst_font)
+        copied.append("fonts/jf-openhuninn-2.1.ttf")
+        shutil.copy2(ofl_src, stage_dir / "fonts" / "OFL-1.1-jf-openhuninn.txt")
+        copied.append("fonts/OFL-1.1-jf-openhuninn.txt")
+
     violations = audit_staging(stage_dir)
     if violations:
         shutil.rmtree(stage_dir)
@@ -140,6 +176,7 @@ def build_release(version: str, include_dosbox: bool) -> dict:
         "status": "PASS",
         "version": version,
         "include_dosbox": include_dosbox,
+        "include_font": include_font,
         "file_count": len(sums_lines) + 1,
         "stage_dir": stage_dir.as_posix(),
         "zip_path": zip_path.as_posix(),
@@ -152,10 +189,18 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Package Worlds of Ultima zh-TW release archive")
     ap.add_argument("--version", default="v1.0.0-beta.1")
     ap.add_argument("--include-dosbox", action="store_true",
-                    help="Also bundle patched dosbox-x.exe + GPLv2 COPYING for local testing")
+                    help="Bundle patched dosbox-x.exe + GPLv2 COPYING")
+    ap.add_argument("--include-font", action="store_true",
+                    help="Bundle SIL OFL 1.1 jf-openhuninn-2.1.ttf + license text")
+    ap.add_argument("--font", default="",
+                    help="Explicit path to jf-openhuninn-2.1.ttf when using --include-font")
+    ap.add_argument("--out-of-the-box", action="store_true",
+                    help="Shorthand for --include-dosbox --include-font (ready-to-play release ZIP)")
     args = ap.parse_args()
 
-    res = build_release(args.version, args.include_dosbox)
+    inc_dosbox = args.include_dosbox or args.out_of_the_box
+    inc_font = args.include_font or args.out_of_the_box
+    res = build_release(args.version, inc_dosbox, inc_font, args.font)
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return 0
 

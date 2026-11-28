@@ -55,6 +55,16 @@ param(
 
     [object]$U7DblClick = $true,
 
+    [object]$HoverTooltip = $true,
+
+    [object]$CombatHud = $true,
+
+    [object]$ContextMenu = $true,
+
+    [object]$QuickHeal = $true,
+
+    [object]$GamepadEnabled = $true,
+
     [string]$TitleFontPath = "",
 
     [switch]$DirectGame,
@@ -95,6 +105,11 @@ $DisableIme     = ConvertTo-WouBool $DisableIme $true
 $U7Drag         = ConvertTo-WouBool $U7Drag $true
 $U7AutoWalk     = ConvertTo-WouBool $U7AutoWalk $true
 $U7DblClick     = ConvertTo-WouBool $U7DblClick $true
+$HoverTooltip   = ConvertTo-WouBool $HoverTooltip $true
+$CombatHud      = ConvertTo-WouBool $CombatHud $true
+$ContextMenu    = ConvertTo-WouBool $ContextMenu $true
+$QuickHeal      = ConvertTo-WouBool $QuickHeal $true
+$GamepadEnabled = ConvertTo-WouBool $GamepadEnabled $true
 $CheatDebugKeys = ConvertTo-WouBool $CheatDebugKeys $false
 $CheatGodMode   = ConvertTo-WouBool $CheatGodMode $false
 $CheatNoClip    = ConvertTo-WouBool $CheatNoClip $false
@@ -200,6 +215,21 @@ if (!$PSBoundParameters.ContainsKey("U7AutoWalk") -and $GameCfg -and $GameCfg.PS
 }
 if (!$PSBoundParameters.ContainsKey("U7DblClick") -and $GameCfg -and $GameCfg.PSObject.Properties["u7_dblclick"]) {
     $U7DblClick = [bool]$GameCfg.u7_dblclick
+}
+if (!$PSBoundParameters.ContainsKey("HoverTooltip") -and $GameCfg -and $GameCfg.PSObject.Properties["hover_tooltip"]) {
+    $HoverTooltip = [bool]$GameCfg.hover_tooltip
+}
+if (!$PSBoundParameters.ContainsKey("CombatHud") -and $GameCfg -and $GameCfg.PSObject.Properties["combat_hud"]) {
+    $CombatHud = [bool]$GameCfg.combat_hud
+}
+if (!$PSBoundParameters.ContainsKey("ContextMenu") -and $GameCfg -and $GameCfg.PSObject.Properties["context_menu"]) {
+    $ContextMenu = [bool]$GameCfg.context_menu
+}
+if (!$PSBoundParameters.ContainsKey("QuickHeal") -and $GameCfg -and $GameCfg.PSObject.Properties["quick_heal"]) {
+    $QuickHeal = [bool]$GameCfg.quick_heal
+}
+if (!$PSBoundParameters.ContainsKey("GamepadEnabled") -and $GameCfg -and $GameCfg.PSObject.Properties["gamepad_enabled"]) {
+    $GamepadEnabled = [bool]$GameCfg.gamepad_enabled
 }
 if (!$PSBoundParameters.ContainsKey("DirectGame") -and $GameCfg -and $GameCfg.PSObject.Properties["direct_game"] -and [bool]$GameCfg.direct_game) {
     $DirectGame = $true
@@ -403,6 +433,11 @@ $env:WOU_ZH_CONTROL_SCHEME = $ControlScheme
 $env:WOU_ZH_U7_DRAG          = if ($U7Drag) { "1" } else { "0" }
 $env:WOU_ZH_U7_AUTOWALK      = if ($U7AutoWalk) { "1" } else { "0" }
 $env:WOU_ZH_U7_DBLCLICK      = if ($U7DblClick) { "1" } else { "0" }
+$env:WOU_ZH_HOVER_TOOLTIP    = if ($HoverTooltip) { "1" } else { "0" }
+$env:WOU_ZH_COMBAT_HUD       = if ($CombatHud) { "1" } else { "0" }
+$env:WOU_ZH_CONTEXT_MENU     = if ($ContextMenu) { "1" } else { "0" }
+$env:WOU_ZH_QUICK_HEAL       = if ($QuickHeal) { "1" } else { "0" }
+$env:WOU_ZH_GAMEPAD          = if ($GamepadEnabled) { "1" } else { "0" }
 $env:WOU_ZH_CHEAT_DEBUG_KEYS = if ($CheatDebugKeys) { "1" } else { "0" }
 $env:WOU_ZH_CHEAT_GOD_MODE   = if ($CheatGodMode) { "1" } else { "0" }
 $env:WOU_ZH_CHEAT_NOCLIP     = if ($CheatNoClip) { "1" } else { "0" }

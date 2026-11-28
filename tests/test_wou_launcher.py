@@ -92,6 +92,11 @@ class TestWouLauncherSettings(unittest.TestCase):
         cfg["u7_drag"] = False
         cfg["u7_autowalk"] = True
         cfg["u7_dblclick"] = False
+        cfg["hover_tooltip"] = False
+        cfg["combat_hud"] = False
+        cfg["context_menu"] = False
+        cfg["quick_heal"] = False
+        cfg["gamepad_enabled"] = False
         cfg["direct_game"] = True
         cfg["backup_saves"] = True
         cfg["cheat_debug_keys"] = True
@@ -106,6 +111,11 @@ class TestWouLauncherSettings(unittest.TestCase):
         self.assertIn("-U7Drag:0", joined)
         self.assertIn("-U7AutoWalk:1", joined)
         self.assertIn("-U7DblClick:0", joined)
+        self.assertIn("-HoverTooltip:0", joined)
+        self.assertIn("-CombatHud:0", joined)
+        self.assertIn("-ContextMenu:0", joined)
+        self.assertIn("-QuickHeal:0", joined)
+        self.assertIn("-GamepadEnabled:0", joined)
         self.assertIn("-CheatDebugKeys:1", joined)
         self.assertIn("-CheatGodMode:1", joined)
         self.assertIn("-CheatNoClip:0", joined)

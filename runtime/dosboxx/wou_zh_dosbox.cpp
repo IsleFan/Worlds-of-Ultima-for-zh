@@ -303,6 +303,8 @@ struct GameAdapterProfile {
     uint16_t ds_StatusDirty = 0;    /* uint8_t StatusDirty (triggers RefreshStatus) */
     uint16_t ds_TileFlag = 0;       /* uint8_t far *TileFlag (0x40=DoubleV, 0x80=DoubleH) */
     uint16_t ds_TileFlag2 = 0;      /* uint8_t far *TileFlag2 (0x10=IsTileIg) */
+    uint16_t ds_NPCFlag = 0;        /* uint8_t far *NPCFlag (bits 0..2 = 8-way facing dir 0..7) */
+    uint16_t ds_VisibilityDirty = 0;/* int16 VisibilityDirty (forces DisplayTick map redraw) */
 };
 
 GameAdapterProfile MakeSeProfile() {
@@ -401,6 +403,8 @@ GameAdapterProfile MakeSeProfile() {
     p.ds_StatusDirty = 0x0202;    /* gameloop.c StatusDirty */
     p.ds_TileFlag = 0x6DF0;       /* main.c D_6DF0: far *TileFlag */
     p.ds_TileFlag2 = 0x7640;      /* main.c D_7640: far *TileFlag2 */
+    p.ds_NPCFlag = 0x4602;        /* BSS.ASM D_4602: far *NPCFlag */
+    p.ds_VisibilityDirty = 0x0D45;/* npctrack.c VisibilityDirty */
     return p;
 }
 
@@ -495,6 +499,8 @@ GameAdapterProfile MakeMdProfile() {
     p.ds_StatusDirty = 0x0F12;    /* gameloop.c StatusDirty */
     p.ds_TileFlag = 0x6DBA;       /* main.c / BSS.ASM: far *TileFlag */
     p.ds_TileFlag2 = 0x760A;      /* main.c / BSS.ASM: far *TileFlag2 */
+    p.ds_NPCFlag = 0x45CC;        /* BSS.ASM NPCFlag: far *NPCFlag */
+    p.ds_VisibilityDirty = 0x1431;/* npctrack.c VisibilityDirty */
     p.ds_Time_M = 0x1674;         /* gamestat.c Time_M */
     p.ds_Time_H = 0x1675;         /* gamestat.c Time_H */
     p.ds_Date_D = 0x1676;         /* gamestat.c Date_D */
@@ -2078,6 +2084,93 @@ void TriggerGuestStatusRefresh() {
     if ((sd == 0x92 || sd == 0x90) && st_mem >= 0 && st_mem < psz && st_mem < 8) {
         /* F1..F8 (0x3B00..0x4200) -> CON_getch() keeps current view & calls RefreshStatus() in-place! */
         BIOS_AddKeyToBuffer(uint16_t((0x3B + st_mem) << 8));
+    }
+}
+
+/* ---- Active Actor Facing Direction & Turn-In-Place Helpers (SE / MD Verified) ---- */
+
+int16_t GetActiveActorObj() {
+    if (g_rt.dgroup_seg == 0) return -1;
+    const bool is_md = (g_rt.prof.game_id == "md");
+    if (is_md && g_rt.prof.ds_GameFlags != 0 &&
+        (mem_readd(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_GameFlags)) & 0x10u) != 0) {
+        return 0; /* Dream Avatar is always obj 0 in MD Dream World */
+    }
+    int active = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Active)));
+    int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+    if (active >= psz) return 0; /* SE vehicle / raft */
+    if (active < 0 || active >= 8) active = 0;
+    return int16_t(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + active))));
+}
+
+int ReadGuestActorFacingDir(int16_t actor) {
+    if (actor < 0 || actor >= 256 || g_rt.dgroup_seg == 0) return 0;
+    if (g_rt.prof.ds_NPCFlag != 0) {
+        uint16_t f_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_NPCFlag));
+        uint16_t f_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCFlag + 2)));
+        if (f_seg != 0) {
+            return int(mem_readb(PhysMake(f_seg, uint16_t(f_off + actor))) & 7u);
+        }
+    }
+    uint16_t sh = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + actor * 2)));
+    return (((sh >> 12) & 3u) << 1);
+}
+
+/* Immediately turn the active character to face 8-way direction `dir` (0=N..7=NW),
+ * updating both NPCFlag[actor] & humanoid sprite frame even when movement is blocked! */
+void TurnActiveActorToward(int dir) {
+    if (dir < 0 || dir > 7 || !g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) return;
+    int16_t actor = GetActiveActorObj();
+    if (actor < 0 || actor >= 256) return;
+
+    /* 1. Update 8-way direction bits (0..2) in far NPCFlag[actor] */
+    if (g_rt.prof.ds_NPCFlag != 0) {
+        uint16_t f_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_NPCFlag));
+        uint16_t f_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCFlag + 2)));
+        if (f_seg != 0) {
+            PhysPt fpt = PhysMake(f_seg, uint16_t(f_off + actor));
+            uint8_t cur = mem_readb(fpt);
+            mem_writeb(fpt, uint8_t((cur & ~7u) | uint8_t(dir & 7)));
+        }
+    }
+
+    /* 2. Update humanoid sprite facing frame (exact FACE_TOWARD from SE & MD npctrack.c) */
+    PhysPt sh_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + actor * 2));
+    uint16_t sh = mem_readw(sh_pt);
+    uint16_t typ = sh & 0x3FFu;
+    uint16_t frm = (sh >> 10) & 0x3Fu;
+    const bool is_md = (g_rt.prof.game_id == "md");
+    bool is_humanoid = is_md ? (typ >= 0x156u && typ <= 0x166u)
+                             : ((typ >= 0x136u && typ <= 0x146u) || typ == 0x12Du);
+    if (is_humanoid) {
+        int dir_fram = int((frm >> 2) & 3u);
+        if ((dir & 1) == 0) {
+            dir_fram = (dir >> 1) & 3;
+        } else if ((((dir >> 1) - dir_fram + 1) & 3) > 1) {
+            dir_fram = (dir_fram + 2) & 3;
+        }
+        int sub_frm = ((frm & 3u) == 3u) ? 3 : 1; /* keep sitting if seated, else crisp standing pose */
+        uint16_t new_frm = uint16_t((dir_fram << 2) | sub_frm);
+        if (new_frm != frm) {
+            mem_writew(sh_pt, uint16_t(typ | (new_frm << 10)));
+            if (g_rt.prof.ds_VisibilityDirty != 0) {
+                mem_writew(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_VisibilityDirty), 1);
+            }
+        }
+    }
+}
+
+int SdlKeyToDir8(int sdl_sym) {
+    switch (sdl_sym) {
+        case 273: case 0x40000052: case 264: case 0x40000060: return 0; /* Up / KP_8 */
+        case 280: case 0x4000004B: case 265: case 0x40000061: return 1; /* PgUp / KP_9 */
+        case 275: case 0x4000004F: case 262: case 0x4000005E: return 2; /* Right / KP_6 */
+        case 281: case 0x4000004E: case 259: case 0x4000005B: return 3; /* PgDn / KP_3 */
+        case 274: case 0x40000051: case 258: case 0x4000005A: return 4; /* Down / KP_2 */
+        case 279: case 0x4000004D: case 257: case 0x40000059: return 5; /* End / KP_1 */
+        case 276: case 0x40000050: case 260: case 0x4000005C: return 6; /* Left / KP_4 */
+        case 278: case 0x4000004A: case 263: case 0x4000005F: return 7; /* Home / KP_7 */
+        default: return -1;
     }
 }
 
@@ -9770,6 +9863,20 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
         if (by < 4) by = 4;
         cm.box_x0 = bx; cm.box_y0 = by; cm.box_x1 = bx + box_w; cm.box_y1 = by + box_h;
 
+        /* Highlight targeted map tile cleanly while context menu is open */
+        if (cm.is_map_target && U7IsInMapView(cm.target_vx, cm.target_vy)) {
+            int tvx0 = (cm.target_vx >> 4) << 4;
+            int tvy0 = (cm.target_vy >> 4) << 4;
+            int tx0 = int(tvx0 * sx);
+            int ty0 = int(tvy0 * sy);
+            int tw  = int(16 * sx);
+            int th  = int(16 * sy);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, tx0 - 1, ty0 - 1, tw + 2, th + 2,
+                             std::max(1, scale_factor / 2), 20, 14, 10, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, tx0, ty0, tw, th,
+                             std::max(1, scale_factor / 2), 246, 206, 104, rs, gs, bs);
+        }
+
         /* Drop shadow + panel body + gold frame */
         FillRectAlpha32(out_base, out_w, out_h, out_pitch, bx + 4, by + 4, box_w, box_h, 0, 0, 0, 128, rs, gs, bs);
         FillRectAlpha32(out_base, out_w, out_h, out_pitch, bx, by, box_w, box_h, 24, 20, 16, 244, rs, gs, bs);
@@ -10525,152 +10632,6 @@ void EscMenuActivateAction(int action_id) {
 
     /* Multi-Slot Save click (400..406) */
     if (action_id >= 400 && action_id <= 406) {
-        int sid = action_id - 400;
-        if (in_combat) {
-            EscMenuShowToast("戰鬥中無法儲存進度（請先按 B 結束戰鬥）");
-            return;
-        }
-        bool occupied = (sid >= 0 && sid < int(g_rt.cached_slots.size()) && g_rt.cached_slots[size_t(sid)].exists);
-        if (occupied) {
-            em.confirm_slot_id = sid;
-            em.page = RuntimeState::EscMenuPage::ConfirmSave;
-            em.sel_idx = 0;
-            em.toast_frames = 0;
-            em.toast_msg.clear();
-        } else {
-            /* Empty slot: save immediately without extra confirmation */
-            EscMenuCloseToGame();
-            em.pending_save_slot = sid;
-            em.cmd_stage = RuntimeState::EscCmdStage::SendSaveKey;
-            em.cmd_quit_after_save = false;
-            em.cmd_wait_frames = 1;
-            em.cmd_timeout_frames = 30;
-        }
-        return;
-    }
-
-    /* Multi-Slot Load click (500..508) */
-    if (action_id >= 500 && action_id <= 508) {
-        int sid = action_id - 500;
-        bool occupied = (sid >= 0 && sid < int(g_rt.cached_slots.size()) && g_rt.cached_slots[size_t(sid)].exists);
-        if (!occupied) {
-            EscMenuShowToast("此槽位尚無存檔資料");
-            return;
-        }
-        em.confirm_slot_id = sid;
-        em.page = RuntimeState::EscMenuPage::ConfirmLoad;
-        em.sel_idx = 1; /* Default on Cancel for safety */
-        em.toast_frames = 0;
-        em.toast_msg.clear();
-        return;
-    }
-
-    switch (action_id) {
-        /* Main Menu (8 items) */
-        case 0: /* Resume */
-            EscMenuCloseToGame();
-            break;
-        case 1: /* Multi-Slot Save Manager */
-            if (in_combat) {
-                EscMenuShowToast("戰鬥中無法儲存進度（請先按 B 結束戰鬥）");
-            } else {
-                RefreshSaveSlotMetadata();
-                em.page = RuntimeState::EscMenuPage::SaveSlots;
-                em.slot_sel = 1;
-                em.toast_frames = 0;
-                em.toast_msg.clear();
-            }
-            break;
-        case 2: /* Multi-Slot Load Manager */
-            RefreshSaveSlotMetadata();
-            em.page = RuntimeState::EscMenuPage::LoadSlots;
-            em.slot_sel = 0;
-            em.toast_frames = 0;
-            em.toast_msg.clear();
-            break;
-        case 3: /* Automap */
-            OpenAutomapOverlay();
-            break;
-        case 4: /* Adventure Journal */
-            SaveJournal();
-            em.page = RuntimeState::EscMenuPage::Journal;
-            em.journal_line_scroll = 0;
-            em.toast_frames = 0;
-            em.toast_msg.clear();
-            break;
-        case 5: /* Controls Guide */
-            em.page = RuntimeState::EscMenuPage::Controls;
-            em.toast_frames = 0;
-            break;
-        case 6: /* Quick Settings */
-            em.page = RuntimeState::EscMenuPage::Settings;
-            em.sel_idx = 0;
-            em.toast_frames = 0;
-            break;
-        case 7: /* Quit Game */
-            em.page = RuntimeState::EscMenuPage::ConfirmQuit;
-            em.sel_idx = 2; /* Default on Cancel */
-            em.toast_frames = 0;
-            break;
-        case 8: /* Party Trade / Exchange Modal */
-            if (in_combat) {
-                EscMenuShowToast("戰鬥中無法交換物品（請先按 B 結束戰鬥）");
-            } else {
-                int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
-                if (psz < 2) {
-                    EscMenuShowToast("隊伍目前只有 1 人，尚無夥伴可交換物品");
-                } else {
-                    EscMenuCloseToGame();
-                    OpenPartyTradeModal();
-                }
-            }
-            break;
-
-        /* Confirm Save */
-        case 100:
-            if (in_combat) {
-                EscMenuShowToast("戰鬥中無法儲存進度！");
-            } else {
-                int sid = (em.confirm_slot_id >= 0) ? em.confirm_slot_id : 0;
-                EscMenuCloseToGame();
-                em.pending_save_slot = sid;
-                em.cmd_stage = RuntimeState::EscCmdStage::SendSaveKey;
-                em.cmd_quit_after_save = false;
-                em.cmd_wait_frames = 1;
-                em.cmd_timeout_frames = 30;
-            }
-            break;
-        case 101:
-            em.page = RuntimeState::EscMenuPage::SaveSlots;
-            break;
-
-        /* Confirm Load */
-        case 110: {
-            int sid = (em.confirm_slot_id >= 0) ? em.confirm_slot_id : 0;
-            if (!RestoreSaveFromSlot(sid)) {
-                EscMenuShowToast("還原存檔槽檔案失敗，請確認寫入權限");
-                break;
-            }
-            g_rt.hud_toast_msg = "✓ 已讀取" + SlotDisplayTitle(sid);
-            g_rt.hud_toast_frames = 160;
-            g_rt.combat_hud.Reset(U7NowMs() + 1200);
-            EscMenuCloseToGame();
-            em.cmd_stage = RuntimeState::EscCmdStage::SendLoadKey;
-            em.cmd_quit_after_save = false;
-            em.cmd_wait_frames = 1;
-            em.cmd_timeout_frames = 30;
-            break;
-        }
-        case 111:
-            em.page = RuntimeState::EscMenuPage::LoadSlots;
-            break;
-
-        /* Confirm Quit */
-        case 120: /* Save & Quit (also rotates auto_1 backup) */
-            if (in_combat) {
-                EscMenuShowToast("戰鬥中無法存檔，請改選「直接離開」或先結束戰鬥");
-            } else {
-                EscMenuCloseToGame();
                 em.pending_save_slot = 0;
                 em.cmd_stage = RuntimeState::EscCmdStage::SendSaveKey;
                 em.cmd_quit_after_save = true;
@@ -12114,6 +12075,7 @@ void WOU_ZH_TickAndDrawEscMenu32(
             rows.push_back({"F5 – F9",      "鍵盤快捷詞：F5姓名 F6職業 F7再見 F8是 F9否（是/否依情境出現）"});
             rows.push_back({"滾輪 / PgUp",  "回看對話歷史（PgDn/End 往下，紅字仍可直接點）"});
             rows.push_back({"中文輸入法",   "對話時直打中文詞按 Enter 自動轉譯成英文關鍵詞"});
+            rows.push_back({"方向鍵 / E 鍵", "方向鍵遇阻也會原地轉向；按 E 開啟正前方一格互動選單"});
             rows.push_back({"Tab / I / J",  "Tab 探索地圖；I 夥伴物品交換；J 冒險日誌（Esc 總選單）"});
             rows.push_back({"Ctrl + S / R", "原版快速存檔／讀檔（Esc 選單另提供 6+2 多槽管理）"});
             rows.push_back({"Ctrl+Q / Alt+X","結束並離開遊戲（建議先儲存進度）"});
@@ -12748,6 +12710,21 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
         /* In Map View when idle: right-click/hold walks natively via guest left button */
         if (U7IsInMapView(vx, vy)) {
             g_rt.u7.rmb_moving = true;
+            /* Also turn active character toward cursor direction even if blocked on first tile */
+            {
+                int rdx = vx - 88, rdy = vy - 88;
+                if (std::abs(rdx) > 6 || std::abs(rdy) > 6) {
+                    int sx_d = (rdx > 6) ? 1 : ((rdx < -6) ? -1 : 0);
+                    int sy_d = (rdy > 6) ? 1 : ((rdy < -6) ? -1 : 0);
+                    static const int kDirFromDelta[3][3] = {
+                        {7, 0, 1},
+                        {6, -1, 2},
+                        {5, 4, 3}
+                    };
+                    int d8 = kDirFromDelta[sy_d + 1][sx_d + 1];
+                    if (d8 >= 0) TurnActiveActorToward(d8);
+                }
+            }
             U7MoveGuestCursor(vx, vy);
             Mouse_ButtonPressed(0);
             return true;
@@ -12875,7 +12852,7 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
             cm.sel_idx = (cm.sel_idx + n - 1) % n;
         } else if ((sdl_sym == 274 || sdl_sym == 0x40000051 || sdl_sym == 's' || sdl_sym == 'S') && n > 0) {
             cm.sel_idx = (cm.sel_idx + 1) % n;
-        } else if ((sdl_sym == 13 || sdl_sym == 32) && cm.sel_idx >= 0 && cm.sel_idx < n) {
+        } else if ((sdl_sym == 13 || sdl_sym == 32 || sdl_sym == 'e' || sdl_sym == 'E') && cm.sel_idx >= 0 && cm.sel_idx < n) {
             ExecuteContextMenuAction(cm.items[size_t(cm.sel_idx)].cmd_id);
         } else if (sdl_sym >= '1' && sdl_sym <= '9' && (sdl_sym - '1') < n) {
             ExecuteContextMenuAction(cm.items[size_t(sdl_sym - '1')].cmd_id);
@@ -12888,6 +12865,42 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
         g_rt.u7.act.stage == RuntimeState::U7ActStage::AutoWalk) {
         U7CancelAutoWalk();
         if (sdl_sym == 27 /* SDLK_ESCAPE */) return true;
+    }
+    /* Turn-in-place when pressing directional movement keys (even if blocked by door/crate/NPC) */
+    if (EscMenuCanOpen()) {
+        int dir8 = SdlKeyToDir8(sdl_sym);
+        if (dir8 >= 0) {
+            TurnActiveActorToward(dir8);
+            return false; /* Let DOS game process movement normally */
+        }
+    }
+    /* Hotkey E: open Floating Context Menu on the tile directly in front of the active character */
+    if ((sdl_sym == 'e' || sdl_sym == 'E') && EscMenuCanOpen()) {
+#ifdef _WIN32
+        bool mod_held = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
+                        ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
+#else
+        bool mod_held = false;
+#endif
+        if (!mod_held) {
+            if (g_rt.u7.rmb_moving || g_rt.u7.act.walk_holding) {
+                Mouse_ButtonReleased(0);
+            }
+            g_rt.u7.Reset();
+            int16_t actor = GetActiveActorObj();
+            int dir = ReadGuestActorFacingDir(actor);
+            static const int kDirDx[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+            static const int kDirDy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
+            int front_vx = (5 + kDirDx[dir]) * 16 + 8;
+            int front_vy = (5 + kDirDy[dir]) * 16 + 8;
+            int anchor_sx = (front_vx * std::max(320, g_rt.last_out_w)) / 320;
+            int anchor_sy = (front_vy * std::max(200, g_rt.last_out_h)) / 200;
+            if (!OpenContextMenuAt(front_vx, front_vy, anchor_sx, anchor_sy, RuntimeState::U7Zone::Map)) {
+                g_rt.hud_toast_msg = "正前方一格沒有可互動的物件或人物";
+                g_rt.hud_toast_frames = 90;
+            }
+            return true;
+        }
     }
     if (sdl_sym == 9 /* SDLK_TAB */ && EscMenuCanOpen()) {
 #ifdef _WIN32

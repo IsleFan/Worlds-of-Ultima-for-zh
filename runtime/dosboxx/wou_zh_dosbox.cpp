@@ -895,6 +895,26 @@ struct RuntimeState {
         }
     } cont_modal;
 
+    struct PartyTradeModalState {
+        bool open = false;
+        int left_member = 0;
+        int right_member = 1;
+        int left_scroll = 0;
+        int right_scroll = 0;
+        std::string toast_msg;
+        int toast_frames = 0;
+        std::vector<EscHitbox> hitboxes;
+        int panel_x0 = 0, panel_y0 = 0, panel_x1 = 0, panel_y1 = 0;
+        void Close() {
+            open = false;
+            left_scroll = 0;
+            right_scroll = 0;
+            toast_msg.clear();
+            toast_frames = 0;
+            hitboxes.clear();
+        }
+    } trade_modal;
+
     uint16_t active_psp = 0;
     uint16_t load_seg = 0;
     uint16_t dgroup_seg = 0;
@@ -1063,6 +1083,7 @@ struct RuntimeState {
         esc_menu.Reset();
         ctx_menu.Close();
         cont_modal.Close();
+        trade_modal.Close();
         hover_tip.Reset();
         hud_toast_msg.clear();
         hud_toast_frames = 0;
@@ -1806,6 +1827,21 @@ int ComputeActorWeightTenths(int16_t npc_obj) {
     for (int guard = 0; cur >= 0 && cur < 2048 && guard < 1024; ++guard) {
         uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + cur)));
         if ((ost & 0x18u) == 0 || !GuestIsInside(cur, npc_obj)) break;
+        total += GetGuestObjWeightTenths(cur);
+        int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + cur * 2))));
+        if (nxt == cur) break;
+        cur = nxt;
+    }
+    return total;
+}
+
+int GetSubtreeWeightTenths(int16_t root_obj) {
+    if (root_obj < 0 || root_obj >= 2048 || g_rt.dgroup_seg == 0 || g_rt.prof.ds_Link == 0) return 0;
+    int total = GetGuestObjWeightTenths(root_obj);
+    int16_t cur = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + root_obj * 2))));
+    for (int guard = 0; cur >= 0 && cur < 2048 && guard < 1024; ++guard) {
+        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + cur)));
+        if ((ost & 0x18u) == 0 || !GuestIsInside(cur, root_obj)) break;
         total += GetGuestObjWeightTenths(cur);
         int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + cur * 2))));
         if (nxt == cur) break;
@@ -6362,8 +6398,8 @@ void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h) {
         for (size_t i = 0; i < em.hitboxes.size(); ++i) {
             const auto &hb = em.hitboxes[i];
             if (sx >= hb.x0 && sx < hb.x1 && sy >= hb.y0 && sy < hb.y1) {
-                if (em.page == RuntimeState::EscMenuPage::Main && hb.action_id >= 0 && hb.action_id < 8) {
-                    em.sel_idx = hb.action_id;
+                if (em.page == RuntimeState::EscMenuPage::Main && i < 9) {
+                    em.sel_idx = int(i);
                 } else if (em.page == RuntimeState::EscMenuPage::SaveSlots && hb.action_id >= 400 && hb.action_id <= 406) {
                     em.slot_sel = hb.action_id - 400;
                 } else if (em.page == RuntimeState::EscMenuPage::LoadSlots && hb.action_id >= 500 && hb.action_id <= 508) {
@@ -6383,7 +6419,7 @@ void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h) {
         }
         return;
     }
-    if (g_rt.cont_modal.open) {
+    if (g_rt.cont_modal.open || g_rt.trade_modal.open) {
         return;
     }
     if (g_rt.ctx_menu.open) {
@@ -7718,7 +7754,7 @@ void WOU_ZH_DrawHoverTooltip32(
     if (!g_rt.hover_tooltip_enabled || !g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) {
         return;
     }
-    if (g_rt.esc_menu.IsOpen() || g_rt.ctx_menu.open || g_rt.cont_modal.open ||
+    if (g_rt.esc_menu.IsOpen() || g_rt.ctx_menu.open || g_rt.cont_modal.open || g_rt.trade_modal.open ||
         g_rt.u7.lmb_dragging || g_rt.u7.rmb_moving ||
         g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle) {
         g_rt.hover_tip.Reset();
@@ -8003,6 +8039,140 @@ void ContainerShowToast(const std::string &msg, int frames = 135) {
     g_rt.cont_modal.toast_frames = frames;
 }
 
+void PartyTradeShowToast(const std::string &msg, int frames = 135) {
+    g_rt.trade_modal.toast_msg = msg;
+    g_rt.trade_modal.toast_frames = frames;
+}
+
+bool OpenPartyTradeModal(int preferred_left = -1, int preferred_right = -1) {
+    if (g_rt.dgroup_seg == 0) return false;
+    if (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InCombat)) != 0) {
+        g_rt.hud_toast_msg = "戰鬥中無法開啟夥伴物品交換（請先按 B 結束戰鬥）";
+        g_rt.hud_toast_frames = 150;
+        return false;
+    }
+    int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+    if (psz < 2) {
+        g_rt.hud_toast_msg = "隊伍目前只有 1 人，尚無夥伴可交換物品";
+        g_rt.hud_toast_frames = 150;
+        return false;
+    }
+    if (psz > 8) psz = 8;
+    int active = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Active)));
+    if (active < 0 || active >= psz) active = 0;
+
+    int lm = (preferred_left >= 0 && preferred_left < psz) ? preferred_left : active;
+    int rm = (preferred_right >= 0 && preferred_right < psz && preferred_right != lm)
+                 ? preferred_right
+                 : ((lm == 0) ? 1 : 0);
+
+    g_rt.ctx_menu.Close();
+    g_rt.cont_modal.Close();
+    auto &tm = g_rt.trade_modal;
+    tm.Close();
+    tm.open = true;
+    tm.left_member = lm;
+    tm.right_member = rm;
+    return true;
+}
+
+bool PartyTradeTransferItem(int16_t item_obj, bool left_to_right) {
+    auto &tm = g_rt.trade_modal;
+    if (!tm.open || item_obj < 0x100 || g_rt.dgroup_seg == 0) return false;
+    int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+    if (psz < 2) { tm.Close(); return false; }
+    if (psz > 8) psz = 8;
+    int src_idx = left_to_right ? tm.left_member : tm.right_member;
+    int dst_idx = left_to_right ? tm.right_member : tm.left_member;
+    if (src_idx < 0 || src_idx >= psz || dst_idx < 0 || dst_idx >= psz || src_idx == dst_idx) return false;
+
+    int16_t src_npc = int16_t(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + src_idx))));
+    int16_t dst_npc = int16_t(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + dst_idx))));
+    uint8_t src_nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + src_npc)));
+    uint8_t dst_nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + dst_npc)));
+    if ((src_nst & 0x10u) != 0 || (dst_nst & 0x10u) != 0) {
+        PartyTradeShowToast("陣亡隊員無法進行物品交換");
+        return false;
+    }
+
+    int str_v = int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_STREN + dst_npc))));
+    int dst_w = ComputeActorWeightTenths(dst_npc);
+    int item_w = GetSubtreeWeightTenths(item_obj);
+    if (dst_w + item_w > str_v * 20) {
+        std::string dnm = ReadPartyMemberNameZh(dst_idx);
+        if (dnm.empty()) dnm = "對方";
+        PartyTradeShowToast(dnm + " 負重不足，無法接收此物品");
+        return false;
+    }
+    auto dst_inv = CollectDirectChildren(dst_npc, true);
+    if (dst_inv.size() >= 16) {
+        std::string dnm = ReadPartyMemberNameZh(dst_idx);
+        if (dnm.empty()) dnm = "對方";
+        PartyTradeShowToast(dnm + " 背包已滿（最多 16 格）");
+        return false;
+    }
+
+    std::string inm = LookupObjDisplayNameZh(item_obj);
+    if (inm.empty()) inm = "物品";
+    std::string dnm = ReadPartyMemberNameZh(dst_idx);
+    if (dnm.empty()) dnm = "夥伴";
+
+    if (RelinkItemIntoOwner(item_obj, src_npc, dst_npc, 0x10 /* INVEN */)) {
+        PartyTradeShowToast("✓ 已將「" + inm + "」移交給 " + dnm);
+        return true;
+    }
+    PartyTradeShowToast("移交失敗");
+    return false;
+}
+
+void PartyTradeActivateAction(int action_id) {
+    auto &tm = g_rt.trade_modal;
+    if (!tm.open) return;
+    if (action_id == 5000) {
+        tm.Close();
+        return;
+    }
+    if (action_id == 5001) { /* Swap Left <-> Right */
+        std::swap(tm.left_member, tm.right_member);
+        std::swap(tm.left_scroll, tm.right_scroll);
+        return;
+    }
+    if (action_id >= 5100 && action_id < 5108) { /* Select Left member */
+        int idx = action_id - 5100;
+        if (idx == tm.right_member) {
+            std::swap(tm.left_member, tm.right_member);
+            std::swap(tm.left_scroll, tm.right_scroll);
+        } else {
+            tm.left_member = idx;
+            tm.left_scroll = 0;
+        }
+        return;
+    }
+    if (action_id >= 5200 && action_id < 5208) { /* Select Right member */
+        int idx = action_id - 5200;
+        if (idx == tm.left_member) {
+            std::swap(tm.left_member, tm.right_member);
+            std::swap(tm.left_scroll, tm.right_scroll);
+        } else {
+            tm.right_member = idx;
+            tm.right_scroll = 0;
+        }
+        return;
+    }
+    if (action_id == 5300) { if (tm.left_scroll > 0) tm.left_scroll--; return; }
+    if (action_id == 5301) { tm.left_scroll++; return; }
+    if (action_id == 5310) { if (tm.right_scroll > 0) tm.right_scroll--; return; }
+    if (action_id == 5311) { tm.right_scroll++; return; }
+    if (action_id >= 6000 && action_id < 8000) {
+        PartyTradeTransferItem(int16_t(action_id - 6000), true);
+        return;
+    }
+    if (action_id >= 8000 && action_id < 10000) {
+        PartyTradeTransferItem(int16_t(action_id - 8000), false);
+        return;
+    }
+}
+
 void OpenContainerModal(int16_t container_obj, bool is_map_container) {
     if (container_obj < 0 || container_obj >= 2048 || g_rt.dgroup_seg == 0) return;
     if (IsContainerStrictlyLocked(container_obj)) return;
@@ -8257,10 +8427,14 @@ bool OpenContextMenuAt(int vx, int vy, int sx, int sy, RuntimeState::U7Zone zone
                 cm.items.push_back({"攻擊目標", "A", 7, true, true});
                 cm.items.push_back({"察看", "L", 6, false, false});
             } else if (is_party) {
+                int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
                 if (obj != leader) {
                     cm.items.push_back({"交談", "T", 1, true, false});
                 }
-                cm.items.push_back({"察看", "L", 6, obj == leader, false});
+                if (psz >= 2) {
+                    cm.items.push_back({"交換物品", "I", 11, obj == leader, false});
+                }
+                cm.items.push_back({"察看", "L", 6, false, false});
             } else {
                 cm.items.push_back({"交談", "T", 1, true, false});
                 cm.items.push_back({"察看", "L", 6, false, false});
@@ -8388,6 +8562,10 @@ bool OpenContextMenuAt(int vx, int vy, int sx, int sy, RuntimeState::U7Zone zone
                 cm.items.push_back({"裝備", "穿戴", 8, !has_prim, false});
                 has_prim = true;
             }
+            int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+            if (psz >= 2) {
+                cm.items.push_back({"交給其他隊友", "I", 11, false, false});
+            }
             cm.items.push_back({"察看", "L", 6, !has_prim, false});
             cm.items.push_back({"丟棄至地面", "D", 9, false, false});
         }
@@ -8472,6 +8650,28 @@ void ExecuteContextMenuAction(int cmd_id) {
             a.stage = RuntimeState::U7ActStage::ClickDropIconMove;
             break;
         }
+        case 11: { /* Open 2-Pane Party Trade Modal */
+            int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+            if (psz > 8) psz = 8;
+            if (cm_copy.is_map_target && cm_copy.target_obj >= 0 && cm_copy.target_obj < 256) {
+                int target_pidx = -1;
+                for (int i = 0; i < psz; ++i) {
+                    if (int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + i)))) == cm_copy.target_obj) {
+                        target_pidx = i;
+                        break;
+                    }
+                }
+                if (target_pidx > 0) {
+                    OpenPartyTradeModal(0, target_pidx);
+                } else {
+                    OpenPartyTradeModal(active, -1);
+                }
+            } else {
+                int st_mem = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusMember))));
+                OpenPartyTradeModal(st_mem, -1);
+            }
+            break;
+        }
         default:
             break;
     }
@@ -8492,6 +8692,7 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
     if (in_conv || in_gets) {
         g_rt.ctx_menu.Close();
         g_rt.cont_modal.Close();
+        g_rt.trade_modal.Close();
         return;
     }
 
@@ -8897,6 +9098,243 @@ void WOU_ZH_TickAndDrawContextAndContainer32(
                                   166, 152, 130, rs, gs, bs);
         }
     }
+
+    /* ---- 3. 2-Pane Party Trade / Exchange Modal (Hotkey I) ---- */
+    if (g_rt.trade_modal.open) {
+        auto &tm = g_rt.trade_modal;
+        if (tm.toast_frames > 0) {
+            tm.toast_frames--;
+            if (tm.toast_frames == 0) tm.toast_msg.clear();
+        }
+        int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+        if (psz < 2) {
+            tm.Close();
+            return;
+        }
+        if (psz > 8) psz = 8;
+        if (tm.left_member < 0 || tm.left_member >= psz) tm.left_member = 0;
+        if (tm.right_member < 0 || tm.right_member >= psz || tm.right_member == tm.left_member) {
+            tm.right_member = (tm.left_member == 0) ? 1 : 0;
+        }
+        tm.hitboxes.clear();
+
+        FillRectAlpha32(out_base, out_w, out_h, out_pitch, 0, 0, int(out_w), int(out_h), 0, 0, 0, 124, rs, gs, bs);
+
+        int px0 = int(12 * sx), py0 = int(10 * sy), pw = int(296 * sx), ph = int(180 * sy);
+        tm.panel_x0 = px0; tm.panel_y0 = py0; tm.panel_x1 = px0 + pw; tm.panel_y1 = py0 + ph;
+
+        FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph, 24, 20, 16, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph, bd_t, 212, 174, 88, rs, gs, bs);
+
+        /* Header Bar */
+        int hdr_h = int(16 * sy);
+        FillRect32(out_base, out_w, out_h, out_pitch, px0 + bd_t, py0 + bd_t, pw - 2 * bd_t, hdr_h, 46, 35, 22, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, px0 + bd_t, py0 + hdr_h, pw - 2 * bd_t, 1, 136, 106, 56, rs, gs, bs);
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                              px0 + int(8 * sx), py0, pw - int(96 * sx), hdr_h,
+                              std::max(12, 6 * scale_factor), "夥伴物品交換（雙向即時移交）", 0,
+                              255, 228, 142, rs, gs, bs);
+
+        /* Swap button + Close button */
+        int clw = int(38 * sx), clh = int(12 * sy);
+        int clx = px0 + pw - clw - int(5 * sx), cly = py0 + int(2 * sy);
+        int sww = int(38 * sx), swx = clx - sww - int(4 * sx);
+        bool sw_hov = (g_rt.mouse_surf_x >= swx && g_rt.mouse_surf_x < swx + sww &&
+                       g_rt.mouse_surf_y >= cly && g_rt.mouse_surf_y < cly + clh);
+        FillRect32(out_base, out_w, out_h, out_pitch, swx, cly, sww, clh,
+                   sw_hov ? 82 : 48, sw_hov ? 64 : 38, sw_hov ? 26 : 24, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, swx, cly, sww, clh, 1,
+                         sw_hov ? 242 : 146, sw_hov ? 202 : 118, sw_hov ? 98 : 70, rs, gs, bs);
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, swx, cly, sww, clh,
+                              std::max(10, 5 * scale_factor), "⇄ 互換", 1, 248, 232, 184, rs, gs, bs);
+        tm.hitboxes.push_back({swx, cly, swx + sww, cly + clh, 5001});
+
+        bool cl_hov = (g_rt.mouse_surf_x >= clx && g_rt.mouse_surf_x < clx + clw &&
+                       g_rt.mouse_surf_y >= cly && g_rt.mouse_surf_y < cly + clh);
+        FillRect32(out_base, out_w, out_h, out_pitch, clx, cly, clw, clh,
+                   cl_hov ? 96 : 56, cl_hov ? 44 : 36, cl_hov ? 34 : 26, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, clx, cly, clw, clh, 1,
+                         cl_hov ? 242 : 146, cl_hov ? 172 : 118, cl_hov ? 112 : 70, rs, gs, bs);
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, clx, cly, clw, clh,
+                              std::max(10, 5 * scale_factor), "× 關閉", 1, 248, 228, 186, rs, gs, bs);
+        tm.hitboxes.push_back({clx, cly, clx + clw, cly + clh, 5000});
+
+        int bar_x = px0 + int(6 * sx);
+        int bar_w = pw - int(12 * sx);
+        int pane_y = py0 + int(19 * sy);
+        int pane_h = int(152 * sy);
+        int pane_gap = int(6 * sx);
+        int pane_w = (bar_w - pane_gap) / 2;
+
+        auto draw_member_pane = [&](bool is_left, int pane_x) {
+            int mem_idx = is_left ? tm.left_member : tm.right_member;
+            int &scroll = is_left ? tm.left_scroll : tm.right_scroll;
+            uint8_t npc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + mem_idx)));
+            uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + npc)));
+            bool dead = (nst & 0x10u) != 0;
+
+            /* Pane Frame */
+            FillRect32(out_base, out_w, out_h, out_pitch, pane_x, pane_y, pane_w, pane_h, 20, 17, 14, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, pane_x, pane_y, pane_w, pane_h, 1,
+                             is_left ? 124 : 92, is_left ? 98 : 122, is_left ? 56 : 112, rs, gs, bs);
+
+            /* Member Selector Strip inside Pane */
+            int sel_y = pane_y + int(2 * sy);
+            int sel_h = int(14 * sy);
+            int sel_x = pane_x + int(3 * sx);
+            int sel_w = pane_w - int(6 * sx);
+            int sgap = int(2 * sx);
+            int tab_w = (sel_w - sgap * (psz - 1)) / psz;
+            int tfpx = std::max(9, 4 * scale_factor + scale_factor / 2);
+            for (int i = 0; i < psz; ++i) {
+                int tx = sel_x + i * (tab_w + sgap);
+                std::string pnm = ReadPartyMemberNameZh(i);
+                if (pnm.empty()) pnm = "隊員" + std::to_string(i + 1);
+                bool active = (i == mem_idx);
+                bool other = (i == (is_left ? tm.right_member : tm.left_member));
+                bool hov = (g_rt.mouse_surf_x >= tx && g_rt.mouse_surf_x < tx + tab_w &&
+                            g_rt.mouse_surf_y >= sel_y && g_rt.mouse_surf_y < sel_y + sel_h);
+                uint8_t br = active ? (is_left ? 88 : 34) : (hov ? 54 : (other ? 24 : 32));
+                uint8_t bg = active ? (is_left ? 64 : 74) : (hov ? 44 : (other ? 20 : 27));
+                uint8_t bb = active ? (is_left ? 26 : 68) : (hov ? 26 : (other ? 17 : 21));
+                FillRect32(out_base, out_w, out_h, out_pitch, tx, sel_y, tab_w, sel_h, br, bg, bb, rs, gs, bs);
+                DrawBoxOutline32(out_base, out_w, out_h, out_pitch, tx, sel_y, tab_w, sel_h,
+                                 active ? bd_t : 1,
+                                 active ? (is_left ? 242 : 124) : 84,
+                                 active ? (is_left ? 202 : 216) : 70,
+                                 active ? (is_left ? 98  : 196) : 48, rs, gs, bs);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, tx + 1, sel_y, tab_w - 2, sel_h,
+                                      tfpx, pnm.c_str(), 1,
+                                      active ? 255 : (other ? 116 : 204),
+                                      active ? 244 : (other ? 108 : 194),
+                                      active ? 192 : (other ? 96  : 172), rs, gs, bs);
+                tm.hitboxes.push_back({tx, sel_y, tx + tab_w, sel_y + sel_h, (is_left ? 5100 : 5200) + i});
+            }
+
+            /* Live Carry Weight Progress Bar + Slot Count */
+            auto items = CollectDirectChildren(int16_t(npc), true);
+            int cur_w = ComputeActorWeightTenths(npc);
+            int cur_st = (cur_w + 5) / 10;
+            int max_st = std::max(1, int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_STREN + npc)))) * 2);
+            int pct = (cur_st * 100) / max_st;
+
+            int wb_y = pane_y + int(18 * sy);
+            int wb_h = int(11 * sy);
+            FillRect32(out_base, out_w, out_h, out_pitch, sel_x, wb_y, sel_w, wb_h, 30, 25, 20, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, sel_x, wb_y, sel_w, wb_h, 1, 78, 66, 48, rs, gs, bs);
+            int fw = ((sel_w - 2) * std::min(cur_st, max_st)) / max_st;
+            if (cur_st > 0 && fw < 2) fw = 2;
+            if (fw > 0 && wb_h > 2) {
+                uint8_t fr = (pct >= 90) ? 186 : ((pct >= 70) ? 176 : (is_left ? 88 : 42));
+                uint8_t fg = (pct >= 90) ? 52  : ((pct >= 70) ? 132 : (is_left ? 138 : 134));
+                uint8_t fb = (pct >= 90) ? 46  : ((pct >= 70) ? 38  : (is_left ? 62 : 118));
+                FillRect32(out_base, out_w, out_h, out_pitch, sel_x + 1, wb_y + 1, fw, wb_h - 2, fr, fg, fb, rs, gs, bs);
+            }
+            char wbuf[64];
+            snprintf(wbuf, sizeof(wbuf), "負重 %d/%ds  ·  背包 %zu/16 格%s",
+                     cur_st, max_st, items.size(), dead ? "（陣亡）" : "");
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, sel_x + 2, wb_y, sel_w - 4, wb_h,
+                                  tfpx, wbuf, 1, 248, 240, 214, rs, gs, bs);
+
+            /* Scrollable Item Rows */
+            int list_y = pane_y + int(32 * sy);
+            int row_h = int(14 * sy);
+            const int kVisRows = 7;
+            int max_sc = std::max(0, int(items.size()) - kVisRows);
+            if (scroll > max_sc) scroll = max_sc;
+            if (scroll < 0) scroll = 0;
+
+            int rfpx = std::max(10, 5 * scale_factor);
+            int bfpx = std::max(9,  4 * scale_factor + scale_factor / 2);
+
+            if (items.empty()) {
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, pane_x, list_y + int(22 * sy),
+                                      pane_w, int(24 * sy), rfpx, "（背包目前沒有可移交物品）", 1,
+                                      148, 136, 116, rs, gs, bs);
+            } else {
+                int btn_w = int(34 * sx);
+                int wt_w  = int(22 * sx);
+                for (int r = 0; r < kVisRows; ++r) {
+                    int idx = scroll + r;
+                    if (idx >= int(items.size())) break;
+                    int16_t item = items[size_t(idx)];
+                    int ry = list_y + r * row_h;
+                    if (r & 1) {
+                        FillRect32(out_base, out_w, out_h, out_pitch, pane_x + 2, ry, pane_w - 4, row_h,
+                                   is_left ? 26 : 24, is_left ? 22 : 24, is_left ? 17 : 22, rs, gs, bs);
+                    }
+                    std::string inm = LookupObjDisplayNameZh(item);
+                    if (inm.empty()) inm = "物品";
+                    uint16_t ish = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + item * 2)));
+                    uint16_t ityp = ish & 0x3FFu;
+                    if (IsStackableObjType(ityp) && g_rt.prof.ds_Amount != 0) {
+                        int qty = int(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + item * 2))) & 0xFFu);
+                        if (qty > 1) inm += " x" + std::to_string(qty);
+                    }
+                    std::string wstr = FormatWeightTenthsZh(GetSubtreeWeightTenths(item));
+                    int name_w = pane_w - btn_w - wt_w - int(10 * sx);
+                    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, pane_x + int(4 * sx), ry, name_w, row_h,
+                                          rfpx, inm.c_str(), 0, 238, 230, 210, rs, gs, bs);
+                    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, pane_x + int(4 * sx) + name_w, ry, wt_w, row_h,
+                                          bfpx, wstr.c_str(), 2, 162, 152, 132, rs, gs, bs);
+
+                    int bx = pane_x + pane_w - btn_w - int(3 * sx);
+                    int by = ry + 1, bh = row_h - 2;
+                    bool bhov = !dead && (g_rt.mouse_surf_x >= bx && g_rt.mouse_surf_x < bx + btn_w &&
+                                          g_rt.mouse_surf_y >= by && g_rt.mouse_surf_y < by + bh);
+                    FillRect32(out_base, out_w, out_h, out_pitch, bx, by, btn_w, bh,
+                               is_left ? (bhov ? 98 : 56) : (bhov ? 42 : 28),
+                               is_left ? (bhov ? 74 : 44) : (bhov ? 88 : 56),
+                               is_left ? (bhov ? 28 : 22) : (bhov ? 78 : 52), rs, gs, bs);
+                    DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx, by, btn_w, bh, 1,
+                                     is_left ? (bhov ? 244 : 152) : (bhov ? 132 : 76),
+                                     is_left ? (bhov ? 204 : 122) : (bhov ? 224 : 148),
+                                     is_left ? (bhov ? 98  : 66)  : (bhov ? 198 : 134), rs, gs, bs);
+                    DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bx, by, btn_w, bh,
+                                          bfpx, is_left ? "移交 →" : "← 移交", 1,
+                                          is_left ? (bhov ? 255 : 244) : (bhov ? 232 : 178),
+                                          is_left ? (bhov ? 244 : 222) : (bhov ? 255 : 238),
+                                          is_left ? (bhov ? 186 : 158) : (bhov ? 242 : 220), rs, gs, bs);
+                    if (!dead) {
+                        tm.hitboxes.push_back({bx, by, bx + btn_w, by + bh, (is_left ? 6000 : 8000) + int(item)});
+                    }
+                }
+            }
+
+            if (max_sc > 0) {
+                int fy = pane_y + pane_h - int(15 * sy);
+                int fh = int(12 * sy);
+                int sw = int(16 * sx);
+                int ux = pane_x + pane_w - sw * 2 - int(6 * sx);
+                int dx_p = pane_x + pane_w - sw - int(4 * sx);
+                FillRect32(out_base, out_w, out_h, out_pitch, ux, fy, sw, fh, 42, 34, 24, rs, gs, bs);
+                DrawBoxOutline32(out_base, out_w, out_h, out_pitch, ux, fy, sw, fh, 1, 118, 94, 54, rs, gs, bs);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, ux, fy, sw, fh, bfpx, "▲", 1, 224, 206, 168, rs, gs, bs);
+                tm.hitboxes.push_back({ux, fy, ux + sw, fy + fh, is_left ? 5300 : 5310});
+                FillRect32(out_base, out_w, out_h, out_pitch, dx_p, fy, sw, fh, 42, 34, 24, rs, gs, bs);
+                DrawBoxOutline32(out_base, out_w, out_h, out_pitch, dx_p, fy, sw, fh, 1, 118, 94, 54, rs, gs, bs);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, dx_p, fy, sw, fh, bfpx, "▼", 1, 224, 206, 168, rs, gs, bs);
+                tm.hitboxes.push_back({dx_p, fy, dx_p + sw, fy + fh, is_left ? 5301 : 5311});
+            }
+        };
+
+        draw_member_pane(true, bar_x);
+        draw_member_pane(false, bar_x + pane_w + pane_gap);
+
+        /* Bottom Toast / Hint Bar */
+        int fy = py0 + ph - int(15 * sy), fh = int(13 * sy);
+        int ffpx = std::max(10, 5 * scale_factor);
+        if (!tm.toast_msg.empty()) {
+            bool ok_t = (tm.toast_msg.rfind("✓", 0) == 0);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, px0 + int(8 * sx), fy, pw - int(16 * sx), fh,
+                                  ffpx, tm.toast_msg.c_str(), 1,
+                                  ok_t ? 168 : 252, ok_t ? 242 : 146, ok_t ? 174 : 118, rs, gs, bs);
+        } else {
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, px0 + int(8 * sx), fy, pw - int(16 * sx), fh,
+                                  ffpx, "點「移交」雙向傳遞物品  ·  上方切換左右隊員  ·  滾輪捲動  ·  右鍵 / Esc / I 關閉", 1,
+                                  166, 152, 130, rs, gs, bs);
+        }
+    }
 }
 
 bool EscMenuCanOpen() {
@@ -9066,6 +9504,19 @@ void EscMenuActivateAction(int action_id) {
             em.page = RuntimeState::EscMenuPage::ConfirmQuit;
             em.sel_idx = 2; /* Default on Cancel */
             em.toast_frames = 0;
+            break;
+        case 8: /* Party Trade / Exchange Modal */
+            if (in_combat) {
+                EscMenuShowToast("戰鬥中無法交換物品（請先按 B 結束戰鬥）");
+            } else {
+                int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+                if (psz < 2) {
+                    EscMenuShowToast("隊伍目前只有 1 人，尚無夥伴可交換物品");
+                } else {
+                    EscMenuCloseToGame();
+                    OpenPartyTradeModal();
+                }
+            }
             break;
 
         /* Confirm Save */
@@ -9388,19 +9839,22 @@ void EscMenuOnKeyDown(int sdl_sym) {
 
     switch (em.page) {
         case RuntimeState::EscMenuPage::Main: {
+            static const int kMainAct[9] = {0, 1, 2, 3, 4, 8, 5, 6, 7};
             if (is_up) {
-                em.sel_idx = (em.sel_idx + 7) % 8;
+                em.sel_idx = (em.sel_idx + 8) % 9;
             } else if (is_down) {
-                em.sel_idx = (em.sel_idx + 1) % 8;
-            } else if (sdl_sym >= '1' && sdl_sym <= '8') {
+                em.sel_idx = (em.sel_idx + 1) % 9;
+            } else if (sdl_sym >= '1' && sdl_sym <= '9') {
                 em.sel_idx = sdl_sym - '1';
-                EscMenuActivateAction(em.sel_idx);
+                EscMenuActivateAction(kMainAct[em.sel_idx]);
             } else if (sdl_sym == 9 /* SDLK_TAB */) {
                 EscMenuActivateAction(3);
             } else if (sdl_sym == 'j' || sdl_sym == 'J') {
                 EscMenuActivateAction(4);
-            } else if (is_enter) {
-                EscMenuActivateAction(em.sel_idx);
+            } else if (sdl_sym == 'i' || sdl_sym == 'I') {
+                EscMenuActivateAction(8);
+            } else if (is_enter && em.sel_idx >= 0 && em.sel_idx < 9) {
+                EscMenuActivateAction(kMainAct[em.sel_idx]);
             }
             break;
         }
@@ -9695,28 +10149,29 @@ void WOU_ZH_TickAndDrawEscMenu32(
         em.hitboxes.push_back({x0, y0, x0 + w, y0 + h, action_id});
     };
 
-    /* ---- Page 1: Main Integrated Pause Menu (8 items) ---- */
+    /* ---- Page 1: Main Integrated Pause Menu (9 items) ---- */
     if (em.page == RuntimeState::EscMenuPage::Main) {
-        draw_card(74, 10, 172, 180, std::string(game_title) + "遊戲選單", -1);
+        draw_card(74, 8, 172, 184, std::string(game_title) + "遊戲選單", -1);
 
-        struct MainItem { const char *label; const char *hint; bool danger; };
-        static const MainItem kItems[8] = {
-            {"繼續遊戲",         "Esc",       false},
-            {"存檔管理",         "多槽存檔",  false},
-            {"讀檔管理",         "多槽讀檔",  false},
-            {"探索地圖",         "按 Tab",    false},
-            {"冒險日誌",         "按 J 開啟", false},
-            {"按鍵與操作說明",   "4 頁速查",  false},
-            {"即時設定",         "提示·HUD",  false},
-            {"離開遊戲",         "Ctrl+Q",    true},
+        struct MainItem { const char *label; const char *hint; bool danger; int action_id; };
+        static const MainItem kItems[9] = {
+            {"繼續遊戲",         "Esc",       false, 0},
+            {"存檔管理",         "多槽存檔",  false, 1},
+            {"讀檔管理",         "多槽讀檔",  false, 2},
+            {"探索地圖",         "按 Tab",    false, 3},
+            {"冒險日誌",         "按 J 開啟", false, 4},
+            {"夥伴物品交換",     "按 I 開啟", false, 8},
+            {"按鍵與操作說明",   "4 頁速查",  false, 5},
+            {"即時設定",         "提示·HUD",  false, 6},
+            {"離開遊戲",         "Ctrl+Q",    true,  7},
         };
-        for (int i = 0; i < 8; ++i) {
-            draw_action_btn(86, 30 + i * 17, 148, 14,
+        for (int i = 0; i < 9; ++i) {
+            draw_action_btn(86, 27 + i * 16, 148, 14,
                             kItems[i].label, kItems[i].hint,
-                            em.sel_idx == i, kItems[i].danger, i);
+                            em.sel_idx == i, kItems[i].danger, kItems[i].action_id);
         }
 
-        int fy0 = int(167 * sy), fh = int(18 * sy);
+        int fy0 = int(172 * sy), fh = int(17 * sy);
         int fpx = std::max(10, 5 * scale_factor);
         if (!em.toast_msg.empty()) {
             DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
@@ -10542,7 +10997,7 @@ void WOU_ZH_TickAndDrawEscMenu32(
             rows.push_back({"F5 – F9",      "鍵盤快捷詞：F5姓名 F6職業 F7再見 F8是 F9否（是/否依情境出現）"});
             rows.push_back({"滾輪 / PgUp",  "回看對話歷史（PgDn/End 往下，紅字仍可直接點）"});
             rows.push_back({"中文輸入法",   "對話時直打中文詞按 Enter 自動轉譯成英文關鍵詞"});
-            rows.push_back({"Esc / Tab / J", "Esc 開啟選單與多槽存讀檔；Tab 探索地圖；J 冒險日誌"});
+            rows.push_back({"Tab / I / J",  "Tab 探索地圖；I 夥伴物品交換；J 冒險日誌（Esc 總選單）"});
             rows.push_back({"Ctrl + S / R", "原版快速存檔／讀檔（Esc 選單另提供 6+2 多槽管理）"});
             rows.push_back({"Ctrl+Q / Alt+X","結束並離開遊戲（建議先儲存進度）"});
             rows.push_back({"Ctrl + Z",     is_md ? "切換遊戲音效開關；Ctrl+A 切換背景音樂開關"
@@ -10798,6 +11253,14 @@ bool WOU_ZH_OnMouseWheel(int delta_lines) {
         }
         return true;
     }
+    if (g_rt.trade_modal.open) {
+        if (g_rt.mouse_surf_x < g_rt.last_out_w / 2) {
+            g_rt.trade_modal.left_scroll = std::max(0, g_rt.trade_modal.left_scroll + (delta_lines > 0 ? -1 : 1));
+        } else {
+            g_rt.trade_modal.right_scroll = std::max(0, g_rt.trade_modal.right_scroll + (delta_lines > 0 ? -1 : 1));
+        }
+        return true;
+    }
     if (g_rt.cont_modal.open) {
         if (g_rt.mouse_surf_x < g_rt.last_out_w / 2) {
             g_rt.cont_modal.left_scroll = std::max(0, g_rt.cont_modal.left_scroll + (delta_lines > 0 ? -1 : 1));
@@ -10821,7 +11284,8 @@ bool WOU_ZH_IsU7ActionBusy(void) {
            (g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle ||
             g_rt.esc_menu.IsOpen() ||
             g_rt.ctx_menu.open ||
-            g_rt.cont_modal.open);
+            g_rt.cont_modal.open ||
+            g_rt.trade_modal.open);
 }
 
 bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h) {
@@ -10881,6 +11345,29 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
                         em.map_drag_start_cy = em.map_center_y;
                     }
                 }
+            }
+        }
+        return true;
+    }
+
+    /* ---- 0a. 2-Pane Party Trade Modal consumes mouse while open ---- */
+    if (g_rt.trade_modal.open) {
+        if (!is_down) return true;
+        g_rt.esc_menu.swallow_mouse_up = true;
+        if (sdl_btn == 3 /* SDL_BUTTON_RIGHT */) {
+            g_rt.trade_modal.Close();
+        } else if (sdl_btn == 1 /* SDL_BUTTON_LEFT */) {
+            bool hit = false;
+            for (const auto &hb : g_rt.trade_modal.hitboxes) {
+                if (sx >= hb.x0 && sx < hb.x1 && sy >= hb.y0 && sy < hb.y1) {
+                    PartyTradeActivateAction(hb.action_id);
+                    hit = true;
+                    break;
+                }
+            }
+            if (!hit && (sx < g_rt.trade_modal.panel_x0 || sx >= g_rt.trade_modal.panel_x1 ||
+                         sy < g_rt.trade_modal.panel_y0 || sy >= g_rt.trade_modal.panel_y1)) {
+                g_rt.trade_modal.Close();
             }
         }
         return true;
@@ -11228,6 +11715,14 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
         EscMenuOnKeyDown(sdl_sym);
         return true;
     }
+    if (g_wou_zh_hooks_active && !g_rt.is_launcher && g_rt.trade_modal.open) {
+        if (sdl_sym == 27 /* Esc */ || sdl_sym == 'i' || sdl_sym == 'I') {
+            g_rt.trade_modal.Close();
+        } else if (sdl_sym == 9 /* Tab */) {
+            PartyTradeActivateAction(5001); /* Swap Left <-> Right */
+        }
+        return true;
+    }
     if (g_wou_zh_hooks_active && !g_rt.is_launcher && g_rt.cont_modal.open) {
         if (sdl_sym == 27 /* Esc */) {
             g_rt.cont_modal.Close();
@@ -11274,6 +11769,22 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
             }
             g_rt.u7.Reset();
             OpenAutomapOverlay();
+            return true;
+        }
+    }
+    if ((sdl_sym == 'i' || sdl_sym == 'I') && EscMenuCanOpen()) {
+#ifdef _WIN32
+        bool mod_held = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
+                        ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
+#else
+        bool mod_held = false;
+#endif
+        if (!mod_held) {
+            if (g_rt.u7.rmb_moving || g_rt.u7.act.walk_holding) {
+                Mouse_ButtonReleased(0);
+            }
+            g_rt.u7.Reset();
+            OpenPartyTradeModal();
             return true;
         }
     }

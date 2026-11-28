@@ -34,8 +34,7 @@ FORBIDDEN_NAMES = {
 
 FORBIDDEN_EXTS = {".lzc", ".ovl", ".u6", ".sav"}
 
-REQUIRED_FILES = [
-    "開始遊玩_創世紀外傳繁中版.bat",
+COMMON_REQUIRED_FILES = [
     "README.md",
     "NOTICE.md",
     "config/local.example.json",
@@ -50,16 +49,29 @@ REQUIRED_FILES = [
     "translations/md/wou_zhtw.woupack",
     "translations/md/input_aliases.json",
     "tools/wou_launcher.py",
-    "scripts/launch_wou_zhtw.bat",
-    "scripts/play_wou_zhtw.ps1",
-    "scripts/play_se_zhtw.bat",
-    "scripts/play_md_zhtw.bat",
     "runtime/dosboxx/wou_zh.h",
     "runtime/dosboxx/wou_zh_core.h",
     "runtime/dosboxx/wou_zh_core.cpp",
     "runtime/dosboxx/wou_zh_dosbox.cpp",
     "runtime/dosboxx/apply_patch.py",
 ]
+
+WINDOWS_LAUNCHER_FILES = [
+    "開始遊玩_創世紀外傳繁中版.bat",
+    "scripts/launch_wou_zhtw.bat",
+    "scripts/play_wou_zhtw.ps1",
+    "scripts/play_se_zhtw.bat",
+    "scripts/play_md_zhtw.bat",
+]
+
+MACOS_LAUNCHER_FILES = [
+    "開始遊玩_創世紀外傳繁中版.command",
+    "scripts/play_wou_zhtw.sh",
+    "scripts/play_se_zhtw.command",
+    "scripts/play_md_zhtw.command",
+]
+
+UNIX_EXEC_SUFFIXES = {".sh", ".command", ".dylib"}
 
 
 def sha256_file(path: Path) -> str:
@@ -107,13 +119,44 @@ def resolve_font_path(explicit_font: str) -> Path:
     )
 
 
+def _is_macos_platform(platform: str) -> bool:
+    return platform.lower().startswith("macos")
+
+
+def _normalize_lf(path: Path) -> None:
+    data = path.read_bytes()
+    if b"\r\n" in data:
+        path.write_bytes(data.replace(b"\r\n", b"\n"))
+
+
+def _write_zip_entry(zf: zipfile.ZipFile, src: Path, arcname: str, is_unix: bool) -> None:
+    if not is_unix:
+        zf.write(src, arcname=arcname)
+        return
+    zi = zipfile.ZipInfo(arcname)
+    st = src.stat()
+    import time
+    zi.date_time = time.localtime(st.st_mtime)[:6]
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    zi.create_system = 3  # Unix
+    is_exec = (
+        src.suffix.lower() in UNIX_EXEC_SUFFIXES
+        or arcname.endswith("/dosbox-x/dosbox-x")
+    )
+    mode = 0o100755 if is_exec else 0o100644
+    zi.external_attr = mode << 16
+    zf.writestr(zi, src.read_bytes())
+
+
 def build_release(
     version: str,
     include_dosbox: bool,
     include_font: bool,
     explicit_font: str = "",
     platform: str = "",
+    dosbox_dir: str = "",
 ) -> dict:
+    is_macos = _is_macos_platform(platform)
     plat_suffix = f"-{platform}" if platform else ""
     pkg_name = f"Worlds-of-Ultima-zhTW-{version}{plat_suffix}"
     dist_root = ROOT / "dist"
@@ -124,30 +167,72 @@ def build_release(
         shutil.rmtree(stage_dir)
     stage_dir.mkdir(parents=True, exist_ok=True)
 
-    missing = [rel for rel in REQUIRED_FILES if not (ROOT / rel).exists()]
+    required_files = list(COMMON_REQUIRED_FILES)
+    if is_macos:
+        required_files.extend(MACOS_LAUNCHER_FILES)
+    elif platform.lower().startswith("win"):
+        required_files.extend(WINDOWS_LAUNCHER_FILES)
+    else:
+        required_files.extend(WINDOWS_LAUNCHER_FILES)
+        required_files.extend(MACOS_LAUNCHER_FILES)
+
+    missing = [rel for rel in required_files if not (ROOT / rel).exists()]
     if missing:
         raise FileNotFoundError(f"Missing required release files: {missing}")
 
     copied: list[str] = []
-    for rel in REQUIRED_FILES:
+    for rel in required_files:
         src = ROOT / rel
         dst = stage_dir / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
+        if dst.suffix.lower() in {".sh", ".command"}:
+            _normalize_lf(dst)
         copied.append(rel)
 
     if include_dosbox:
-        exe_src = ROOT / "build" / "dosbox-x-wou" / "bin" / "x64" / "Release" / "dosbox-x.exe"
-        copying_src = ROOT / "build" / "dosbox-x-wou" / "COPYING"
-        if not exe_src.exists():
-            raise FileNotFoundError(f"Patched dosbox-x.exe not found at {exe_src}")
-        dst_exe = stage_dir / "dosbox-x" / "dosbox-x.exe"
-        dst_exe.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(exe_src, dst_exe)
-        copied.append("dosbox-x/dosbox-x.exe")
-        if copying_src.exists():
-            shutil.copy2(copying_src, stage_dir / "dosbox-x" / "COPYING")
-            copied.append("dosbox-x/COPYING")
+        if is_macos:
+            src_dir = Path(dosbox_dir) if dosbox_dir else (ROOT / "build" / "macos-dosbox")
+            bin_src = src_dir / "dosbox-x"
+            if not bin_src.is_file():
+                raise FileNotFoundError(f"Patched macOS dosbox-x binary not found at {bin_src}")
+            dst_dosbox = stage_dir / "dosbox-x"
+            dst_dosbox.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(bin_src, dst_dosbox / "dosbox-x")
+            copied.append("dosbox-x/dosbox-x")
+            libs_src = src_dir / "libs"
+            if libs_src.is_dir():
+                dst_libs = dst_dosbox / "libs"
+                dst_libs.mkdir(parents=True, exist_ok=True)
+                for lib in sorted(libs_src.glob("*.dylib")):
+                    shutil.copy2(lib, dst_libs / lib.name)
+                    copied.append(f"dosbox-x/libs/{lib.name}")
+            copying_src = src_dir / "COPYING"
+            if not copying_src.is_file():
+                copying_src = ROOT / "build" / "dosbox-x-wou" / "COPYING"
+            if copying_src.is_file():
+                shutil.copy2(copying_src, dst_dosbox / "COPYING")
+                copied.append("dosbox-x/COPYING")
+        else:
+            exe_src = (
+                (Path(dosbox_dir) / "dosbox-x.exe")
+                if dosbox_dir
+                else (ROOT / "build" / "dosbox-x-wou" / "bin" / "x64" / "Release" / "dosbox-x.exe")
+            )
+            copying_src = (
+                (Path(dosbox_dir) / "COPYING")
+                if (dosbox_dir and (Path(dosbox_dir) / "COPYING").is_file())
+                else (ROOT / "build" / "dosbox-x-wou" / "COPYING")
+            )
+            if not exe_src.exists():
+                raise FileNotFoundError(f"Patched dosbox-x.exe not found at {exe_src}")
+            dst_exe = stage_dir / "dosbox-x" / "dosbox-x.exe"
+            dst_exe.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(exe_src, dst_exe)
+            copied.append("dosbox-x/dosbox-x.exe")
+            if copying_src.exists():
+                shutil.copy2(copying_src, stage_dir / "dosbox-x" / "COPYING")
+                copied.append("dosbox-x/COPYING")
 
     if include_font:
         font_src = resolve_font_path(explicit_font)
@@ -177,11 +262,13 @@ def build_release(
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for p in sorted(stage_dir.rglob("*")):
             if p.is_file():
-                zf.write(p, arcname=f"{pkg_name}/{p.relative_to(stage_dir).as_posix()}")
+                arc = f"{pkg_name}/{p.relative_to(stage_dir).as_posix()}"
+                _write_zip_entry(zf, p, arc, is_unix=is_macos)
 
     return {
         "status": "PASS",
         "version": version,
+        "platform": platform,
         "include_dosbox": include_dosbox,
         "include_font": include_font,
         "file_count": len(sums_lines) + 1,
@@ -196,21 +283,30 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Package Worlds of Ultima zh-TW release archive")
     ap.add_argument("--version", default="v1.0.0-beta.1")
     ap.add_argument("--include-dosbox", action="store_true",
-                    help="Bundle patched dosbox-x.exe + GPLv2 COPYING")
+                    help="Bundle patched dosbox-x binary + GPLv2 COPYING")
     ap.add_argument("--include-font", action="store_true",
                     help="Bundle SIL OFL 1.1 jf-openhuninn-2.1.ttf + license text")
     ap.add_argument("--font", default="",
                     help="Explicit path to jf-openhuninn-2.1.ttf when using --include-font")
+    ap.add_argument("--dosbox-dir", default="",
+                    help="Explicit directory containing built dosbox-x binary (and libs/ on macOS)")
     ap.add_argument("--out-of-the-box", action="store_true",
                     help="Shorthand for --include-dosbox --include-font (ready-to-play release ZIP)")
     ap.add_argument("--platform", default="",
-                    help="Optional platform suffix for archive name (e.g. win64, macos); defaults to win64 with --out-of-the-box")
+                    help="Platform suffix (e.g. win64, macos-arm64); defaults to win64 with --out-of-the-box")
     args = ap.parse_args()
 
     inc_dosbox = args.include_dosbox or args.out_of_the_box
     inc_font = args.include_font or args.out_of_the_box
     platform = args.platform.strip() or ("win64" if inc_dosbox else "")
-    res = build_release(args.version, inc_dosbox, inc_font, args.font, platform=platform)
+    res = build_release(
+        args.version,
+        inc_dosbox,
+        inc_font,
+        args.font,
+        platform=platform,
+        dosbox_dir=args.dosbox_dir,
+    )
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return 0
 

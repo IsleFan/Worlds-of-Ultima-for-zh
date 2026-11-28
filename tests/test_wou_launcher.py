@@ -103,7 +103,7 @@ class TestWouLauncherSettings(unittest.TestCase):
         cfg["cheat_god_mode"] = True
         cfg["cheat_noclip"] = False
 
-        cmd = wl.build_launch_command("md", cfg)
+        cmd = wl.build_launch_command("md", cfg, platform="win32")
         joined = " ".join(cmd)
         self.assertIn("-Game md", joined)
         self.assertIn("-Scale 5x", joined)
@@ -122,6 +122,29 @@ class TestWouLauncherSettings(unittest.TestCase):
         self.assertIn("-DirectGame", joined)
         self.assertIn("-BackupSaves", joined)
         self.assertIn("-TitleFontPath C:/Fonts/NotoSerifTC-VF.ttf", joined)
+
+        # macOS / POSIX launch command parity
+        mac_cmd = wl.build_launch_command("md", cfg, platform="darwin")
+        mac_joined = " ".join(mac_cmd)
+        self.assertEqual(mac_cmd[0], "bash")
+        self.assertTrue(mac_cmd[1].endswith("play_wou_zhtw.sh"))
+        self.assertIn("--game md", mac_joined)
+        self.assertIn("--scale 5x", mac_joined)
+        self.assertIn("--fullscreen", mac_joined)
+        self.assertIn("--u7-drag 0", mac_joined)
+        self.assertIn("--u7-autowalk 1", mac_joined)
+        self.assertIn("--u7-dblclick 0", mac_joined)
+        self.assertIn("--hover-tooltip 0", mac_joined)
+        self.assertIn("--combat-hud 0", mac_joined)
+        self.assertIn("--context-menu 0", mac_joined)
+        self.assertIn("--quick-heal 0", mac_joined)
+        self.assertIn("--gamepad-enabled 0", mac_joined)
+        self.assertIn("--cheat-debug-keys 1", mac_joined)
+        self.assertIn("--cheat-god-mode 1", mac_joined)
+        self.assertIn("--cheat-noclip 0", mac_joined)
+        self.assertIn("--direct-game", mac_joined)
+        self.assertIn("--backup-saves", mac_joined)
+        self.assertIn("--title-font-path C:/Fonts/NotoSerifTC-VF.ttf", mac_joined)
 
     def test_backup_and_reset_savegame(self) -> None:
         with tempfile.TemporaryDirectory() as td:

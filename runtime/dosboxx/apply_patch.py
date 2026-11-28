@@ -134,46 +134,49 @@ def main() -> int:
         "            GFX_EndUpdate( abort? NULL : Scaler_ChangedLines );",
     )
 
-    # 5. src/debug/debug_ai.cpp (fix CAPTURE_FLAG_DBLW bug + high-res composited PNG capture)
+    # 5. src/debug/debug_ai.cpp (optional: MCP fork only; fix CAPTURE_FLAG_DBLW + high-res composited PNG capture)
     debug_ai = target_root / "src" / "debug" / "debug_ai.cpp"
-    patch_once(
-        debug_ai,
-        "WOU_ZH_DEBUG_AI_INCLUDE",
-        '#include "debug_ai.h"',
-        '#include "debug_ai.h"\n#include "sdlmain.h"\n#include "../misc/wou_zh.h" /* WOU_ZH_DEBUG_AI_INCLUDE */',
-    )
-    patch_once(
-        debug_ai,
-        "WOU_ZH_DBLW_FIX",
-        "            uint8_t *dst = dstLine + (size_t)x * 4;",
-        "            uint8_t *dst = dstLine + (dblw ? (size_t)x * 2 : (size_t)x) * 4; /* WOU_ZH_DBLW_FIX */",
-    )
-    patch_once(
-        debug_ai,
-        "WOU_ZH_COMPOSITE_CAPTURE",
-        "    std::vector<uint8_t> rgba = UnpackFrameToRGBA8888(width, height, bpp, pitch, flags, data, pal, nativeW, nativeH);",
-        "    std::vector<uint8_t> rgba = UnpackFrameToRGBA8888(width, height, bpp, pitch, flags, data, pal, nativeW, nativeH);\n"
-        "    if (WOU_ZH_WantCompositedCapture() && nativeW >= 640 && nativeH >= 400) { /* WOU_ZH_COMPOSITE_CAPTURE */\n"
-        "        unsigned int capScale = WOU_ZH_GetCaptureScale(sdl.draw.width, sdl.draw.height);\n"
-        "        if (capScale == 4 && nativeW == 640 && nativeH == 400) {\n"
-        "            std::vector<uint8_t> up(1280u * 800u * 4u);\n"
-        "            for (Bitu y = 0; y < 800; ++y) {\n"
-        "                const uint8_t *sr = rgba.data() + (size_t)(y >> 1) * 640u * 4u;\n"
-        "                uint8_t *dr = up.data() + (size_t)y * 1280u * 4u;\n"
-        "                for (Bitu x = 0; x < 640; ++x) {\n"
-        "                    const uint8_t *sp = sr + x * 4u;\n"
-        "                    uint8_t *dp = dr + x * 8u;\n"
-        "                    dp[0]=sp[0]; dp[1]=sp[1]; dp[2]=sp[2]; dp[3]=sp[3];\n"
-        "                    dp[4]=sp[0]; dp[5]=sp[1]; dp[6]=sp[2]; dp[7]=sp[3];\n"
-        "                }\n"
-        "            }\n"
-        "            rgba = std::move(up);\n"
-        "            nativeW = 1280;\n"
-        "            nativeH = 800;\n"
-        "        }\n"
-        "        WOU_ZH_CompositeRGBA8888(rgba.data(), nativeW, nativeH, data, width, height, pitch, pal);\n"
-        "    }",
-    )
+    if debug_ai.exists():
+        patch_once(
+            debug_ai,
+            "WOU_ZH_DEBUG_AI_INCLUDE",
+            '#include "debug_ai.h"',
+            '#include "debug_ai.h"\n#include "sdlmain.h"\n#include "../misc/wou_zh.h" /* WOU_ZH_DEBUG_AI_INCLUDE */',
+        )
+        patch_once(
+            debug_ai,
+            "WOU_ZH_DBLW_FIX",
+            "            uint8_t *dst = dstLine + (size_t)x * 4;",
+            "            uint8_t *dst = dstLine + (dblw ? (size_t)x * 2 : (size_t)x) * 4; /* WOU_ZH_DBLW_FIX */",
+        )
+        patch_once(
+            debug_ai,
+            "WOU_ZH_COMPOSITE_CAPTURE",
+            "    std::vector<uint8_t> rgba = UnpackFrameToRGBA8888(width, height, bpp, pitch, flags, data, pal, nativeW, nativeH);",
+            "    std::vector<uint8_t> rgba = UnpackFrameToRGBA8888(width, height, bpp, pitch, flags, data, pal, nativeW, nativeH);\n"
+            "    if (WOU_ZH_WantCompositedCapture() && nativeW >= 640 && nativeH >= 400) { /* WOU_ZH_COMPOSITE_CAPTURE */\n"
+            "        unsigned int capScale = WOU_ZH_GetCaptureScale(sdl.draw.width, sdl.draw.height);\n"
+            "        if (capScale == 4 && nativeW == 640 && nativeH == 400) {\n"
+            "            std::vector<uint8_t> up(1280u * 800u * 4u);\n"
+            "            for (Bitu y = 0; y < 800; ++y) {\n"
+            "                const uint8_t *sr = rgba.data() + (size_t)(y >> 1) * 640u * 4u;\n"
+            "                uint8_t *dr = up.data() + (size_t)y * 1280u * 4u;\n"
+            "                for (Bitu x = 0; x < 640; ++x) {\n"
+            "                    const uint8_t *sp = sr + x * 4u;\n"
+            "                    uint8_t *dp = dr + x * 8u;\n"
+            "                    dp[0]=sp[0]; dp[1]=sp[1]; dp[2]=sp[2]; dp[3]=sp[3];\n"
+            "                    dp[4]=sp[0]; dp[5]=sp[1]; dp[6]=sp[2]; dp[7]=sp[3];\n"
+            "                }\n"
+            "            }\n"
+            "            rgba = std::move(up);\n"
+            "            nativeW = 1280;\n"
+            "            nativeH = 800;\n"
+            "        }\n"
+            "        WOU_ZH_CompositeRGBA8888(rgba.data(), nativeW, nativeH, data, width, height, pitch, pal);\n"
+            "    }",
+        )
+    else:
+        print("[SKIP] debug_ai.cpp not present (upstream DOSBox-X tree)")
 
     # 6. src/gui/sdlmain.cpp (P4 interactive input UX: clickable red keywords, quick bar & Chinese IME)
     sdlmain = target_root / "src" / "gui" / "sdlmain.cpp"
@@ -302,20 +305,121 @@ def main() -> int:
         "\t\t\t\t\tif (WOU_ZH_HasActiveHooks() && WOU_ZH_OnImeUtf16(buff, len)) { free(buff); break; } /* WOU_ZH_SDL1_FLUSH_IME */",
     )
 
-    # 7. vs/dosbox-x.vcxproj (force /utf-8 for our two UTF-8 C++17 source files on all Windows locales)
-    vcxproj = target_root / "vs" / "dosbox-x.vcxproj"
+    # 6b. src/gui/sdlmain.cpp SDL2 event loop (macOS / Linux / Windows SDL2 builds)
     patch_once(
-        vcxproj,
-        "wou_zh_dosbox.cpp",
-        '    <ClCompile Include="..\\src\\debug\\debug_ai.cpp" />',
-        '    <ClCompile Include="..\\src\\debug\\debug_ai.cpp" />\n'
-        '    <ClCompile Include="..\\src\\misc\\wou_zh_core.cpp">\n'
-        '      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>\n'
-        '    </ClCompile>\n'
-        '    <ClCompile Include="..\\src\\misc\\wou_zh_dosbox.cpp">\n'
-        '      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>\n'
-        '    </ClCompile>',
+        sdlmain,
+        "WOU_ZH_SDL2_U7_MOUSE",
+        "        case SDL_MOUSEMOTION:\n"
+        "            if (sdl.desktop.type == SCREEN_GAMELINK) break;\n"
+        "#if defined(C_SDL2)\n"
+        "            if (touchscreen_finger_lock == no_finger_id &&\n"
+        "                touchscreen_touch_lock == no_touch_id &&\n"
+        "                event.motion.which != SDL_TOUCH_MOUSEID) { /* don't handle mouse events faked by touchscreen */\n"
+        "                HandleMouseMotion(&event.motion);\n"
+        "            }",
+        "        case SDL_MOUSEMOTION:\n"
+        "            if (sdl.desktop.type == SCREEN_GAMELINK) break;\n"
+        "#if defined(C_SDL2)\n"
+        "            if (touchscreen_finger_lock == no_finger_id &&\n"
+        "                touchscreen_touch_lock == no_touch_id &&\n"
+        "                event.motion.which != SDL_TOUCH_MOUSEID) { /* don't handle mouse events faked by touchscreen */\n"
+        "                if (WOU_ZH_HasActiveHooks()) { /* WOU_ZH_SDL2_U7_MOUSE */\n"
+        "                    int cw = (sdl.clip.w > 0) ? (int)sdl.clip.w : (int)sdl.draw.width;\n"
+        "                    int ch = (sdl.clip.h > 0) ? (int)sdl.clip.h : (int)sdl.draw.height;\n"
+        "                    WOU_ZH_OnMouseMove((int)event.motion.x - (int)sdl.clip.x, (int)event.motion.y - (int)sdl.clip.y, cw, ch);\n"
+        "                    if (WOU_ZH_IsU7ActionBusy()) break;\n"
+        "                }\n"
+        "                HandleMouseMotion(&event.motion);\n"
+        "            }",
     )
+    patch_once(
+        sdlmain,
+        "WOU_ZH_SDL2_MOUSE_BTN",
+        "        case SDL_MOUSEBUTTONDOWN:\n"
+        "        case SDL_MOUSEBUTTONUP:\n"
+        "            if (sdl.desktop.type == SCREEN_GAMELINK) break;\n"
+        "#if defined(C_SDL2)\n"
+        "            if (touchscreen_finger_lock == no_finger_id &&\n"
+        "                touchscreen_touch_lock == no_touch_id &&\n"
+        "                event.button.which != SDL_TOUCH_MOUSEID) { /* don't handle mouse events faked by touchscreen */\n"
+        "                HandleMouseButton(&event.button,&event.motion);\n"
+        "            }",
+        "        case SDL_MOUSEBUTTONDOWN:\n"
+        "        case SDL_MOUSEBUTTONUP:\n"
+        "            if (sdl.desktop.type == SCREEN_GAMELINK) break;\n"
+        "#if defined(C_SDL2)\n"
+        "            if (touchscreen_finger_lock == no_finger_id &&\n"
+        "                touchscreen_touch_lock == no_touch_id &&\n"
+        "                event.button.which != SDL_TOUCH_MOUSEID) { /* don't handle mouse events faked by touchscreen */\n"
+        "                if ((event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT) && WOU_ZH_HasActiveHooks()) { /* WOU_ZH_SDL2_MOUSE_BTN */\n"
+        "                    int cw = (sdl.clip.w > 0) ? (int)sdl.clip.w : (int)sdl.draw.width;\n"
+        "                    int ch = (sdl.clip.h > 0) ? (int)sdl.clip.h : (int)sdl.draw.height;\n"
+        "                    int cx = (int)event.button.x - (int)sdl.clip.x;\n"
+        "                    int cy = (int)event.button.y - (int)sdl.clip.y;\n"
+        "                    bool down = (event.type == SDL_MOUSEBUTTONDOWN);\n"
+        "                    if ((!down || (cx >= 0 && cy >= 0 && cx < cw && cy < ch)) && WOU_ZH_OnMouseButton((int)event.button.button, down, cx, cy, cw, ch)) break;\n"
+        "                }\n"
+        "                HandleMouseButton(&event.button,&event.motion);\n"
+        "            }",
+    )
+    patch_once(
+        sdlmain,
+        "WOU_ZH_SDL2_WHEEL",
+        "\t\tcase SDL_MOUSEWHEEL:\n"
+        "            if (sdl.desktop.type == SCREEN_GAMELINK) break;",
+        "\t\tcase SDL_MOUSEWHEEL:\n"
+        "            if (sdl.desktop.type == SCREEN_GAMELINK) break;\n"
+        "            if (WOU_ZH_HasActiveHooks() && event.wheel.y != 0) { /* WOU_ZH_SDL2_WHEEL */\n"
+        "                int wdelta = (event.wheel.y > 0) ? 3 : -3;\n"
+        "                if (WOU_ZH_OnMouseWheel(wdelta)) break;\n"
+        "            }",
+    )
+    patch_once(
+        sdlmain,
+        "WOU_ZH_SDL2_IME_UTF8",
+        "        case SDL_TEXTINPUT:\n"
+        "            if (sdl.desktop.type == SCREEN_GAMELINK) break;",
+        "        case SDL_TEXTINPUT:\n"
+        "            if (sdl.desktop.type == SCREEN_GAMELINK) break;\n"
+        "            if (WOU_ZH_HasActiveHooks() && WOU_ZH_OnImeUtf8(event.text.text)) break; /* WOU_ZH_SDL2_IME_UTF8 */",
+    )
+    patch_once(
+        sdlmain,
+        "WOU_ZH_SDL2_KEYDOWN",
+        "        case SDL_KEYDOWN:\n"
+        "        case SDL_KEYUP:\n"
+        "            if (sdl.desktop.type == SCREEN_GAMELINK) break;",
+        "        case SDL_KEYDOWN:\n"
+        "        case SDL_KEYUP:\n"
+        "            if (sdl.desktop.type == SCREEN_GAMELINK) break;\n"
+        "            if (event.type == SDL_KEYDOWN && WOU_ZH_HasActiveHooks() && WOU_ZH_OnKeyDown((int)event.key.keysym.sym)) break; /* WOU_ZH_SDL2_KEYDOWN */",
+    )
+
+    # 7. vs/dosbox-x.vcxproj (Windows Visual Studio builds)
+    vcxproj = target_root / "vs" / "dosbox-x.vcxproj"
+    if vcxproj.exists():
+        patch_once(
+            vcxproj,
+            "wou_zh_dosbox.cpp",
+            '    <ClCompile Include="..\\src\\debug\\debug_ai.cpp" />',
+            '    <ClCompile Include="..\\src\\debug\\debug_ai.cpp" />\n'
+            '    <ClCompile Include="..\\src\\misc\\wou_zh_core.cpp">\n'
+            '      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>\n'
+            '    </ClCompile>\n'
+            '    <ClCompile Include="..\\src\\misc\\wou_zh_dosbox.cpp">\n'
+            '      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>\n'
+            '    </ClCompile>',
+        )
+
+    # 8. src/misc/Makefile.am (macOS / Linux autotools builds)
+    misc_mk = target_root / "src" / "misc" / "Makefile.am"
+    if misc_mk.exists():
+        patch_once(
+            misc_mk,
+            "wou_zh_dosbox.cpp",
+            "mkdir_p.cpp",
+            "mkdir_p.cpp wou_zh_core.cpp wou_zh_dosbox.cpp",
+        )
 
     print("WOU-ZH patch applied cleanly.")
     return 0

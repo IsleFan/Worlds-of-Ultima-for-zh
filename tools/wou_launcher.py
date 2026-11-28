@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCAL_CFG_PATH = ROOT / "config" / "local.json"
 USER_CFG_PATH = ROOT / "config" / "user_settings.json"
 PLAY_SCRIPT = ROOT / "scripts" / "play_wou_zhtw.ps1"
+PLAY_SCRIPT_SH = ROOT / "scripts" / "play_wou_zhtw.sh"
 README_PATH = ROOT / "README.md"
 
 LAUNCHER_VERSION = "v1.0.0-beta.1"
@@ -205,6 +206,24 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest().lower()
 
 
+def _find_child_ci(parent: Path, name: str) -> Path | None:
+    direct = parent / name
+    if direct.exists():
+        return direct
+    low = parent / name.lower()
+    if low.exists():
+        return low
+    if parent.is_dir():
+        target = name.lower()
+        try:
+            for item in parent.iterdir():
+                if item.name.lower() == target:
+                    return item
+        except OSError:
+            pass
+    return None
+
+
 def probe_game_dir(gid: str, game_dir: str) -> tuple[bool, str, str]:
     """Validate a GOG game directory (or existing isolated play copy).
 
@@ -219,24 +238,27 @@ def probe_game_dir(gid: str, game_dir: str) -> tuple[bool, str, str]:
             candidates.append(p.parent)
 
     for base in candidates:
-        sub = base / meta["subdir"]
-        exe = sub / meta["game_exe"]
-        if exe.exists():
-            actual = sha256_file(exe)
-            if actual == meta["game_sha256"]:
-                return True, "GOG 原版已驗證（SHA-256 吻合）", str(base)
-            return True, "已找到遊戲（非 GOG 標準雜湊，將回退英文）", str(base)
+        sub = _find_child_ci(base, meta["subdir"])
+        if sub is not None and sub.is_dir():
+            exe = _find_child_ci(sub, meta["game_exe"])
+            if exe is not None and exe.is_file():
+                actual = sha256_file(exe)
+                if actual == meta["game_sha256"]:
+                    return True, "GOG 原版已驗證（SHA-256 吻合）", str(base)
+                return True, "已找到遊戲（非 GOG 標準雜湊，將回退英文）", str(base)
 
     # Check if an already-initialized isolated player copy exists under local/play/{gid}
-    work_sub = ROOT / "local" / "play" / gid / meta["subdir"]
-    work_exe = work_sub / meta["game_exe"]
-    if work_exe.exists():
-        actual = sha256_file(work_exe)
-        if actual == meta["game_sha256"]:
-            return True, "已就緒（本機隔離工作副本已驗證）", str(work_sub.parent)
+    work_sub = _find_child_ci(ROOT / "local" / "play" / gid, meta["subdir"])
+    if work_sub is not None and work_sub.is_dir():
+        work_exe = _find_child_ci(work_sub, meta["game_exe"])
+        if work_exe is not None and work_exe.is_file():
+            actual = sha256_file(work_exe)
+            if actual == meta["game_sha256"]:
+                return True, "已就緒（本機隔離工作副本已驗證）", str(work_sub.parent)
 
+    sep = "\\" if sys.platform == "win32" else "/"
     if game_dir:
-        return False, f"找不到 {meta['subdir']}\\{meta['game_exe']}，請點「設定」重新指定", game_dir
+        return False, f"找不到 {meta['subdir']}{sep}{meta['game_exe']}，請點「設定」重新指定", game_dir
     return False, "尚未設定遊戲資料夾：請點「設定」選擇 GOG 安裝目錄", ""
 
 
@@ -266,8 +288,77 @@ def summarize_game_cfg(cfg: dict[str, Any]) -> str:
     return f"{mode_s} · {scale_s} · {ctrl_s} · {hud_s}{cheat_s}"
 
 
-def build_launch_command(gid: str, cfg: dict[str, Any]) -> list[str]:
-    """Build PowerShell CLI invocation for scripts/play_wou_zhtw.ps1."""
+def build_launch_command(
+    gid: str,
+    cfg: dict[str, Any],
+    *,
+    platform: str | None = None,
+) -> list[str]:
+    """Build platform-appropriate launcher invocation (PowerShell on Windows, bash on macOS/POSIX)."""
+    plat = platform or sys.platform
+
+    game_dir = str(cfg.get("game_dir", "")).strip()
+    if game_dir:
+        p = Path(game_dir)
+        if p.name.upper() == GAME_META[gid]["subdir"] and _find_child_ci(p, GAME_META[gid]["game_exe"]) is not None:
+            game_dir = str(p.parent)
+
+    font_path = str(cfg.get("font_path", "")).strip()
+    title_font = str(cfg.get("title_font_path", "")).strip()
+
+    if plat != "win32":
+        cmd = [
+            "bash",
+            str(PLAY_SCRIPT_SH),
+            "--game",
+            gid,
+            "--mode",
+            str(cfg.get("mode", "zh")),
+            "--scale",
+            str(cfg.get("scale", "4x")),
+            "--control-scheme",
+            str(cfg.get("control_scheme", "u7")),
+            "--hud-labels",
+            "1" if cfg.get("hud_labels", True) else "0",
+            "--disable-ime",
+            "1" if cfg.get("disable_ime_on_start", True) else "0",
+            "--u7-drag",
+            "1" if cfg.get("u7_drag", True) else "0",
+            "--u7-autowalk",
+            "1" if cfg.get("u7_autowalk", True) else "0",
+            "--u7-dblclick",
+            "1" if cfg.get("u7_dblclick", True) else "0",
+            "--hover-tooltip",
+            "1" if cfg.get("hover_tooltip", True) else "0",
+            "--combat-hud",
+            "1" if cfg.get("combat_hud", True) else "0",
+            "--context-menu",
+            "1" if cfg.get("context_menu", True) else "0",
+            "--quick-heal",
+            "1" if cfg.get("quick_heal", True) else "0",
+            "--gamepad-enabled",
+            "1" if cfg.get("gamepad_enabled", True) else "0",
+            "--cheat-debug-keys",
+            "1" if cfg.get("cheat_debug_keys", False) else "0",
+            "--cheat-god-mode",
+            "1" if cfg.get("cheat_god_mode", False) else "0",
+            "--cheat-noclip",
+            "1" if cfg.get("cheat_noclip", False) else "0",
+        ]
+        if cfg.get("fullscreen"):
+            cmd.append("--fullscreen")
+        if cfg.get("direct_game"):
+            cmd.append("--direct-game")
+        if cfg.get("backup_saves"):
+            cmd.append("--backup-saves")
+        if game_dir:
+            cmd.extend(["--game-dir", game_dir])
+        if font_path:
+            cmd.extend(["--font-path", font_path])
+        if title_font and GAME_META[gid]["has_title_font"]:
+            cmd.extend(["--title-font-path", title_font])
+        return cmd
+
     cmd = [
         "powershell",
         "-NoProfile",
@@ -304,18 +395,12 @@ def build_launch_command(gid: str, cfg: dict[str, Any]) -> list[str]:
     if cfg.get("backup_saves"):
         cmd.append("-BackupSaves")
 
-    game_dir = str(cfg.get("game_dir", "")).strip()
     if game_dir:
-        p = Path(game_dir)
-        if p.name.upper() == GAME_META[gid]["subdir"] and (p / GAME_META[gid]["game_exe"]).exists():
-            game_dir = str(p.parent)
         cmd.extend(["-GameDir", game_dir])
 
-    font_path = str(cfg.get("font_path", "")).strip()
     if font_path:
         cmd.extend(["-FontPath", font_path])
 
-    title_font = str(cfg.get("title_font_path", "")).strip()
     if title_font and GAME_META[gid]["has_title_font"]:
         cmd.extend(["-TitleFontPath", title_font])
 
@@ -418,17 +503,32 @@ def discover_system_fonts(current_font: str = "") -> list[str]:
                 add(p)
 
     # Common Windows Traditional Chinese fonts
-    win_fonts = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "Fonts"
-    if win_fonts.exists():
-        for name in (
-            "NotoSansTC-VF.ttf",
-            "NotoSerifTC-VF.ttf",
-            "msjh.ttc",
-            "msjhbd.ttc",
-            "kaiu.ttf",
-            "mingliu.ttc",
+    if sys.platform == "win32":
+        win_fonts = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "Fonts"
+        if win_fonts.exists():
+            for name in (
+                "NotoSansTC-VF.ttf",
+                "NotoSerifTC-VF.ttf",
+                "msjh.ttc",
+                "msjhbd.ttc",
+                "kaiu.ttf",
+                "mingliu.ttc",
+            ):
+                add(win_fonts / name)
+    elif sys.platform == "darwin":
+        for mac_font in (
+            Path("/System/Library/Fonts/PingFang.ttc"),
+            Path("/System/Library/Fonts/Supplemental/Songti.ttc"),
+            Path("/System/Library/Fonts/STHeiti Medium.ttc"),
+            Path("/Library/Fonts/NotoSansTC-VF.ttf"),
+            Path("/Library/Fonts/NotoSerifTC-VF.ttf"),
         ):
-            add(win_fonts / name)
+            add(mac_font)
+        user_fonts = Path.home() / "Library" / "Fonts"
+        if user_fonts.exists():
+            for ext in ("*.ttf", "*.otf", "*.ttc"):
+                for p in sorted(user_fonts.glob(ext)):
+                    add(p)
 
     return found
 
@@ -1540,6 +1640,10 @@ def run_gui(initial_page: str = "home", headless_test: bool = False) -> int:
             target.mkdir(parents=True, exist_ok=True)
             if sys.platform == "win32":
                 os.startfile(str(target))  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(target)])
+            else:
+                subprocess.Popen(["xdg-open", str(target)])
 
         def _backup_and_reset_save(self, gid: str) -> None:
             gdir = self.settings_vars[gid]["game_dir"].get().strip()

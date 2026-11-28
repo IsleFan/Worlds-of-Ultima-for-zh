@@ -29,6 +29,13 @@
 #endif
 #include <windows.h>
 #include <imm.h>
+#else
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#if defined(C_SDL2)
+#include <SDL.h>
+#endif
 #endif
 
 #include <algorithm>
@@ -2543,12 +2550,99 @@ bool HostDirHasFiles(const std::string &dir, std::string *out_newest_time = null
     return any;
 }
 #else
-bool HostDirExists(const std::string &) { return false; }
-bool HostFileExists(const std::string &) { return false; }
-bool HostEnsureDir(const std::string &) { return false; }
-bool HostCopyFileOver(const std::string &, const std::string &) { return false; }
-int HostCopyDirFiles(const std::string &, const std::string &, bool) { return 0; }
-bool HostDirHasFiles(const std::string &, std::string * = nullptr) { return false; }
+bool HostDirExists(const std::string &path) {
+    if (path.empty()) return false;
+    struct stat st{};
+    return (stat(path.c_str(), &st) == 0) && S_ISDIR(st.st_mode);
+}
+
+bool HostFileExists(const std::string &path) {
+    if (path.empty()) return false;
+    struct stat st{};
+    return (stat(path.c_str(), &st) == 0) && S_ISREG(st.st_mode);
+}
+
+bool HostEnsureDir(const std::string &path) {
+    if (path.empty()) return false;
+    if (HostDirExists(path)) return true;
+    size_t pos = path.find_last_of("/\\");
+    if (pos != std::string::npos && pos > 0) {
+        HostEnsureDir(path.substr(0, pos));
+    }
+    return (mkdir(path.c_str(), 0755) == 0) || HostDirExists(path);
+}
+
+bool HostCopyFileOver(const std::string &src, const std::string &dst) {
+    std::ifstream in(src, std::ios::in | std::ios::binary);
+    if (!in) return false;
+    std::ofstream out(dst, std::ios::out | std::ios::trunc | std::ios::binary);
+    if (!out) return false;
+    out << in.rdbuf();
+    return out.good();
+}
+
+bool HostClearDirFiles(const std::string &dir) {
+    if (!HostDirExists(dir)) return true;
+    DIR *dp = opendir(dir.c_str());
+    if (!dp) return true;
+    while (struct dirent *ent = readdir(dp)) {
+        if (std::strcmp(ent->d_name, ".") == 0 || std::strcmp(ent->d_name, "..") == 0) continue;
+        std::string full = dir + "/" + ent->d_name;
+        struct stat st{};
+        if (stat(full.c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
+            unlink(full.c_str());
+        }
+    }
+    closedir(dp);
+    return true;
+}
+
+int HostCopyDirFiles(const std::string &src_dir, const std::string &dst_dir, bool clear_dst_first) {
+    if (!HostDirExists(src_dir)) return 0;
+    if (!HostEnsureDir(dst_dir)) return 0;
+    if (clear_dst_first) HostClearDirFiles(dst_dir);
+    DIR *dp = opendir(src_dir.c_str());
+    if (!dp) return 0;
+    int copied = 0;
+    while (struct dirent *ent = readdir(dp)) {
+        if (std::strcmp(ent->d_name, ".") == 0 || std::strcmp(ent->d_name, "..") == 0) continue;
+        std::string s = src_dir + "/" + ent->d_name;
+        struct stat st{};
+        if (stat(s.c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
+            if (HostCopyFileOver(s, dst_dir + "/" + ent->d_name)) copied++;
+        }
+    }
+    closedir(dp);
+    return copied;
+}
+
+bool HostDirHasFiles(const std::string &dir, std::string *out_newest_time = nullptr) {
+    if (!HostDirExists(dir)) return false;
+    DIR *dp = opendir(dir.c_str());
+    if (!dp) return false;
+    bool any = false;
+    std::time_t best_t = 0;
+    while (struct dirent *ent = readdir(dp)) {
+        if (std::strcmp(ent->d_name, ".") == 0 || std::strcmp(ent->d_name, "..") == 0) continue;
+        std::string full = dir + "/" + ent->d_name;
+        struct stat st{};
+        if (stat(full.c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
+            if (!any || st.st_mtime > best_t) best_t = st.st_mtime;
+            any = true;
+        }
+    }
+    closedir(dp);
+    if (any && out_newest_time) {
+        std::tm tm_val{};
+        localtime_r(&best_t, &tm_val);
+        char buf[32];
+        snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d",
+                 tm_val.tm_year + 1900, tm_val.tm_mon + 1, tm_val.tm_mday,
+                 tm_val.tm_hour, tm_val.tm_min);
+        *out_newest_time = buf;
+    }
+    return any;
+}
 #endif
 
 std::string ResolveWorkDirHost() {
@@ -2570,10 +2664,10 @@ void ResolveSavePaths() {
         g_rt.save_dir_host = env_sd;
     } else if (!wd.empty()) {
         const char *sub = (g_rt.prof.game_id == "md") ? "MARTIAN" : "SAVAGE";
-        g_rt.save_dir_host = wd + "\\" + sub + "\\SAVEGAME";
+        g_rt.save_dir_host = wd + "/" + sub + "/SAVEGAME";
     }
     if (!wd.empty()) {
-        g_rt.slots_root_host = wd + "\\WOU_SAVES";
+        g_rt.slots_root_host = wd + "/WOU_SAVES";
     }
 }
 
@@ -2613,7 +2707,7 @@ std::string ResolveJournalFilePath() {
     if (!g_rt.journal_file_path.empty()) return g_rt.journal_file_path;
     std::string wd = ResolveWorkDirHost();
     if (!wd.empty()) {
-        g_rt.journal_file_path = wd + "\\adventure_journal.txt";
+        g_rt.journal_file_path = wd + "/adventure_journal.txt";
         return g_rt.journal_file_path;
     }
     if (!g_rt.log_path.empty()) {
@@ -2710,7 +2804,7 @@ std::string ResolveAutomapFowPath() {
     if (!g_rt.automap_fow_path.empty()) return g_rt.automap_fow_path;
     std::string wd = ResolveWorkDirHost();
     if (!wd.empty()) {
-        g_rt.automap_fow_path = wd + "\\automap_fow.bin";
+        g_rt.automap_fow_path = wd + "/automap_fow.bin";
         return g_rt.automap_fow_path;
     }
     if (!g_rt.log_path.empty()) {
@@ -2901,13 +2995,13 @@ void RefreshSaveSlotMetadata() {
         m.slot_id = sid;
         m.title = SlotDisplayTitle(sid);
         if (!g_rt.slots_root_host.empty()) {
-            std::string sdir = g_rt.slots_root_host + "\\" + SlotFolderName(sid);
-            std::string sg_dir = sdir + "\\SAVEGAME";
+            std::string sdir = g_rt.slots_root_host + "/" + SlotFolderName(sid);
+            std::string sg_dir = sdir + "/SAVEGAME";
             std::string fallback_ts;
             if (HostDirHasFiles(sg_dir, &fallback_ts)) {
                 m.exists = true;
                 m.timestamp = fallback_ts;
-                std::ifstream in(sdir + "\\meta.txt", std::ios::in | std::ios::binary);
+                std::ifstream in(sdir + "/meta.txt", std::ios::in | std::ios::binary);
                 std::string ln;
                 while (in && std::getline(in, ln)) {
                     while (!ln.empty() && (ln.back() == '\r' || ln.back() == '\n')) ln.pop_back();
@@ -2938,8 +3032,8 @@ bool MirrorSaveToSlot(int slot_id, bool also_rotate_auto) {
     auto write_slot = [&](int target_sid) -> bool {
         std::string folder = SlotFolderName(target_sid);
         if (folder.empty()) return false;
-        std::string sdir = g_rt.slots_root_host + "\\" + folder;
-        std::string sg_dst = sdir + "\\SAVEGAME";
+        std::string sdir = g_rt.slots_root_host + "/" + folder;
+        std::string sg_dst = sdir + "/SAVEGAME";
         if (!HostEnsureDir(sg_dst)) return false;
         int n = HostCopyDirFiles(g_rt.save_dir_host, sg_dst, true);
         if (n <= 0) return false;
@@ -2950,15 +3044,15 @@ bool MirrorSaveToSlot(int slot_id, bool also_rotate_auto) {
         SaveAutomapFow();
         std::string tp = ResolveTopicsFilePath();
         if (!tp.empty() && HostFileExists(tp)) {
-            HostCopyFileOver(tp, sdir + "\\discovered_topics.txt");
+            HostCopyFileOver(tp, sdir + "/discovered_topics.txt");
         }
         std::string jp = ResolveJournalFilePath();
         if (!jp.empty() && HostFileExists(jp)) {
-            HostCopyFileOver(jp, sdir + "\\adventure_journal.txt");
+            HostCopyFileOver(jp, sdir + "/adventure_journal.txt");
         }
         std::string fp = ResolveAutomapFowPath();
         if (!fp.empty() && HostFileExists(fp)) {
-            HostCopyFileOver(fp, sdir + "\\automap_fow.bin");
+            HostCopyFileOver(fp, sdir + "/automap_fow.bin");
         }
 
         /* Write rich UTF-8 metadata */
@@ -2969,7 +3063,7 @@ bool MirrorSaveToSlot(int slot_id, bool also_rotate_auto) {
         if (psz < 1 || psz > 8) psz = 1;
         std::string leader = ReadPartyMemberNameZh(0);
         if (leader.empty()) leader = "聖者";
-        std::ofstream mf(sdir + "\\meta.txt", std::ios::out | std::ios::trunc | std::ios::binary);
+        std::ofstream mf(sdir + "/meta.txt", std::ios::out | std::ios::trunc | std::ios::binary);
         if (mf) {
             mf << "timestamp=" << FormatNowTimestamp() << "\n";
             mf << "leader=" << EscapeJournalField(leader) << "\n";
@@ -2985,14 +3079,14 @@ bool MirrorSaveToSlot(int slot_id, bool also_rotate_auto) {
 
     if (also_rotate_auto) {
         /* Rotate auto_1 -> auto_2 before writing new auto_1 */
-        std::string a1 = g_rt.slots_root_host + "\\auto_1";
-        std::string a2 = g_rt.slots_root_host + "\\auto_2";
-        if (HostDirExists(a1 + "\\SAVEGAME")) {
-            HostCopyDirFiles(a1 + "\\SAVEGAME", a2 + "\\SAVEGAME", true);
-            if (HostFileExists(a1 + "\\meta.txt")) HostCopyFileOver(a1 + "\\meta.txt", a2 + "\\meta.txt");
-            if (HostFileExists(a1 + "\\discovered_topics.txt")) HostCopyFileOver(a1 + "\\discovered_topics.txt", a2 + "\\discovered_topics.txt");
-            if (HostFileExists(a1 + "\\adventure_journal.txt")) HostCopyFileOver(a1 + "\\adventure_journal.txt", a2 + "\\adventure_journal.txt");
-            if (HostFileExists(a1 + "\\automap_fow.bin")) HostCopyFileOver(a1 + "\\automap_fow.bin", a2 + "\\automap_fow.bin");
+        std::string a1 = g_rt.slots_root_host + "/auto_1";
+        std::string a2 = g_rt.slots_root_host + "/auto_2";
+        if (HostDirExists(a1 + "/SAVEGAME")) {
+            HostCopyDirFiles(a1 + "/SAVEGAME", a2 + "/SAVEGAME", true);
+            if (HostFileExists(a1 + "/meta.txt")) HostCopyFileOver(a1 + "/meta.txt", a2 + "/meta.txt");
+            if (HostFileExists(a1 + "/discovered_topics.txt")) HostCopyFileOver(a1 + "/discovered_topics.txt", a2 + "/discovered_topics.txt");
+            if (HostFileExists(a1 + "/adventure_journal.txt")) HostCopyFileOver(a1 + "/adventure_journal.txt", a2 + "/adventure_journal.txt");
+            if (HostFileExists(a1 + "/automap_fow.bin")) HostCopyFileOver(a1 + "/automap_fow.bin", a2 + "/automap_fow.bin");
         }
         write_slot(7);
     }
@@ -3013,31 +3107,31 @@ bool RestoreSaveFromSlot(int slot_id) {
     if (g_rt.save_dir_host.empty() || g_rt.slots_root_host.empty()) return false;
     std::string folder = SlotFolderName(slot_id);
     if (folder.empty()) return false;
-    std::string sdir = g_rt.slots_root_host + "\\" + folder;
-    std::string sg_src = sdir + "\\SAVEGAME";
+    std::string sdir = g_rt.slots_root_host + "/" + folder;
+    std::string sg_src = sdir + "/SAVEGAME";
     if (!HostDirHasFiles(sg_src)) return false;
 
     /* Safety backup of current SAVEGAME before overwriting */
     if (HostDirHasFiles(g_rt.save_dir_host)) {
-        HostCopyDirFiles(g_rt.save_dir_host, g_rt.slots_root_host + "\\_pre_load_bak\\SAVEGAME", true);
+        HostCopyDirFiles(g_rt.save_dir_host, g_rt.slots_root_host + "/_pre_load_bak/SAVEGAME", true);
     }
     int n = HostCopyDirFiles(sg_src, g_rt.save_dir_host, true);
     if (n <= 0) return false;
 
     /* Restore matching topics & journal snapshots if present */
     std::string tp = ResolveTopicsFilePath();
-    if (!tp.empty() && HostFileExists(sdir + "\\discovered_topics.txt")) {
-        HostCopyFileOver(sdir + "\\discovered_topics.txt", tp);
+    if (!tp.empty() && HostFileExists(sdir + "/discovered_topics.txt")) {
+        HostCopyFileOver(sdir + "/discovered_topics.txt", tp);
         LoadDiscoveredTopics();
     }
     std::string jp = ResolveJournalFilePath();
-    if (!jp.empty() && HostFileExists(sdir + "\\adventure_journal.txt")) {
-        HostCopyFileOver(sdir + "\\adventure_journal.txt", jp);
+    if (!jp.empty() && HostFileExists(sdir + "/adventure_journal.txt")) {
+        HostCopyFileOver(sdir + "/adventure_journal.txt", jp);
         LoadJournal();
     }
     std::string fp = ResolveAutomapFowPath();
-    if (!fp.empty() && HostFileExists(sdir + "\\automap_fow.bin")) {
-        HostCopyFileOver(sdir + "\\automap_fow.bin", fp);
+    if (!fp.empty() && HostFileExists(sdir + "/automap_fow.bin")) {
+        HostCopyFileOver(sdir + "/automap_fow.bin", fp);
         LoadAutomapFow();
     }
     g_rt.Log("MULTI_LOAD: restored " + folder + " -> SAVEGAME (" + std::to_string(n) + " files)");
@@ -6351,6 +6445,10 @@ void WOU_ZH_Init(void) {
             title_cands.push_back(sysroot + "\\Fonts\\kaiu.ttf");
             title_cands.push_back(sysroot + "\\Fonts\\mingliu.ttc");
         }
+#elif defined(__APPLE__)
+        title_cands.push_back("/System/Library/Fonts/Supplemental/Songti.ttc");
+        title_cands.push_back("/Library/Fonts/NotoSerifTC-VF.ttf");
+        title_cands.push_back("/System/Library/Fonts/STHeiti Medium.ttc");
 #endif
         for (const auto &cand : title_cands) {
             if (g_rt.title_font.Init(cand, true)) {
@@ -15283,15 +15381,19 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
             return false; /* Let DOS game process movement normally */
         }
     }
+    auto is_mod_held = []() -> bool {
+#ifdef _WIN32
+        return ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
+               ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
+#elif defined(C_SDL2)
+        return (SDL_GetModState() & (KMOD_ALT | KMOD_CTRL | KMOD_GUI)) != 0;
+#else
+        return false;
+#endif
+    };
     /* Hotkey E: open Floating Context Menu on the tile directly in front of the active character */
     if ((sdl_sym == 'e' || sdl_sym == 'E') && g_rt.context_menu_enabled && EscMenuCanOpen()) {
-#ifdef _WIN32
-        bool mod_held = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
-                        ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
-#else
-        bool mod_held = false;
-#endif
-        if (!mod_held) {
+        if (!is_mod_held()) {
             if (g_rt.u7.rmb_moving || g_rt.u7.act.walk_holding) {
                 Mouse_ButtonReleased(0);
             }
@@ -15312,13 +15414,7 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
         }
     }
     if (sdl_sym == 9 /* SDLK_TAB */ && EscMenuCanOpen()) {
-#ifdef _WIN32
-        bool mod_held = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
-                        ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
-#else
-        bool mod_held = false;
-#endif
-        if (!mod_held) {
+        if (!is_mod_held()) {
             if (g_rt.u7.rmb_moving || g_rt.u7.act.walk_holding) {
                 Mouse_ButtonReleased(0);
             }
@@ -15328,13 +15424,7 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
         }
     }
     if ((sdl_sym == 'p' || sdl_sym == 'P') && EscMenuCanOpen()) {
-#ifdef _WIN32
-        bool mod_held = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
-                        ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
-#else
-        bool mod_held = false;
-#endif
-        if (!mod_held) {
+        if (!is_mod_held()) {
             if (g_rt.u7.rmb_moving || g_rt.u7.act.walk_holding) {
                 Mouse_ButtonReleased(0);
             }
@@ -15345,25 +15435,13 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
     }
     /* Hotkey H: Authentic 1-key Quick Heal (consumes SE bandage 0x86 / MD O2 bottle 0x144 for most wounded member) */
     if ((sdl_sym == 'h' || sdl_sym == 'H') && g_rt.quick_heal_enabled && EscMenuCanOpen()) {
-#ifdef _WIN32
-        bool mod_held = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
-                        ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
-#else
-        bool mod_held = false;
-#endif
-        if (!mod_held) {
+        if (!is_mod_held()) {
             ExecuteQuickHeal(-1, false);
             return true;
         }
     }
     if ((sdl_sym == 'o' || sdl_sym == 'O') && EscMenuCanOpen()) {
-#ifdef _WIN32
-        bool mod_held = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
-                        ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
-#else
-        bool mod_held = false;
-#endif
-        if (!mod_held) {
+        if (!is_mod_held()) {
             uint8_t sd = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDisplay));
             int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
             if (psz < 1 || psz > 8) psz = 1;
@@ -15386,13 +15464,7 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
         }
     }
     if ((sdl_sym == 'i' || sdl_sym == 'I') && EscMenuCanOpen()) {
-#ifdef _WIN32
-        bool mod_held = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
-                        ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
-#else
-        bool mod_held = false;
-#endif
-        if (!mod_held) {
+        if (!is_mod_held()) {
             if (g_rt.u7.rmb_moving || g_rt.u7.act.walk_holding) {
                 Mouse_ButtonReleased(0);
             }
@@ -15731,7 +15803,7 @@ int DetectNativeDosPromptKind() {
 }
 
 void WOU_ZH_TickGamepad() {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(C_SDL2)
     if (!g_rt.gamepad_enabled) {
         g_rt.gamepad.mode_active = false;
         g_rt.gamepad.vcur_vis_frames = 0;
@@ -15740,61 +15812,12 @@ void WOU_ZH_TickGamepad() {
     auto &gp = g_rt.gamepad;
     if (gp.vcur_vis_frames > 0) gp.vcur_vis_frames--;
 
-    PFN_WouXInputGetState pGetState = ResolveXInputGetState();
-    if (!pGetState) return;
-
     int64_t now_ms = U7NowMs();
     if (now_ms - gp.last_poll_ms < 15) return;
     double dt_sec = std::min(0.05, std::max(0.008, double(now_ms - gp.last_poll_ms) / 1000.0));
     gp.last_poll_ms = now_ms;
 
-    /* Only accept gamepad input when DOSBox-X window is foreground */
-    HWND fg = GetForegroundWindow();
-    DWORD fg_pid = 0;
-    if (!fg || (GetWindowThreadProcessId(fg, &fg_pid), fg_pid != GetCurrentProcessId())) {
-        gp.prev_buttons = 0;
-        gp.prev_lt = false;
-        gp.prev_rt = false;
-        gp.prev_dir8 = -1;
-        gp.prev_nav_dir = -1;
-        return;
-    }
-
-    WouXInputState st{};
-    bool found = false;
-    if (gp.active_slot >= 0 && gp.active_slot < 4 && pGetState(uint32_t(gp.active_slot), &st) == 0) {
-        found = true;
-    } else {
-        for (int s = 0; s < 4; ++s) {
-            if (pGetState(uint32_t(s), &st) == 0) {
-                gp.active_slot = s;
-                found = true;
-                break;
-            }
-        }
-    }
-    gp.connected = found;
-    if (!found) {
-        gp.active_slot = -1;
-        gp.prev_buttons = 0;
-        gp.prev_lt = false;
-        gp.prev_rt = false;
-        gp.prev_dir8 = -1;
-        gp.prev_nav_dir = -1;
-        return;
-    }
-
-    const uint16_t btns = st.Gamepad.wButtons;
-    const uint16_t pressed = uint16_t(btns & ~gp.prev_buttons);
-    const bool lt = (st.Gamepad.bLeftTrigger > 90);
-    const bool rt = (st.Gamepad.bRightTrigger > 90);
-    const bool lt_pressed = (lt && !gp.prev_lt);
-    const bool rt_pressed = (rt && !gp.prev_rt);
-    gp.prev_buttons = btns;
-    gp.prev_lt = lt;
-    gp.prev_rt = rt;
-
-    /* XInput button bitmasks */
+    /* Normalized controller state shared by Windows XInput & macOS/Linux SDL2 GameController */
     constexpr uint16_t kUp    = 0x0001;
     constexpr uint16_t kDown  = 0x0002;
     constexpr uint16_t kLeft  = 0x0004;
@@ -15813,10 +15836,113 @@ void WOU_ZH_TickGamepad() {
     auto norm_axis = [](int16_t v) -> double {
         return (v < 0) ? (double(v) / 32768.0) : (double(v) / 32767.0);
     };
-    const double lx = norm_axis(st.Gamepad.sThumbLX);
-    const double ly = norm_axis(st.Gamepad.sThumbLY);
-    const double rx = norm_axis(st.Gamepad.sThumbRX);
-    const double ry = norm_axis(st.Gamepad.sThumbRY);
+
+    uint16_t btns = 0;
+    bool lt = false, rt = false;
+    double lx = 0.0, ly = 0.0, rx = 0.0, ry = 0.0;
+    bool found = false;
+
+#ifdef _WIN32
+    PFN_WouXInputGetState pGetState = ResolveXInputGetState();
+    if (!pGetState) return;
+
+    /* Only accept gamepad input when DOSBox-X window is foreground */
+    HWND fg = GetForegroundWindow();
+    DWORD fg_pid = 0;
+    if (!fg || (GetWindowThreadProcessId(fg, &fg_pid), fg_pid != GetCurrentProcessId())) {
+        gp.prev_buttons = 0;
+        gp.prev_lt = false;
+        gp.prev_rt = false;
+        gp.prev_dir8 = -1;
+        gp.prev_nav_dir = -1;
+        return;
+    }
+
+    WouXInputState st{};
+    if (gp.active_slot >= 0 && gp.active_slot < 4 && pGetState(uint32_t(gp.active_slot), &st) == 0) {
+        found = true;
+    } else {
+        for (int s = 0; s < 4; ++s) {
+            if (pGetState(uint32_t(s), &st) == 0) {
+                gp.active_slot = s;
+                found = true;
+                break;
+            }
+        }
+    }
+    if (found) {
+        btns = st.Gamepad.wButtons;
+        lt = (st.Gamepad.bLeftTrigger > 90);
+        rt = (st.Gamepad.bRightTrigger > 90);
+        lx = norm_axis(st.Gamepad.sThumbLX);
+        ly = norm_axis(st.Gamepad.sThumbLY);
+        rx = norm_axis(st.Gamepad.sThumbRX);
+        ry = norm_axis(st.Gamepad.sThumbRY);
+    }
+#elif defined(C_SDL2)
+    static bool s_gc_inited = false;
+    static SDL_GameController *s_gc = nullptr;
+    if (!s_gc_inited) {
+        s_gc_inited = true;
+        if ((SDL_WasInit(SDL_INIT_GAMECONTROLLER) & SDL_INIT_GAMECONTROLLER) == 0) {
+            SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
+        }
+    }
+    if (s_gc && !SDL_GameControllerGetAttached(s_gc)) {
+        SDL_GameControllerClose(s_gc);
+        s_gc = nullptr;
+    }
+    if (!s_gc) {
+        int nj = SDL_NumJoysticks();
+        for (int j = 0; j < nj; ++j) {
+            if (SDL_IsGameController(j)) {
+                s_gc = SDL_GameControllerOpen(j);
+                if (s_gc) { gp.active_slot = j; break; }
+            }
+        }
+    }
+    if (s_gc) {
+        found = true;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_DPAD_UP))       btns |= kUp;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_DPAD_DOWN))     btns |= kDown;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_DPAD_LEFT))     btns |= kLeft;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_DPAD_RIGHT))    btns |= kRight;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_START))         btns |= kStart;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_BACK))          btns |= kBack;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_LEFTSTICK))     btns |= kL3;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_RIGHTSTICK))    btns |= kR3;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_LEFTSHOULDER))  btns |= kLB;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) btns |= kRB;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_A))             btns |= kA;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_B))             btns |= kB;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_X))             btns |= kX;
+        if (SDL_GameControllerGetButton(s_gc, SDL_CONTROLLER_BUTTON_Y))             btns |= kY;
+        lt = (SDL_GameControllerGetAxis(s_gc, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 10000);
+        rt = (SDL_GameControllerGetAxis(s_gc, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 10000);
+        lx =  norm_axis(SDL_GameControllerGetAxis(s_gc, SDL_CONTROLLER_AXIS_LEFTX));
+        ly = -norm_axis(SDL_GameControllerGetAxis(s_gc, SDL_CONTROLLER_AXIS_LEFTY)); /* SDL2 -Y is Up -> +Y is Up */
+        rx =  norm_axis(SDL_GameControllerGetAxis(s_gc, SDL_CONTROLLER_AXIS_RIGHTX));
+        ry = -norm_axis(SDL_GameControllerGetAxis(s_gc, SDL_CONTROLLER_AXIS_RIGHTY));
+    }
+#endif
+
+    gp.connected = found;
+    if (!found) {
+        gp.active_slot = -1;
+        gp.prev_buttons = 0;
+        gp.prev_lt = false;
+        gp.prev_rt = false;
+        gp.prev_dir8 = -1;
+        gp.prev_nav_dir = -1;
+        return;
+    }
+
+    const uint16_t pressed = uint16_t(btns & ~gp.prev_buttons);
+    const bool lt_pressed = (lt && !gp.prev_lt);
+    const bool rt_pressed = (rt && !gp.prev_rt);
+    gp.prev_buttons = btns;
+    gp.prev_lt = lt;
+    gp.prev_rt = rt;
     const double lmag = std::hypot(lx, ly);
     const double rmag = std::hypot(rx, ry);
 

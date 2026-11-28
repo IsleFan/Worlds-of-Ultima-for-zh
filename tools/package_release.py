@@ -107,8 +107,15 @@ def resolve_font_path(explicit_font: str) -> Path:
     )
 
 
-def build_release(version: str, include_dosbox: bool, include_font: bool, explicit_font: str = "") -> dict:
-    pkg_name = f"Worlds-of-Ultima-zhTW-{version}"
+def build_release(
+    version: str,
+    include_dosbox: bool,
+    include_font: bool,
+    explicit_font: str = "",
+    platform: str = "",
+) -> dict:
+    plat_suffix = f"-{platform}" if platform else ""
+    pkg_name = f"Worlds-of-Ultima-zhTW-{version}{plat_suffix}"
     dist_root = ROOT / "dist"
     stage_dir = dist_root / pkg_name
     zip_path = dist_root / f"{pkg_name}.zip"
@@ -196,11 +203,14 @@ def main() -> int:
                     help="Explicit path to jf-openhuninn-2.1.ttf when using --include-font")
     ap.add_argument("--out-of-the-box", action="store_true",
                     help="Shorthand for --include-dosbox --include-font (ready-to-play release ZIP)")
+    ap.add_argument("--platform", default="",
+                    help="Optional platform suffix for archive name (e.g. win64, macos); defaults to win64 with --out-of-the-box")
     args = ap.parse_args()
 
     inc_dosbox = args.include_dosbox or args.out_of_the_box
     inc_font = args.include_font or args.out_of_the_box
-    res = build_release(args.version, inc_dosbox, inc_font, args.font)
+    platform = args.platform.strip() or ("win64" if inc_dosbox else "")
+    res = build_release(args.version, inc_dosbox, inc_font, args.font, platform=platform)
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return 0
 

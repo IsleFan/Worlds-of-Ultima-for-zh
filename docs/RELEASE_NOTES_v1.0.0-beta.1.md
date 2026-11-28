@@ -13,7 +13,7 @@
 > - 《洪荒帝國》：[GOG 免費下載頁面](https://www.gog.com/en/game/worlds_of_ultima_the_savage_empire)
 > - 《火星之旅》：[GOG 免費下載頁面](https://www.gog.com/en/game/ultima_worlds_of_adventure_2_martian_dreams)
 
-1. 下載並解壓縮 **`Worlds-of-Ultima-zhTW-v1.0.0-beta.1.zip`**（已內附編譯完成的 DOSBox-X 繁中宿主與 SIL OFL 1.1 開源「jf open 粉圓 2.1」字型）。
+1. 下載並解壓縮 **`Worlds-of-Ultima-zhTW-v1.0.0-beta.1-win64.zip`**（已內附編譯完成的 Windows x64 DOSBox-X 繁中宿主與 SIL OFL 1.1 開源「jf open 粉圓 2.1」字型）。
 2. 選擇以下任一種方式啟動（皆在獨立隔離副本中執行，**絕不修改 GOG 原版資料夾**）：
    - **方式 A — 圖形化啟動器（推薦，需 Python 3）**：直接雙擊解壓縮根資料夾中的 **`開始遊玩_創世紀外傳繁中版.bat`**，點選遊戲「設定」指定 GOG 資料夾，並自由調整畫面倍率與各項現代化功能開關。
    - **方式 B — 免裝 Python 直接啟動（僅需 Windows 內建 PowerShell）**：

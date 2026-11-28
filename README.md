@@ -19,7 +19,7 @@
 - **《創世紀外傳 2：火星之旅》**：[GOG 免費商店頁面（Ultima Worlds of Adventure 2: Martian Dreams）](https://www.gog.com/en/game/ultima_worlds_of_adventure_2_martian_dreams)
 
 1. 前往上述 GOG 頁面免費領取並安裝原版遊戲。
-2. 從 [GitHub Releases](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases) 下載開箱即玩壓縮包 `Worlds-of-Ultima-zhTW-v1.0.0-beta.1.zip` 並解壓縮（已內含已編譯的 `dosbox-x/dosbox-x.exe` 與 SIL OFL 1.1 開源字型 `fonts/jf-openhuninn-2.1.ttf`）。
+2. 從 [GitHub Releases](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases) 下載 Windows 開箱即玩壓縮包 `Worlds-of-Ultima-zhTW-v1.0.0-beta.1-win64.zip` 並解壓縮（已內含已編譯的 `dosbox-x/dosbox-x.exe` 與 SIL OFL 1.1 開源字型 `fonts/jf-openhuninn-2.1.ttf`）。
    - 若從原始碼開發，請另行下載開源繁體中文字型 **jf open 粉圓 2.1**（[justfont/open-huninn-font](https://github.com/justfont/open-huninn-font)）放至 `fonts/jf-openhuninn-2.1.ttf` 或設定於 `config/local.json`。
 
 ### 2. 一鍵啟動繁體中文版（絕不修改您的 GOG 原版資料夾）

@@ -299,6 +299,10 @@ struct GameAdapterProfile {
     uint16_t ds_Date_D = 0;         /* uint8_t day */
     uint16_t ds_Date_M = 0;         /* uint8_t month */
     uint16_t ds_PartyListTop = 0;   /* uint8_t MD party list scroll top */
+    uint16_t ds_TypeWeight = 0;     /* uint8_t far *TypeWeight (tenths of stones) */
+    uint16_t ds_StatusDirty = 0;    /* uint8_t StatusDirty (triggers RefreshStatus) */
+    uint16_t ds_TileFlag = 0;       /* uint8_t far *TileFlag (0x40=DoubleV, 0x80=DoubleH) */
+    uint16_t ds_TileFlag2 = 0;      /* uint8_t far *TileFlag2 (0x10=IsTileIg) */
 };
 
 GameAdapterProfile MakeSeProfile() {
@@ -393,6 +397,10 @@ GameAdapterProfile MakeSeProfile() {
     p.ds_Date_D = 0x27EC;         /* gamestat.c Date_D */
     p.ds_Date_M = 0x27ED;         /* gamestat.c Date_M */
     p.ds_PartyListTop = 0;
+    p.ds_TypeWeight = 0x763C;     /* status.c D_763C: far *TypeWeight */
+    p.ds_StatusDirty = 0x0202;    /* gameloop.c StatusDirty */
+    p.ds_TileFlag = 0x6DF0;       /* main.c D_6DF0: far *TileFlag */
+    p.ds_TileFlag2 = 0x7640;      /* main.c D_7640: far *TileFlag2 */
     return p;
 }
 
@@ -483,6 +491,10 @@ GameAdapterProfile MakeMdProfile() {
     p.ds_AreaY = 0xC0FC;          /* AreaY */
     p.ds_Link = 0xC59C;           /* Link[] */
     p.ds_MapObjPtr = 0xDDB2;      /* MapObjPtr[40][40] */
+    p.ds_TypeWeight = 0x7606;     /* main.c / BSS.ASM: far *TypeWeight */
+    p.ds_StatusDirty = 0x0F12;    /* gameloop.c StatusDirty */
+    p.ds_TileFlag = 0x6DBA;       /* main.c / BSS.ASM: far *TileFlag */
+    p.ds_TileFlag2 = 0x760A;      /* main.c / BSS.ASM: far *TileFlag2 */
     p.ds_Time_M = 0x1674;         /* gamestat.c Time_M */
     p.ds_Time_H = 0x1675;         /* gamestat.c Time_H */
     p.ds_Date_D = 0x1676;         /* gamestat.c Date_D */
@@ -709,6 +721,7 @@ struct RuntimeState {
         int wait_frames = 0;
         int timeout_frames = 0;
         bool saw_in_gets = false;
+        int16_t open_container_on_arrive = -1; /* >= 0: open 2-pane Container Modal upon AutoWalk arrival */
     };
     struct U7MouseState {
         bool rmb_moving = false;
@@ -825,6 +838,62 @@ struct RuntimeState {
             hitboxes.clear();
         }
     } esc_menu;
+
+    /* Floating Object/NPC Context Menu & 2-Pane Container Loot/Stash Modal */
+    bool context_menu_enabled = true;
+    struct ContextMenuItem {
+        std::string label;
+        std::string key_hint;
+        int cmd_id = 0;
+        bool primary = false;
+        bool danger = false;
+    };
+    struct ContextMenuState {
+        bool open = false;
+        int anchor_sx = 0, anchor_sy = 0;
+        int target_vx = 0, target_vy = 0;
+        int16_t target_obj = -1;
+        int target_wx = 0, target_wy = 0, target_wz = 0;
+        bool is_map_target = false;
+        bool is_equip_slot = false;
+        std::string title;
+        std::vector<ContextMenuItem> items;
+        std::vector<EscHitbox> hitboxes;
+        int sel_idx = 0;
+        int box_x0 = 0, box_y0 = 0, box_x1 = 0, box_y1 = 0;
+        void Close() {
+            open = false;
+            target_obj = -1;
+            items.clear();
+            hitboxes.clear();
+            sel_idx = 0;
+        }
+    } ctx_menu;
+
+    struct ContainerModalState {
+        bool open = false;
+        int16_t container_obj = -1;
+        bool is_map_container = true;
+        int cont_wx = 0, cont_wy = 0, cont_wz = 0;
+        int recipient_member = 0;
+        int left_scroll = 0;
+        int right_scroll = 0;
+        bool take_all_active = false;
+        int take_all_cooldown = 0;
+        std::string toast_msg;
+        int toast_frames = 0;
+        std::vector<EscHitbox> hitboxes;
+        int panel_x0 = 0, panel_y0 = 0, panel_x1 = 0, panel_y1 = 0;
+        void Close() {
+            open = false;
+            container_obj = -1;
+            take_all_active = false;
+            take_all_cooldown = 0;
+            toast_msg.clear();
+            toast_frames = 0;
+            hitboxes.clear();
+        }
+    } cont_modal;
 
     uint16_t active_psp = 0;
     uint16_t load_seg = 0;
@@ -992,6 +1061,8 @@ struct RuntimeState {
         }
         u7.Reset();
         esc_menu.Reset();
+        ctx_menu.Close();
+        cont_modal.Close();
         hover_tip.Reset();
         hud_toast_msg.clear();
         hud_toast_frames = 0;
@@ -1481,6 +1552,423 @@ std::string LookupObjDisplayNameZh(int16_t obj_num, bool *out_is_party = nullptr
         return zh;
     }
     return clean_en.empty() ? raw_en : clean_en;
+}
+
+/* ---- Verified Guest Object Type Predicates, Weights & Container Link Helpers ---- */
+
+bool IsContainerObjType(uint16_t typ) {
+    if (g_rt.prof.game_id == "md") {
+        static const uint16_t kMdCont[15] = {
+            0x50,0x51,0x52,0x53,0x55,0x56,0x57,0x59,0x130,0x8b,0x155,0x101,0x68,0x11c,0x11d
+        };
+        for (uint16_t t : kMdCont) if (t == typ) return true;
+        return false;
+    } else {
+        static const uint16_t kSeCont[10] = {
+            0x3b,0x3c,0x102,0xb5,0xbc,0xb7,0xb6,0xb8,0x61,0xf9
+        };
+        for (uint16_t t : kSeCont) if (t == typ) return true;
+        return false;
+    }
+}
+
+/* True ONLY when container is genuinely locked or nailed shut (cannot open by hand). */
+bool IsContainerStrictlyLocked(int16_t obj_num) {
+    if (obj_num < 0 || g_rt.dgroup_seg == 0) return false;
+    uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj_num * 2)));
+    uint16_t typ = shape & 0x3FFu;
+    uint16_t frm = (shape >> 10) & 0x3Fu;
+    if (g_rt.prof.game_id == "md") {
+        /* Exact MD UseChest rule (useact3.c:976): frame == 2 is nailed shut or locked. */
+        return (typ < 0x151 && frm == 2);
+    }
+    return false;
+}
+
+/* True when container lid is merely closed & unlocked (frame == 1 -> hand-openable without spilling!). */
+bool IsContainerClosedUnlocked(int16_t obj_num) {
+    if (obj_num < 0 || g_rt.dgroup_seg == 0) return false;
+    uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj_num * 2)));
+    uint16_t typ = shape & 0x3FFu;
+    uint16_t frm = (shape >> 10) & 0x3Fu;
+    if (g_rt.prof.game_id == "md") {
+        return (typ < 0x151 && frm == 1);
+    } else {
+        return (typ == 0xbc && frm == 1);
+    }
+}
+
+bool IsContainerLockedOrClosed(int16_t obj_num) {
+    return IsContainerStrictlyLocked(obj_num) || IsContainerClosedUnlocked(obj_num);
+}
+
+bool CanDepositIntoContainerType(uint16_t typ) {
+    if (!IsContainerObjType(typ)) return false;
+    if (g_rt.prof.game_id == "md") {
+        return typ != 0x101 && typ != 0x155; /* not hole / corpse */
+    }
+    return typ != 0xf9; /* not corpse */
+}
+
+bool IsUsableObjType(uint16_t typ) {
+    if (g_rt.prof.game_id == "se") {
+        static const uint16_t kSeUsable[84] = {
+            0x3e,0x2f,0x12e,0x133,0xd6,0x69,0x6e,0xd5,0x67,0xa,
+            0x6a,0xea,0x5d,0x6f,0xc5,0xa1,0x66,0x68,0x6b,0x6c,
+            0x6d,0x2b,0x71,0x52,0x4f,0x50,0x51,0x72,0xf0,0x78,
+            0x3f,0x113,0xcf,0xc0,0x3d,0xbc,0xd8,0x83,0xad,0xd4,
+            0x5e,0x6,0x3c,0xcc,0xf7,0xfc,0xdd,0x94,0x2c,0x34,
+            0x19,0xd9,0x5f,0xa5,0x6e,0x88,0x77,0xbe,0x3b,0x31,
+            0x33,0x14,0x2a,0x16,0x89,0xe9,0xed,0x32,0x1d,0x5c,
+            0x86,0xbf,0xd0,0xd1,0x56,0x58,0x57,0x8f,0xb1,0xe5,
+            0x101,0xf2,0xba,0xfe
+        };
+        for (uint16_t t : kSeUsable) if (t == typ) return true;
+        return false;
+    } else {
+        /* All 120 verified MD UseObjects[] with action != 0xff (including UseWrongTool hints like 0x1ab hatch) */
+        static const uint16_t kMdUsable[] = {
+            0x11b,0x1b9,0x32,0x33,0x1a2,0x68,0x2d,0x1c7,0x1c0,0x57,
+            0x143,0x94,0xeb,0x53,0x130,0x4d,0xa0,0x4b,0xc7,0xb8,
+            0x7c,0x71,0x6f,0x14d,0xde,0x1bc,0x118,0x120,0x14b,0x1b8,
+            0x11a,0x79,0x90,0xf1,0x98,0xb5,0xe7,0x77,0x1ab,0x93,
+            0x1aa,0xf0,0x43,0x128,0x1bb,0x36,0x75,0x72,0x70,0x76,
+            0x74,0x6e,0xc4,0x110,0x125,0x11c,0x111,0x107,0x108,0x10b,
+            0x147,0xf2,0x105,0x37,0xe3,0x58,0x96,0x6b,0x97,0x55,
+            0x73,0x83,0xd4,0x144,0x4a,0x1ca,0x41,0xa5,0x35,0x191,
+            0x18f,0x66,0x1c1,0x7b,0x1ba,0x4e,0x14c,0x26,0xc,0x48,
+            0xf3,0x47,0x60,0x199,0x1a5,0x42,0x34,0xb3,0x4c,0x11e,
+            0x5e,0x8a,0x137,0x138,0x19b,0x6a,0x49,0x119,0xce,0x6c,
+            0x88,0x6d,0x13a,0xdc,0x81,0x80,0x56,0x9d,0x9e,0x87
+        };
+        for (uint16_t t : kMdUsable) if (t == typ) return true;
+        return false;
+    }
+}
+
+bool IsWeightPer10ObjType(uint16_t typ) {
+    if (g_rt.prof.game_id == "md") {
+        static const uint16_t kMdW10[18] = {
+            0x39,0x3a,0x3b,0x3c,0x3f,0x40,0x5b,0x5d,0x5c,0x6b,0x83,0x49,0x4a,0x4b,0x4d,0x14b,0x18,0x84
+        };
+        for (uint16_t t : kMdW10) if (t == typ) return true;
+        return false;
+    } else {
+        static const uint16_t kSeW10[21] = {
+            0x24,0x2d,0x29,0x36,0x37,0x38,0x48,0x46,0x49,0x4a,0x66,0x67,0x68,0x69,0x6c,0x6d,0x6e,0xd2,0x84,0x2c,0x85
+        };
+        for (uint16_t t : kSeW10) if (t == typ) return true;
+        return false;
+    }
+}
+
+bool IsPushableObjType(uint16_t typ) {
+    if (g_rt.prof.game_id == "md") {
+        return typ == 0x19a || typ == 0x10c || typ == 0x1b9;
+    }
+    return false;
+}
+
+bool IsEquipableObjType(uint16_t typ) {
+    if (g_rt.prof.game_id == "md") {
+        if ((typ >= 1 && typ <= 0x17) || (typ >= 0x19 && typ <= 0x1e) ||
+            (typ >= 0x21 && typ <= 0x27) || typ == 0xea || typ == 0x5a) return true;
+        static const uint16_t kMdHand[] = {
+            0x2b,0x2c,0x2d,0x2e,0x2f,0x30,0x34,0x41,0x42,0x43,0x44,0x45,0x46,0x47,0x48,0x191,
+            0xf0,0xf1,0x139,0xa2,0xa1,0x28,
+            0x29,0x2a,0x31,0x32,0x33,0x36,0x37,0x38,0x10,0xf2,0x81,0x105,0x88,0x66,
+            0x6d,0x6f,0x71,0x73,0x75,0x6e,0x70,0x72,0x74,0x76
+        };
+        for (uint16_t t : kMdHand) if (t == typ) return true;
+        return false;
+    } else {
+        if (typ >= 1 && typ <= 0x2b) return true;
+        if (typ == 0x2d || typ == 0x2e || typ == 0x39 || typ == 0x3a || typ == 0x45 ||
+            typ == 0x46 || typ == 0x47 || typ == 0x48 || typ == 0x49 || typ == 0x4a ||
+            typ == 0xd0 || typ == 0xd1) return true;
+        return false;
+    }
+}
+
+uint8_t ReadGuestTypeWeightRaw(uint16_t obj_typ) {
+    if (g_rt.dgroup_seg == 0 || g_rt.prof.ds_TypeWeight == 0) return 0;
+    uint16_t tw_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TypeWeight));
+    uint16_t tw_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_TypeWeight + 2)));
+    if (tw_seg == 0) return 0;
+    return mem_readb(PhysMake(tw_seg, uint16_t(tw_off + obj_typ)));
+}
+
+int GetGuestObjWeightTenths(int16_t obj_num) {
+    if (obj_num < 0 || obj_num >= 2048 || g_rt.dgroup_seg == 0) return 0;
+    uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj_num * 2)));
+    uint16_t typ = shape & 0x3FFu;
+    if (typ == 0) return 0;
+    int tw = int(ReadGuestTypeWeightRaw(typ));
+    if (tw == 0xFF) return 255;
+    int qty = 1;
+    if (IsStackableObjType(typ) && g_rt.prof.ds_Amount != 0) {
+        qty = int(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + obj_num * 2))) & 0xFFu);
+        if (qty <= 0) qty = 1;
+    }
+    if (IsWeightPer10ObjType(typ)) {
+        return (tw * qty) / 10;
+    }
+    return tw * qty;
+}
+
+bool IsTakeableMapObj(int16_t obj_num) {
+    if (obj_num < 0x100 || obj_num >= 2048 || g_rt.dgroup_seg == 0) return false;
+    uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj_num * 2)));
+    uint16_t typ = shape & 0x3FFu;
+    if (typ == 0) return false;
+    uint8_t tw = ReadGuestTypeWeightRaw(typ);
+    if (tw == 0xFF) return false;
+    return (tw > 0) || IsWeightPer10ObjType(typ);
+}
+
+int16_t GuestGetAssoc(int16_t obj_num) {
+    if (obj_num < 0 || obj_num >= 2048 || g_rt.dgroup_seg == 0) return -1;
+    return int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + obj_num * 3))));
+}
+
+void GuestSetAssoc(int16_t obj_num, int16_t owner) {
+    if (obj_num < 0 || obj_num >= 2048 || g_rt.dgroup_seg == 0) return;
+    PhysPt pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + obj_num * 3));
+    mem_writew(pt, uint16_t(owner));
+    mem_writeb(pt + 2, 0);
+}
+
+void GuestSetXYZ(int16_t obj_num, int wx, int wy, int wz) {
+    if (obj_num < 0 || obj_num >= 2048 || g_rt.dgroup_seg == 0) return;
+    PhysPt pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + obj_num * 3));
+    uint8_t b0 = uint8_t(wx & 0xFF);
+    uint8_t b1 = uint8_t(((wx >> 8) & 0x03) | ((wy & 0x3F) << 2));
+    uint8_t b2 = uint8_t(((wy >> 6) & 0x0F) | ((wz & 0x0F) << 4));
+    mem_writeb(pt + 0, b0);
+    mem_writeb(pt + 1, b1);
+    mem_writeb(pt + 2, b2);
+}
+
+bool GuestIsInside(int16_t child, int16_t ancestor) {
+    if (child < 0 || child >= 2048 || ancestor < 0 || g_rt.dgroup_seg == 0) return false;
+    int16_t cur = child;
+    for (int hop = 0; hop < 32; ++hop) {
+        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + cur)));
+        if ((ost & 0x18u) == 0) return false;
+        int16_t par = GuestGetAssoc(cur);
+        if (par == ancestor) return true;
+        if (par < 0 || par >= 2048 || par == cur) return false;
+        cur = par;
+    }
+    return false;
+}
+
+int16_t GuestLastOfSubtree(int16_t root_obj) {
+    if (root_obj < 0 || root_obj >= 2048 || g_rt.dgroup_seg == 0 || g_rt.prof.ds_Link == 0) return root_obj;
+    int16_t last = root_obj;
+    for (int guard = 0; guard < 1024; ++guard) {
+        int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + last * 2))));
+        if (nxt < 0 || nxt >= 2048 || nxt == last) break;
+        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + nxt)));
+        if ((ost & 0x18u) == 0 || !GuestIsInside(nxt, root_obj)) break;
+        last = nxt;
+    }
+    return last;
+}
+
+std::vector<int16_t> CollectDirectChildren(int16_t owner_obj, bool skip_equipped) {
+    std::vector<int16_t> out;
+    if (owner_obj < 0 || owner_obj >= 2048 || g_rt.dgroup_seg == 0 || g_rt.prof.ds_Link == 0) return out;
+    int16_t cur = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + owner_obj * 2))));
+    for (int guard = 0; cur >= 0 && cur < 2048 && guard < 1024; ++guard) {
+        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + cur)));
+        uint8_t cu = ost & 0x18u;
+        if (cu == 0) break; /* reached next LOCXYZ map object */
+        if (GuestGetAssoc(cur) == owner_obj) {
+            uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + cur * 2)));
+            if ((shape & 0x3FFu) != 0) {
+                if (!skip_equipped || cu != 0x18u) {
+                    out.push_back(cur);
+                }
+            }
+        }
+        int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + cur * 2))));
+        if (nxt == cur) break;
+        cur = nxt;
+    }
+    return out;
+}
+
+int ComputeActorWeightTenths(int16_t npc_obj) {
+    if (npc_obj < 0 || npc_obj >= 256 || g_rt.dgroup_seg == 0 || g_rt.prof.ds_Link == 0) return 0;
+    int total = 0;
+    int16_t cur = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + npc_obj * 2))));
+    for (int guard = 0; cur >= 0 && cur < 2048 && guard < 1024; ++guard) {
+        uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + cur)));
+        if ((ost & 0x18u) == 0 || !GuestIsInside(cur, npc_obj)) break;
+        total += GetGuestObjWeightTenths(cur);
+        int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + cur * 2))));
+        if (nxt == cur) break;
+        cur = nxt;
+    }
+    return total;
+}
+
+bool CanPutItemInContainer(int16_t container_obj, int16_t item_obj) {
+    if (container_obj < 0 || item_obj < 0x100 || container_obj == item_obj || g_rt.dgroup_seg == 0) return false;
+    if (GuestIsInside(container_obj, item_obj)) return false;
+    uint16_t cont_typ = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + container_obj * 2))) & 0x3FFu;
+    uint16_t item_typ = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + item_obj * 2))) & 0x3FFu;
+    if (!CanDepositIntoContainerType(cont_typ)) return false;
+    if (IsContainerLockedOrClosed(container_obj)) return false;
+    if (IsContainerObjType(item_typ)) return false;
+    auto existing = CollectDirectChildren(container_obj, false);
+    if (existing.size() >= 16) return false;
+    if (g_rt.prof.game_id == "se" && (cont_typ == 0x3b || cont_typ == 0x3c || cont_typ == 0x61)) {
+        static const uint16_t kSeSmall[11] = {0x36,0x37,0x38,0x5d,0x6c,0x6d,0x7b,0x81,0x82,0xcc,0xa};
+        bool ok = false;
+        for (uint16_t t : kSeSmall) if (t == item_typ) { ok = true; break; }
+        if (!ok) return false;
+        if (cont_typ == 0x61 && !existing.empty()) {
+            uint16_t first_typ = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + existing[0] * 2))) & 0x3FFu;
+            if (first_typ != item_typ) return false;
+        }
+    }
+    return true;
+}
+
+/* Read TileFlag (0x40=DoubleV, 0x80=DoubleH) & TileFlag2 (0x10=IsTileIg) for an object's current tile. */
+void ReadGuestObjTileFlags(int16_t obj_num, uint8_t &out_tf1, uint8_t &out_tf2) {
+    out_tf1 = 0;
+    out_tf2 = 0;
+    if (obj_num < 0 || obj_num >= 2048 || g_rt.dgroup_seg == 0 || g_rt.prof.ds_BaseTile == 0) return;
+    uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj_num * 2)));
+    uint16_t typ = shape & 0x3FFu;
+    uint16_t frm = (shape >> 10) & 0x3Fu;
+    if (typ == 0) return;
+    uint16_t bt_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_BaseTile));
+    uint16_t bt_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_BaseTile + 2)));
+    if (bt_seg == 0) return;
+    uint16_t tile = uint16_t(mem_readw(PhysMake(bt_seg, uint16_t(bt_off + typ * 2))) + frm);
+    if (tile >= 2048) return;
+    if (g_rt.prof.ds_TileFlag != 0) {
+        uint16_t f_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TileFlag));
+        uint16_t f_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_TileFlag + 2)));
+        if (f_seg != 0) out_tf1 = mem_readb(PhysMake(f_seg, uint16_t(f_off + tile)));
+    }
+    if (g_rt.prof.ds_TileFlag2 != 0) {
+        uint16_t f_off = mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_TileFlag2));
+        uint16_t f_seg = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_TileFlag2 + 2)));
+        if (f_seg != 0) out_tf2 = mem_readb(PhysMake(f_seg, uint16_t(f_off + tile)));
+    }
+}
+
+/* Safely unlink ONE child item from a map container and place it at the HEAD of the container's map square
+ * (updating MapObjPtr[rel_y][rel_x]) so COMBAT_GetTargetAt / CmdGet picks up ONLY that single item! */
+bool PopSingleChildToMapTop(int16_t container_obj, int16_t item_obj) {
+    if (container_obj < 0x100 || item_obj < 0x100 || g_rt.dgroup_seg == 0 ||
+        g_rt.prof.ds_Link == 0 || g_rt.prof.ds_MapObjPtr == 0 ||
+        g_rt.prof.ds_AreaX == 0 || g_rt.prof.ds_AreaY == 0) return false;
+    uint8_t cont_ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + container_obj)));
+    uint8_t item_ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + item_obj)));
+    if ((cont_ost & 0x18u) != 0 || (item_ost & 0x18u) == 0) return false;
+    if (GuestGetAssoc(item_obj) != container_obj) return false;
+
+    /* Read container's exact (cx, cy, cz) and resolve MapObjPtr[rel_y][rel_x] head */
+    PhysPt cpt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + container_obj * 3));
+    uint8_t cb0 = mem_readb(cpt + 0), cb1 = mem_readb(cpt + 1), cb2 = mem_readb(cpt + 2);
+    int cx = (int(cb0) | (int(cb1) << 8)) & 0x3FF;
+    int cy = ((int(cb1) | (int(cb2) << 8)) >> 2) & 0x3FF;
+    int cz = (cb2 >> 4) & 0x0F;
+    int mask = (cz == 0) ? 0x3FF : 0xFF;
+    int16_t area_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_AreaX)));
+    int16_t area_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_AreaY)));
+    int rel_x = (cx - int(area_x)) & mask;
+    int rel_y = (cy - int(area_y)) & mask;
+    if (rel_x < 0 || rel_x >= 40 || rel_y < 0 || rel_y >= 40) return false;
+
+    PhysPt mp_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_MapObjPtr + (rel_y * 40 + rel_x) * 2));
+    int16_t sq_head = int16_t(mem_readw(mp_pt));
+    if (sq_head < 0 || sq_head >= 2048 || sq_head == 0x100) return false;
+
+    /* Find predecessor of sq_head in the active Link[] list */
+    int16_t prev_head = -1;
+    for (int p = 0; p < 2048; ++p) {
+        if (p != 0x100) {
+            uint16_t sh = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + p * 2)));
+            if ((sh & 0x3FFu) == 0) continue;
+        }
+        int16_t lnk = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + p * 2))));
+        if (lnk == sq_head) { prev_head = int16_t(p); break; }
+    }
+    if (prev_head < 0) return false;
+
+    /* Find prev node linking to item_obj within container_obj's subtree */
+    int16_t prev = container_obj;
+    bool found = false;
+    for (int guard = 0; guard < 1024; ++guard) {
+        int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + prev * 2))));
+        if (nxt == item_obj) { found = true; break; }
+        if (nxt < 0 || nxt >= 2048 || nxt == prev) break;
+        uint8_t nost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + nxt)));
+        if ((nost & 0x18u) == 0) break;
+        prev = nxt;
+    }
+    if (!found) return false;
+
+    /* 1. Unlink [item_obj .. item_last] from container_obj */
+    int16_t item_last = GuestLastOfSubtree(item_obj);
+    int16_t after_item = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + item_last * 2))));
+    mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + prev * 2)), uint16_t(after_item));
+
+    /* 2. Insert [item_obj .. item_last] right BEFORE sq_head and update MapObjPtr[rel_y][rel_x] */
+    mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + item_last * 2)), uint16_t(sq_head));
+    mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + prev_head * 2)), uint16_t(item_obj));
+    mem_writew(mp_pt, uint16_t(item_obj));
+
+    /* 3. Mark item_obj as LOCXYZ at (cx, cy, cz) */
+    GuestSetXYZ(item_obj, cx, cy, cz);
+    mem_writeb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + item_obj)), uint8_t(item_ost & ~0x18u));
+    return true;
+}
+
+/* Safely move an unequipped item between an NPC/container and another owner (exact InsertObj relink). */
+bool RelinkItemIntoOwner(int16_t item_obj, int16_t old_owner, int16_t new_owner, uint8_t new_coord_use) {
+    if (item_obj < 0x100 || old_owner < 0 || new_owner < 0 || old_owner == new_owner ||
+        g_rt.dgroup_seg == 0 || g_rt.prof.ds_Link == 0) return false;
+    uint8_t item_ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + item_obj)));
+    if ((item_ost & 0x18u) == 0 || (item_ost & 0x18u) == 0x18u) return false; /* must be non-map, non-equipped */
+    if (GuestGetAssoc(item_obj) != old_owner) return false;
+
+    int16_t prev = old_owner;
+    bool found = false;
+    for (int guard = 0; guard < 1024; ++guard) {
+        int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + prev * 2))));
+        if (nxt == item_obj) { found = true; break; }
+        if (nxt < 0 || nxt >= 2048 || nxt == prev) break;
+        uint8_t nost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + nxt)));
+        if ((nost & 0x18u) == 0) break;
+        prev = nxt;
+    }
+    if (!found) return false;
+
+    int16_t item_last = GuestLastOfSubtree(item_obj);
+    int16_t after_item = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + item_last * 2))));
+    mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + prev * 2)), uint16_t(after_item));
+
+    int16_t new_head = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + new_owner * 2))));
+    mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + item_last * 2)), uint16_t(new_head));
+    mem_writew(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + new_owner * 2)), uint16_t(item_obj));
+
+    uint8_t next_ost = uint8_t((item_ost & ~0x18u) | (new_coord_use & 0x18u));
+    if (g_rt.prof.game_id == "se") next_ost |= 0x01u; /* SetOkToGet */
+    mem_writeb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + item_obj)), next_ost);
+    GuestSetAssoc(item_obj, new_owner);
+
+    if (g_rt.prof.ds_StatusDirty != 0) {
+        mem_writeb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDirty), 1);
+    }
+    return true;
 }
 
 /* ---- Host UTF-8 Filesystem Helpers (for Multi-Slot Save Manager) ---- */
@@ -4210,6 +4698,13 @@ void WOU_ZH_DrawHoverTooltip32(
     double sx, double sy, int scale_factor,
     unsigned int rs, unsigned int gs, unsigned int bs);
 
+void WOU_ZH_TickAndDrawContextAndContainer32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    unsigned int rs, unsigned int gs, unsigned int bs);
+
+void OpenContainerModal(int16_t container_obj, bool is_map_container);
+
 void WOU_ZH_TickAndDrawEscMenu32(
     uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
     double sx, double sy, int scale_factor,
@@ -5007,6 +5502,10 @@ void CompositeAllOverlays32(
     /* Hover Tooltip for Map Objects/NPCs and Inventory/Equipment Slots */
     WOU_ZH_DrawHoverTooltip32(out_base, out_w, out_h, out_pitch,
                               sx, sy, scale_factor, rs, gs, bs);
+
+    /* Floating Context Menu & 2-Pane Container Loot/Stash Modal */
+    WOU_ZH_TickAndDrawContextAndContainer32(out_base, out_w, out_h, out_pitch,
+                                            sx, sy, scale_factor, rs, gs, bs);
 
     /* Integrated In-Game Esc Menu, Save Manager, Journal & Controls Guide (topmost) */
     WOU_ZH_TickAndDrawEscMenu32(out_base, out_w, out_h, out_pitch,
@@ -5884,6 +6383,21 @@ void WOU_ZH_OnMouseMove(int win_x, int win_y, int surf_w, int surf_h) {
         }
         return;
     }
+    if (g_rt.cont_modal.open) {
+        return;
+    }
+    if (g_rt.ctx_menu.open) {
+        int sx = g_rt.mouse_surf_x, sy = g_rt.mouse_surf_y;
+        auto &cm = g_rt.ctx_menu;
+        for (size_t i = 0; i < cm.hitboxes.size(); ++i) {
+            const auto &hb = cm.hitboxes[i];
+            if (sx >= hb.x0 && sx < hb.x1 && sy >= hb.y0 && sy < hb.y1) {
+                cm.sel_idx = int(i);
+                break;
+            }
+        }
+        return;
+    }
     int vx = (cx * 320) / surf_w;
     int vy = (cy * 200) / surf_h;
     if (vx < 0) vx = 0; else if (vx > 319) vx = 319;
@@ -6420,6 +6934,12 @@ void WOU_ZH_TickAndDrawU7Mouse32(
                     if (dist <= a.desired_reach) {
                         /* Arrived next to target! Release walking button & execute action */
                         if (a.walk_holding) { Mouse_ButtonReleased(0); a.walk_holding = false; }
+                        if (a.open_container_on_arrive >= 0) {
+                            int16_t cobj = a.open_container_on_arrive;
+                            a = RuntimeState::U7Action{};
+                            OpenContainerModal(cobj, true);
+                            break;
+                        }
                         refresh_target_screen();
                         a.stage = RuntimeState::U7ActStage::SendHotkey;
                         a.wait_frames = 2;
@@ -7107,32 +7627,55 @@ int16_t FindTopHoverObjAtWorldTile(int wx, int wy, int wz) {
         }
     }
 
-    /* 2. Walk MapObjPtr[relY][relX] -> Link[] chain for the topmost non-invisible map object */
-    int16_t top_obj = -1;
+    /* 2. Exact COMBAT_GetTargetAt + FindLoc/NextLoc order:
+     *    checks (wx, wy), (wx+1, wy) [DoubleH], (wx, wy+1) [DoubleV], (wx+1, wy+1) [DoubleH|DoubleV],
+     *    skips invisible & IsTileIg (TileFlag2 & 0x10), returns FIRST non-ignored visible object
+     *    (falling back to first visible object only if all are ignored — exact game SelectionObj!). */
+    int16_t first_non_ig = -1;
+    int16_t first_any = -1;
     if (g_rt.prof.ds_MapObjPtr != 0 && g_rt.prof.ds_Link != 0 &&
         g_rt.prof.ds_AreaX != 0 && g_rt.prof.ds_AreaY != 0) {
+        int mask = (wz == 0) ? 0x3FF : 0xFF;
         int16_t area_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_AreaX)));
         int16_t area_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_AreaY)));
-        int rel_x = (wx - int(area_x)) & 0x3FF;
-        int rel_y = (wy - int(area_y)) & 0x3FF;
-        if (rel_x >= 0 && rel_x < 40 && rel_y >= 0 && rel_y < 40) {
+        static const int kDx[4] = {0, 1, 0, 1};
+        static const int kDy[4] = {0, 0, 1, 1};
+        static const uint8_t kReqTf1[4] = {0x00, 0x80, 0x40, 0xC0};
+
+        for (int pass = 0; pass < 4 && first_non_ig < 0; ++pass) {
+            int cx = (wx + kDx[pass]) & mask;
+            int cy = (wy + kDy[pass]) & mask;
+            int rel_x = (cx - int(area_x)) & mask;
+            int rel_y = (cy - int(area_y)) & mask;
+            if (rel_x < 0 || rel_x >= 40 || rel_y < 0 || rel_y >= 40) continue;
+
             int16_t obj = int16_t(mem_readw(PhysMake(
                 g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_MapObjPtr + (rel_y * 40 + rel_x) * 2))));
             int guard = 0;
             while (obj >= 0 && obj < 2048 && guard++ < 64) {
                 uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + obj)));
-                if ((ost & 0x18) == 0) {
+                if ((ost & 0x18u) == 0) {
                     PhysPt pos_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + obj * 3));
                     uint8_t b0 = mem_readb(pos_pt + 0);
                     uint8_t b1 = mem_readb(pos_pt + 1);
                     uint8_t b2 = mem_readb(pos_pt + 2);
-                    int ox = (int(b0) | (int(b1) << 8)) & 0x3FF;
-                    int oy = ((int(b1) | (int(b2) << 8)) >> 2) & 0x3FF;
+                    int ox = (int(b0) | (int(b1) << 8)) & mask;
+                    int oy = ((int(b1) | (int(b2) << 8)) >> 2) & mask;
                     int oz = (b2 >> 4) & 0x0F;
-                    if (ox != wx || oy != wy) break;
-                    if (oz == wz && (ost & 0x02) == 0) {
+                    if (ox != cx || oy != cy) break;
+                    if (oz == wz && (ost & 0x02u) == 0) {
                         uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj * 2)));
-                        if ((shape & 0x3FF) != 0) top_obj = obj;
+                        if ((shape & 0x3FFu) != 0) {
+                            uint8_t tf1 = 0, tf2 = 0;
+                            ReadGuestObjTileFlags(obj, tf1, tf2);
+                            if ((tf1 & kReqTf1[pass]) == kReqTf1[pass]) {
+                                if (first_any < 0) first_any = obj;
+                                if ((tf2 & 0x10u) == 0) {
+                                    first_non_ig = obj;
+                                    break;
+                                }
+                            }
+                        }
                     }
                 }
                 int16_t nxt = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Link + obj * 2))));
@@ -7141,7 +7684,8 @@ int16_t FindTopHoverObjAtWorldTile(int wx, int wy, int wz) {
             }
         }
     }
-    return (top_obj >= 0) ? top_obj : dead_npc;
+    int16_t picked = (first_non_ig >= 0) ? first_non_ig : first_any;
+    return (picked >= 0) ? picked : dead_npc;
 }
 
 void WOU_ZH_DrawHoverTooltip32(
@@ -7174,7 +7718,8 @@ void WOU_ZH_DrawHoverTooltip32(
     if (!g_rt.hover_tooltip_enabled || !g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) {
         return;
     }
-    if (g_rt.esc_menu.IsOpen() || g_rt.u7.lmb_dragging || g_rt.u7.rmb_moving ||
+    if (g_rt.esc_menu.IsOpen() || g_rt.ctx_menu.open || g_rt.cont_modal.open ||
+        g_rt.u7.lmb_dragging || g_rt.u7.rmb_moving ||
         g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle) {
         g_rt.hover_tip.Reset();
         return;
@@ -7217,9 +7762,13 @@ void WOU_ZH_DrawHoverTooltip32(
                     append_qty(obj, title);
                     zone = 2;
                     key = (slot << 16) | int(obj);
-                    if (g_rt.u7_mouse_enabled && g_rt.u7_dblclick_enabled) {
-                        uint16_t ot = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj * 2))) & 0x3FF;
-                        sub = U7IsContainerOrEquippable(ot) ? "雙擊裝備／開啟 · 拖曳移動" : "雙擊使用 · 拖曳移動／丟棄";
+                    if (g_rt.u7_mouse_enabled) {
+                        if (g_rt.context_menu_enabled) {
+                            sub = "左鍵開啟互動選單 · 拖曳移動／丟棄";
+                        } else if (g_rt.u7_dblclick_enabled) {
+                            uint16_t ot = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj * 2))) & 0x3FF;
+                            sub = U7IsContainerOrEquippable(ot) ? "雙擊裝備／開啟 · 拖曳移動" : "雙擊使用 · 拖曳移動／丟棄";
+                        }
                     }
                 }
             }
@@ -7236,7 +7785,9 @@ void WOU_ZH_DrawHoverTooltip32(
                 zone = 3;
                 key = (eslot << 16) | int(obj);
                 sub = std::string("已裝備（") + kSlotNames[eslot] + "）";
-                if (g_rt.u7_mouse_enabled) sub += " · 雙擊卸下";
+                if (g_rt.u7_mouse_enabled) {
+                    sub += g_rt.context_menu_enabled ? " · 左鍵開啟選單" : " · 雙擊卸下";
+                }
             }
         }
     } else if (status_disp == 0x92 && g_rt.prof.ds_InvenOwner != 0 &&
@@ -7286,14 +7837,18 @@ void WOU_ZH_DrawHoverTooltip32(
                         sub = b;
                         accent_r = 242; accent_g = 112; accent_b = 98;
                     } else {
-                        sub = g_rt.u7_mouse_enabled ? "友善人物 · 雙擊交談" : "友善人物";
+                        sub = g_rt.u7_mouse_enabled
+                                  ? (g_rt.context_menu_enabled ? "友善人物 · 左鍵開啟選單" : "友善人物 · 雙擊交談")
+                                  : "友善人物";
                         if (st.label) sub += std::string(" · ") + st.label;
                         accent_r = 142; accent_g = 220; accent_b = 246;
                     }
                 } else {
                     append_qty(obj, title);
                     if (g_rt.u7_mouse_enabled) {
-                        sub = "左鍵察看 · 雙擊使用 · 拖曳拾取";
+                        sub = g_rt.context_menu_enabled
+                                  ? "左鍵開啟互動選單 · 拖曳拾取／搬移"
+                                  : "左鍵察看 · 雙擊使用 · 拖曳拾取";
                     }
                 }
             }
@@ -7430,6 +7985,920 @@ void DrawUtf8TextAligned32(
     }
 }
 
+/* ---- Floating Context Menu & 2-Pane Container Loot/Stash System ---- */
+
+std::string FormatWeightTenthsZh(int tenths) {
+    if (tenths <= 0) return "0s";
+    char buf[24];
+    if ((tenths % 10) == 0) {
+        snprintf(buf, sizeof(buf), "%ds", tenths / 10);
+    } else {
+        snprintf(buf, sizeof(buf), "%d.%ds", tenths / 10, tenths % 10);
+    }
+    return buf;
+}
+
+void ContainerShowToast(const std::string &msg, int frames = 135) {
+    g_rt.cont_modal.toast_msg = msg;
+    g_rt.cont_modal.toast_frames = frames;
+}
+
+void OpenContainerModal(int16_t container_obj, bool is_map_container) {
+    if (container_obj < 0 || container_obj >= 2048 || g_rt.dgroup_seg == 0) return;
+    if (IsContainerStrictlyLocked(container_obj)) return;
+    /* If the lid is closed but unlocked (frame == 1), flip lid open (frame -> 0) cleanly
+     * WITHOUT calling SearchObj() so contents stay neatly inside the container! */
+    if (IsContainerClosedUnlocked(container_obj)) {
+        PhysPt sh_pt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + container_obj * 2));
+        uint16_t typ = mem_readw(sh_pt) & 0x3FFu;
+        mem_writew(sh_pt, typ); /* frame = 0 (open lid) */
+        if (!is_map_container && g_rt.prof.ds_StatusDirty != 0) {
+            mem_writeb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusDirty), 1);
+        }
+    }
+    g_rt.ctx_menu.Close();
+    auto &cm = g_rt.cont_modal;
+    cm.Close();
+    cm.open = true;
+    cm.container_obj = container_obj;
+    cm.is_map_container = is_map_container;
+    if (is_map_container) {
+        PhysPt cpt = PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjPos + container_obj * 3));
+        uint8_t b0 = mem_readb(cpt + 0), b1 = mem_readb(cpt + 1), b2 = mem_readb(cpt + 2);
+        cm.cont_wx = (int(b0) | (int(b1) << 8)) & 0x3FF;
+        cm.cont_wy = ((int(b1) | (int(b2) << 8)) >> 2) & 0x3FF;
+        cm.cont_wz = (b2 >> 4) & 0x0F;
+    }
+    int active = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Active)));
+    int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+    if (psz < 1 || psz > 8) psz = 1;
+    cm.recipient_member = (active >= 0 && active < psz) ? active : 0;
+    if (!is_map_container) {
+        int st_mem = int(int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_StatusMember))));
+        if (st_mem >= 0 && st_mem < psz) cm.recipient_member = st_mem;
+    }
+}
+
+bool ContainerTakeItem(int16_t item_obj) {
+    auto &cm = g_rt.cont_modal;
+    if (!cm.open || cm.container_obj < 0 || item_obj < 0x100 || g_rt.dgroup_seg == 0) return false;
+    if (g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle) return false;
+
+    /* Verify item is still a direct child of container_obj */
+    uint8_t ost = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjStatus + item_obj)));
+    if ((ost & 0x18u) == 0 || GuestGetAssoc(item_obj) != cm.container_obj) return false;
+
+    int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+    if (psz < 1 || psz > 8) psz = 1;
+    int mem_idx = std::max(0, std::min(psz - 1, cm.recipient_member));
+    int16_t rec_npc = int16_t(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + mem_idx))));
+
+    /* Check recipient alive, weight & inventory slot capacity before touching guest state */
+    uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + rec_npc)));
+    if ((nst & 0x10u) != 0) {
+        ContainerShowToast("該隊員已陣亡，請改選其他隊員");
+        cm.take_all_active = false;
+        return false;
+    }
+    uint16_t item_shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + item_obj * 2)));
+    uint16_t item_typ = item_shape & 0x3FFu;
+    if (cm.is_map_container && !IsTakeableMapObj(item_obj)) {
+        ContainerShowToast("此物品無法拾取");
+        return false;
+    }
+    int str_v = int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_STREN + rec_npc))));
+    int cur_w = ComputeActorWeightTenths(rec_npc);
+    int item_w = GetGuestObjWeightTenths(item_obj);
+    if (cm.is_map_container && cur_w + item_w > str_v * 20) {
+        ContainerShowToast("負重不足，無法拿取（可切換其他隊員）");
+        cm.take_all_active = false;
+        return false;
+    }
+    auto rec_inv = CollectDirectChildren(rec_npc, true);
+    bool can_stack = false;
+    if (IsStackableObjType(item_typ) && g_rt.prof.ds_Amount != 0) {
+        int iq = int(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + item_obj * 2))) & 0xFFu);
+        if (iq <= 0) iq = 1;
+        for (int16_t ex : rec_inv) {
+            uint16_t et = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + ex * 2))) & 0x3FFu;
+            int eq = int(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + ex * 2))) & 0xFFu);
+            if (et == item_typ && eq + iq < 0x90) { can_stack = true; break; }
+        }
+    }
+    if (!can_stack && rec_inv.size() >= 16) {
+        ContainerShowToast("該隊員背包已滿（最多 16 格）");
+        cm.take_all_active = false;
+        return false;
+    }
+
+    std::string nm = LookupObjDisplayNameZh(item_obj);
+    if (nm.empty()) nm = "物品";
+
+    if (!cm.is_map_container) {
+        /* Inventory container -> direct atomic relink to recipient's backpack */
+        if (RelinkItemIntoOwner(item_obj, cm.container_obj, rec_npc, 0x10 /* INVEN */)) {
+            ContainerShowToast("✓ 已取出：" + nm);
+            return true;
+        }
+        return false;
+    }
+
+    /* Map container -> verify reach <= 1, pop ONLY this 1 item onto map square top, run native CmdGet! */
+    int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+    int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+    int16_t map_z = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
+    if (int(map_z) != cm.cont_wz) {
+        cm.Close();
+        return false;
+    }
+    int dx = U7WrappedDelta(cm.cont_wx, int(map_x));
+    int dy = U7WrappedDelta(cm.cont_wy, int(map_y));
+    if (std::max(std::abs(dx), std::abs(dy)) > 1) {
+        ContainerShowToast("距離容器過遠，請先靠近");
+        cm.take_all_active = false;
+        return false;
+    }
+    if (!PopSingleChildToMapTop(cm.container_obj, item_obj)) {
+        ContainerShowToast("無法取出此物品");
+        cm.take_all_active = false;
+        return false;
+    }
+    int cvx = std::max(12, std::min(162, (dx + 5) * 16 + 8));
+    int cvy = std::max(20, std::min(154, (dy + 5) * 16 + 8));
+    U7StartMapGetForMember(cvx, cvy, mem_idx);
+    ContainerShowToast("✓ 拿取：" + nm);
+    return true;
+}
+
+bool ContainerDepositItem(int16_t item_obj) {
+    auto &cm = g_rt.cont_modal;
+    if (!cm.open || cm.container_obj < 0 || item_obj < 0x100 || g_rt.dgroup_seg == 0) return false;
+    if (g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle) return false;
+
+    int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+    if (psz < 1 || psz > 8) psz = 1;
+    int mem_idx = std::max(0, std::min(psz - 1, cm.recipient_member));
+    int16_t src_npc = int16_t(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + mem_idx))));
+
+    if (cm.is_map_container) {
+        int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+        int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+        int dx = U7WrappedDelta(cm.cont_wx, int(map_x));
+        int dy = U7WrappedDelta(cm.cont_wy, int(map_y));
+        if (std::max(std::abs(dx), std::abs(dy)) > 1) {
+            ContainerShowToast("距離容器過遠，請先靠近");
+            return false;
+        }
+    }
+    if (!CanPutItemInContainer(cm.container_obj, item_obj)) {
+        auto existing = CollectDirectChildren(cm.container_obj, false);
+        if (existing.size() >= 16) {
+            ContainerShowToast("容器已滿（最多 16 件）");
+        } else {
+            ContainerShowToast("此物品無法放入該容器");
+        }
+        return false;
+    }
+    std::string nm = LookupObjDisplayNameZh(item_obj);
+    if (nm.empty()) nm = "物品";
+    if (RelinkItemIntoOwner(item_obj, src_npc, cm.container_obj, 0x08 /* CONTAINED */)) {
+        ContainerShowToast("✓ 已存入：" + nm);
+        return true;
+    }
+    ContainerShowToast("存入失敗");
+    return false;
+}
+
+void ContainerModalActivateAction(int action_id) {
+    auto &cm = g_rt.cont_modal;
+    if (!cm.open) return;
+    if (action_id == 900) {
+        cm.Close();
+        return;
+    }
+    if (action_id >= 910 && action_id < 918) {
+        cm.recipient_member = action_id - 910;
+        cm.right_scroll = 0;
+        return;
+    }
+    if (action_id == 950) { /* Take All */
+        cm.take_all_active = true;
+        cm.take_all_cooldown = 0;
+        return;
+    }
+    if (action_id == 960) {
+        if (cm.left_scroll > 0) cm.left_scroll--;
+        return;
+    }
+    if (action_id == 961) {
+        cm.left_scroll++;
+        return;
+    }
+    if (action_id == 970) {
+        if (cm.right_scroll > 0) cm.right_scroll--;
+        return;
+    }
+    if (action_id == 971) {
+        cm.right_scroll++;
+        return;
+    }
+    if (action_id >= 1000 && action_id < 3000) {
+        cm.take_all_active = false;
+        ContainerTakeItem(int16_t(action_id - 1000));
+        return;
+    }
+    if (action_id >= 3000 && action_id < 5000) {
+        cm.take_all_active = false;
+        ContainerDepositItem(int16_t(action_id - 3000));
+        return;
+    }
+}
+
+bool OpenContextMenuAt(int vx, int vy, int sx, int sy, RuntimeState::U7Zone zone) {
+    if (g_rt.dgroup_seg == 0) return false;
+    g_rt.ctx_menu.Close();
+    auto &cm = g_rt.ctx_menu;
+
+    if (zone == RuntimeState::U7Zone::Map) {
+        int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+        int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+        int16_t map_z = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
+        int wx = ((vx >> 4) + int(map_x) - 5) & 0x3FF;
+        int wy = ((vy >> 4) + int(map_y) - 5) & 0x3FF;
+        int16_t obj = FindTopHoverObjAtWorldTile(wx, wy, int(map_z));
+        if (obj < 0) return false; /* Bare terrain tile: let normal Look handle it */
+
+        bool is_party = false;
+        std::string title = LookupObjDisplayNameZh(obj, &is_party);
+        if (title.empty()) title = (obj < 256) ? "人物" : "物件";
+
+        cm.open = true;
+        cm.anchor_sx = sx;
+        cm.anchor_sy = sy;
+        cm.target_vx = ((vx >> 4) << 4) + 8;
+        cm.target_vy = ((vy >> 4) << 4) + 8;
+        cm.target_obj = obj;
+        cm.target_wx = wx;
+        cm.target_wy = wy;
+        cm.target_wz = int(map_z);
+        cm.is_map_target = true;
+        cm.is_equip_slot = false;
+        cm.title = title;
+        cm.sel_idx = 0;
+
+        if (obj < 256) {
+            uint8_t nst = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_NPCStatus + obj)));
+            bool dead = (nst & 0x10u) != 0;
+            bool hostile = ((nst & 0x20u) != 0) && !is_party;
+            uint8_t leader = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Party));
+            if (dead) {
+                cm.items.push_back({"察看", "L", 6, true, false});
+            } else if (hostile) {
+                cm.items.push_back({"攻擊目標", "A", 7, true, true});
+                cm.items.push_back({"察看", "L", 6, false, false});
+            } else if (is_party) {
+                if (obj != leader) {
+                    cm.items.push_back({"交談", "T", 1, true, false});
+                }
+                cm.items.push_back({"察看", "L", 6, obj == leader, false});
+            } else {
+                cm.items.push_back({"交談", "T", 1, true, false});
+                cm.items.push_back({"察看", "L", 6, false, false});
+                cm.items.push_back({"攻擊", "A", 7, false, true});
+            }
+        } else {
+            uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj * 2)));
+            uint16_t typ = shape & 0x3FFu;
+            bool is_cont = IsContainerObjType(typ);
+            bool locked = is_cont && IsContainerStrictlyLocked(obj);
+            bool closed_unlocked = is_cont && IsContainerClosedUnlocked(obj);
+            bool usable = IsUsableObjType(typ);
+            bool takeable = IsTakeableMapObj(obj);
+            bool movable = takeable || IsPushableObjType(typ);
+
+            if (is_cont && !locked) {
+                std::string lbl;
+                if (closed_unlocked) {
+                    lbl = "掀開並檢視清單";
+                } else {
+                    auto kids = CollectDirectChildren(obj, false);
+                    lbl = kids.empty() ? "開啟內容清單（空）"
+                                       : ("開啟內容清單 (" + std::to_string(kids.size()) + ")");
+                }
+                cm.items.push_back({lbl, "清單", 2, true, false});
+                if (usable) {
+                    cm.items.push_back({closed_unlocked ? "原版掀蓋攤開" : "關上蓋子 / 使用", "U", 3, false, false});
+                }
+                if (takeable) cm.items.push_back({"拾取整件", "G", 4, false, false});
+                if (movable) cm.items.push_back({"搬移", "M", 5, false, false});
+                if (!closed_unlocked) {
+                    cm.items.push_back({"原版攤開察看", "L", 6, false, false});
+                } else {
+                    cm.items.push_back({"察看", "L", 6, false, false});
+                }
+            } else if (is_cont && locked) {
+                cm.items.push_back({"已上鎖／釘死（試開）", "U", 3, true, false});
+                cm.items.push_back({"察看", "L", 6, false, false});
+                if (takeable) cm.items.push_back({"拾取", "G", 4, false, false});
+                if (movable) cm.items.push_back({"搬移", "M", 5, false, false});
+            } else {
+                bool has_prim = false;
+                if (usable) {
+                    cm.items.push_back({"使用", "U", 3, true, false});
+                    has_prim = true;
+                }
+                if (takeable) {
+                    cm.items.push_back({"拿取", "G", 4, !has_prim, false});
+                    has_prim = true;
+                }
+                if (movable) {
+                    cm.items.push_back({"搬移", "M", 5, false, false});
+                }
+                cm.items.push_back({"察看", "L", 6, !has_prim, false});
+            }
+        }
+        return !cm.items.empty();
+    }
+
+    if (zone == RuntimeState::U7Zone::EquipInvenSlot) {
+        int16_t obj = -1;
+        bool is_eq = false;
+        if (vx >= 248 && vx < 312 && vy >= 32 && vy < 96) {
+            int col = (vx - 248) >> 4;
+            int row = (vy - 32) >> 4;
+            int slot = row * 4 + col;
+            if (slot >= 0 && slot < 16) {
+                obj = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_InvenSlotObj + slot * 2))));
+            }
+        } else {
+            int eq = PickEquipSlotAtVirtual(vx, vy);
+            if (eq >= 0 && g_rt.prof.ds_Equipment != 0) {
+                obj = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Equipment + eq * 2))));
+                is_eq = true;
+            }
+        }
+        if (obj <= 0) return false;
+
+        std::string title = LookupObjDisplayNameZh(obj);
+        if (title.empty()) title = "物品";
+        uint16_t shape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + obj * 2)));
+        uint16_t typ = shape & 0x3FFu;
+        bool is_cont = IsContainerObjType(typ);
+        bool locked = is_cont && IsContainerStrictlyLocked(obj);
+        bool closed_unlocked = is_cont && IsContainerClosedUnlocked(obj);
+        bool usable = IsUsableObjType(typ);
+        bool equipable = IsEquipableObjType(typ);
+
+        cm.open = true;
+        cm.anchor_sx = sx;
+        cm.anchor_sy = sy;
+        cm.target_vx = vx;
+        cm.target_vy = vy;
+        cm.target_obj = obj;
+        cm.is_map_target = false;
+        cm.is_equip_slot = is_eq;
+        cm.title = title;
+        cm.sel_idx = 0;
+
+        if (is_eq) {
+            cm.items.push_back({"卸下裝備", "點選", 8, true, false});
+            if (usable) cm.items.push_back({"使用", "U", 3, false, false});
+            cm.items.push_back({"察看", "L", 6, false, false});
+            cm.items.push_back({"丟棄至地面", "D", 9, false, false});
+        } else {
+            bool has_prim = false;
+            if (is_cont && !locked) {
+                std::string lbl;
+                if (closed_unlocked) {
+                    lbl = "掀開並檢視清單";
+                } else {
+                    auto kids = CollectDirectChildren(obj, false);
+                    lbl = kids.empty() ? "開啟容器清單（空）"
+                                       : ("開啟容器清單 (" + std::to_string(kids.size()) + ")");
+                }
+                cm.items.push_back({lbl, "清單", 2, true, false});
+                has_prim = true;
+                cm.items.push_back({"原版格內展開", "展開", 10, false, false});
+            }
+            if (usable) {
+                cm.items.push_back({"使用", "U", 3, !has_prim, false});
+                has_prim = true;
+            }
+            if (equipable) {
+                cm.items.push_back({"裝備", "穿戴", 8, !has_prim, false});
+                has_prim = true;
+            }
+            cm.items.push_back({"察看", "L", 6, !has_prim, false});
+            cm.items.push_back({"丟棄至地面", "D", 9, false, false});
+        }
+        return !cm.items.empty();
+    }
+    return false;
+}
+
+void ExecuteContextMenuAction(int cmd_id) {
+    auto cm_copy = g_rt.ctx_menu;
+    g_rt.ctx_menu.Close();
+    if (g_rt.dgroup_seg == 0) return;
+
+    int active = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_Active)));
+    switch (cmd_id) {
+        case 1: /* Talk */
+            U7StartMapActionWithWalk(0x1474 /* 't' */, cm_copy.target_vx, cm_copy.target_vy, 2, false);
+            break;
+        case 2: /* Open Container Loot & Stash Modal */
+            if (!cm_copy.is_map_target) {
+                OpenContainerModal(cm_copy.target_obj, false);
+            } else {
+                int16_t map_x = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapX)));
+                int16_t map_y = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapY)));
+                int16_t map_z = int16_t(mem_readw(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_MapZ)));
+                uint8_t in_cbt = mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InCombat));
+                int dx = U7WrappedDelta(cm_copy.target_wx, int(map_x));
+                int dy = U7WrappedDelta(cm_copy.target_wy, int(map_y));
+                int dist = std::max(std::abs(dx), std::abs(dy));
+                if (dist <= 1 || !g_rt.u7_autowalk_enabled || in_cbt != 0) {
+                    OpenContainerModal(cm_copy.target_obj, true);
+                } else {
+                    auto &a = g_rt.u7.act;
+                    if (a.walk_holding) Mouse_ButtonReleased(0);
+                    a = RuntimeState::U7Action{};
+                    a.stage = RuntimeState::U7ActStage::AutoWalk;
+                    a.track_world = true;
+                    a.target_wx = cm_copy.target_wx;
+                    a.target_wy = cm_copy.target_wy;
+                    a.target_wz = int(map_z);
+                    a.desired_reach = 1;
+                    a.last_map_x = int(map_x);
+                    a.last_map_y = int(map_y);
+                    a.open_container_on_arrive = cm_copy.target_obj;
+                }
+            }
+            break;
+        case 3: /* Use */
+            if (cm_copy.is_map_target) {
+                U7StartMapActionWithWalk(0x1675 /* 'u' */, cm_copy.target_vx, cm_copy.target_vy, 1, false);
+            } else {
+                U7StartAction(0x1675 /* 'u' */, cm_copy.target_vx, cm_copy.target_vy, false);
+            }
+            break;
+        case 4: /* Get */
+            U7StartMapGetForMember(cm_copy.target_vx, cm_copy.target_vy, active);
+            break;
+        case 5: /* Move (arms native Move destination cursor on target) */
+            U7StartAction(0x326D /* 'm' */, cm_copy.target_vx, cm_copy.target_vy, false);
+            break;
+        case 6: /* Look */
+            U7StartAction(0x266C /* 'l' */, cm_copy.target_vx, cm_copy.target_vy, false);
+            break;
+        case 7: /* Attack */
+            U7StartAction(0x1E61 /* 'a' */, cm_copy.target_vx, cm_copy.target_vy, false);
+            break;
+        case 8: /* Equip / Unequip */
+        case 10: /* Native open carried container */
+            U7StartAction(0, cm_copy.target_vx, cm_copy.target_vy, false);
+            break;
+        case 9: { /* Drop from inventory (arms destination cursor on map) */
+            auto &a = g_rt.u7.act;
+            if (a.walk_holding) Mouse_ButtonReleased(0);
+            a = RuntimeState::U7Action{};
+            a.hotkey = 0x2064;
+            a.use_drop_icon = true;
+            a.x0 = cm_copy.target_vx;
+            a.y0 = cm_copy.target_vy;
+            a.has_pos2 = false;
+            a.wait_frames = 0;
+            a.timeout_frames = 20;
+            a.stage = RuntimeState::U7ActStage::ClickDropIconMove;
+            break;
+        }
+        default:
+            break;
+    }
+}
+
+void WOU_ZH_TickAndDrawContextAndContainer32(
+    uint8_t *out_base, Bitu out_w, Bitu out_h, Bitu out_pitch,
+    double sx, double sy, int scale_factor,
+    unsigned int rs, unsigned int gs, unsigned int bs) {
+    if (!g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) return;
+    if (g_rt.esc_menu.IsOpen()) {
+        g_rt.ctx_menu.Close();
+        return;
+    }
+    /* Auto-close on conversation or text input */
+    bool in_conv = (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_IsInConversation)) != 0);
+    bool in_gets = (mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_InGetString)) != 0);
+    if (in_conv || in_gets) {
+        g_rt.ctx_menu.Close();
+        g_rt.cont_modal.Close();
+        return;
+    }
+
+    int bd_t = std::max(1, scale_factor / 2);
+
+    /* ---- 1. Floating Context Menu ---- */
+    if (g_rt.ctx_menu.open && !g_rt.ctx_menu.items.empty()) {
+        auto &cm = g_rt.ctx_menu;
+        cm.hitboxes.clear();
+
+        int title_px = std::max(11, 5 * scale_factor + scale_factor / 2);
+        int item_px  = std::max(11, 5 * scale_factor + scale_factor / 2);
+        int hint_px  = std::max(9,  4 * scale_factor + scale_factor / 2);
+
+        auto measure_w = [&](int fpx, const std::string &s) -> int {
+            int w = 0;
+            std::vector<uint32_t> cps;
+            if (DecodeUtf8Strict(s, cps)) {
+                for (uint32_t cp : cps) w += g_rt.font.GetGlyph(fpx, cp).advance_px;
+            }
+            return w;
+        };
+
+        int max_w = measure_w(title_px, cm.title) + int(16 * sx);
+        for (const auto &it : cm.items) {
+            int rw = measure_w(item_px, it.label) + measure_w(hint_px, it.key_hint) + int(22 * sx);
+            if (rw > max_w) max_w = rw;
+        }
+        int box_w = std::max(int(72 * sx), std::min(int(142 * sx), max_w));
+        int hdr_h = int(14 * sy);
+        int row_h = int(14 * sy);
+        int pad_y = int(3 * sy);
+        int box_h = hdr_h + pad_y * 2 + int(cm.items.size()) * row_h;
+
+        /* Position right next to cursor, clamped cleanly inside output surface */
+        int bx = cm.anchor_sx + int(6 * sx);
+        int by = cm.anchor_sy - int(4 * sy);
+        if (bx + box_w > int(out_w) - 6) bx = cm.anchor_sx - box_w - int(6 * sx);
+        if (bx < 4) bx = 4;
+        if (by + box_h > int(out_h) - 4) by = int(out_h) - box_h - 4;
+        if (by < 4) by = 4;
+        cm.box_x0 = bx; cm.box_y0 = by; cm.box_x1 = bx + box_w; cm.box_y1 = by + box_h;
+
+        /* Drop shadow + panel body + gold frame */
+        FillRectAlpha32(out_base, out_w, out_h, out_pitch, bx + 4, by + 4, box_w, box_h, 0, 0, 0, 128, rs, gs, bs);
+        FillRectAlpha32(out_base, out_w, out_h, out_pitch, bx, by, box_w, box_h, 24, 20, 16, 244, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, bx + bd_t, by + bd_t, box_w - 2 * bd_t, hdr_h, 48, 36, 22, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx, by, box_w, box_h, bd_t, 212, 174, 88, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, bx + bd_t, by + hdr_h, box_w - 2 * bd_t, 1, 126, 98, 52, rs, gs, bs);
+
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                              bx + int(6 * sx), by, box_w - int(12 * sx), hdr_h,
+                              title_px, cm.title.c_str(), 0, 255, 226, 134, rs, gs, bs);
+
+        int pad_x = int(6 * sx);
+        for (size_t i = 0; i < cm.items.size(); ++i) {
+            const auto &it = cm.items[i];
+            int ry = by + hdr_h + pad_y + int(i) * row_h;
+            bool hov = (g_rt.mouse_surf_x >= bx + 2 && g_rt.mouse_surf_x < bx + box_w - 2 &&
+                        g_rt.mouse_surf_y >= ry && g_rt.mouse_surf_y < ry + row_h);
+            bool hi = hov || (cm.sel_idx == int(i));
+            if (hi) {
+                uint8_t hr = it.danger ? 104 : 84;
+                uint8_t hg = it.danger ? 32  : 62;
+                uint8_t hb = it.danger ? 28  : 26;
+                FillRect32(out_base, out_w, out_h, out_pitch, bx + bd_t + 1, ry + 1,
+                           box_w - 2 * bd_t - 2, row_h - 2, hr, hg, hb, rs, gs, bs);
+                FillRect32(out_base, out_w, out_h, out_pitch, bx + bd_t + 1, ry + 1,
+                           std::max(2, scale_factor), row_h - 2,
+                           it.danger ? 242 : 244, it.danger ? 96 : 204, it.danger ? 82 : 96, rs, gs, bs);
+            }
+            uint8_t fr = it.danger ? (hi ? 255 : 238) : (hi ? 255 : (it.primary ? 250 : 228));
+            uint8_t fg = it.danger ? (hi ? 176 : 124) : (hi ? 244 : (it.primary ? 228 : 218));
+            uint8_t fb = it.danger ? (hi ? 168 : 112) : (hi ? 196 : (it.primary ? 148 : 196));
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                  bx + pad_x, ry, box_w - pad_x * 2, row_h,
+                                  item_px, it.label.c_str(), 0, fr, fg, fb, rs, gs, bs);
+            if (!it.key_hint.empty()) {
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                                      bx + pad_x, ry, box_w - pad_x * 2, row_h,
+                                      hint_px, it.key_hint.c_str(), 2,
+                                      hi ? 236 : 148, hi ? 206 : 134, hi ? 132 : 110, rs, gs, bs);
+            }
+            cm.hitboxes.push_back({bx + 2, ry, bx + box_w - 2, ry + row_h, it.cmd_id});
+        }
+    }
+
+    /* ---- 2. 2-Pane Container Loot & Stash Modal ---- */
+    if (g_rt.cont_modal.open && g_rt.cont_modal.container_obj >= 0) {
+        auto &cm = g_rt.cont_modal;
+        if (cm.toast_frames > 0) {
+            cm.toast_frames--;
+            if (cm.toast_frames == 0) cm.toast_msg.clear();
+        }
+        /* Validate container still exists */
+        uint16_t cshape = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + cm.container_obj * 2)));
+        if ((cshape & 0x3FFu) == 0) {
+            cm.Close();
+            return;
+        }
+        uint16_t ctyp = cshape & 0x3FFu;
+
+        /* Tick chained Take-All while U7 action executor is idle */
+        if (cm.take_all_active && g_rt.u7.act.stage == RuntimeState::U7ActStage::Idle) {
+            if (cm.take_all_cooldown > 0) {
+                cm.take_all_cooldown--;
+            } else {
+                auto kids = CollectDirectChildren(cm.container_obj, false);
+                int16_t next_item = -1;
+                for (int16_t k : kids) {
+                    if (!cm.is_map_container || IsTakeableMapObj(k)) {
+                        next_item = k;
+                        break;
+                    }
+                }
+                if (next_item < 0) {
+                    cm.take_all_active = false;
+                    ContainerShowToast("✓ 已拿取容器內所有物品");
+                } else {
+                    if (ContainerTakeItem(next_item)) {
+                        cm.take_all_cooldown = cm.is_map_container ? 6 : 1;
+                    } else {
+                        cm.take_all_active = false;
+                    }
+                }
+            }
+        }
+
+        cm.hitboxes.clear();
+
+        /* Soft dim backdrop */
+        FillRectAlpha32(out_base, out_w, out_h, out_pitch, 0, 0, int(out_w), int(out_h), 0, 0, 0, 124, rs, gs, bs);
+
+        int px0 = int(12 * sx), py0 = int(10 * sy), pw = int(296 * sx), ph = int(180 * sy);
+        cm.panel_x0 = px0; cm.panel_y0 = py0; cm.panel_x1 = px0 + pw; cm.panel_y1 = py0 + ph;
+
+        FillRect32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph, 24, 20, 16, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, px0, py0, pw, ph, bd_t, 212, 174, 88, rs, gs, bs);
+
+        auto cont_items = CollectDirectChildren(cm.container_obj, false);
+        std::string cname = LookupObjDisplayNameZh(cm.container_obj);
+        if (cname.empty()) cname = "容器";
+        char hdr_buf[128];
+        snprintf(hdr_buf, sizeof(hdr_buf), "容器內容清單 — %s（%zu/16）", cname.c_str(), cont_items.size());
+
+        int hdr_h = int(16 * sy);
+        FillRect32(out_base, out_w, out_h, out_pitch, px0 + bd_t, py0 + bd_t, pw - 2 * bd_t, hdr_h, 46, 35, 22, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, px0 + bd_t, py0 + hdr_h, pw - 2 * bd_t, 1, 136, 106, 56, rs, gs, bs);
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch,
+                              px0 + int(8 * sx), py0, pw - int(54 * sx), hdr_h,
+                              std::max(12, 6 * scale_factor), hdr_buf, 0, 255, 228, 142, rs, gs, bs);
+
+        /* Close button */
+        int clw = int(38 * sx), clh = int(12 * sy);
+        int clx = px0 + pw - clw - int(5 * sx), cly = py0 + int(2 * sy);
+        bool cl_hov = (g_rt.mouse_surf_x >= clx && g_rt.mouse_surf_x < clx + clw &&
+                       g_rt.mouse_surf_y >= cly && g_rt.mouse_surf_y < cly + clh);
+        FillRect32(out_base, out_w, out_h, out_pitch, clx, cly, clw, clh,
+                   cl_hov ? 96 : 56, cl_hov ? 44 : 36, cl_hov ? 34 : 26, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, clx, cly, clw, clh, 1,
+                         cl_hov ? 242 : 146, cl_hov ? 172 : 118, cl_hov ? 112 : 70, rs, gs, bs);
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, clx, cly, clw, clh,
+                              std::max(10, 5 * scale_factor), "× 關閉", 1, 248, 228, 186, rs, gs, bs);
+        cm.hitboxes.push_back({clx, cly, clx + clw, cly + clh, 900});
+
+        /* Party Member Recipient Strip */
+        int psz = int(mem_readb(PhysMake(g_rt.dgroup_seg, g_rt.prof.ds_PartySize)));
+        if (psz < 1 || psz > 8) psz = 1;
+        if (cm.recipient_member < 0 || cm.recipient_member >= psz) cm.recipient_member = 0;
+
+        int bar_y = py0 + int(19 * sy);
+        int bar_h = int(15 * sy);
+        int bar_x = px0 + int(6 * sx);
+        int bar_w = pw - int(12 * sx);
+        int gap_x = int(3 * sx);
+        int tab_w = (bar_w - gap_x * (psz - 1)) / psz;
+        int pfpx = std::max(9, 4 * scale_factor + scale_factor / 2);
+        for (int i = 0; i < psz; ++i) {
+            int tx = bar_x + i * (tab_w + gap_x);
+            uint8_t pnpc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + i)));
+            std::string pnm = ReadPartyMemberNameZh(i);
+            if (pnm.empty()) pnm = "隊員" + std::to_string(i + 1);
+            int cur_st = (ComputeActorWeightTenths(pnpc) + 5) / 10;
+            int max_st = std::max(1, int(mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_STREN + pnpc)))) * 2);
+            bool sel = (i == cm.recipient_member);
+            bool hov = (g_rt.mouse_surf_x >= tx && g_rt.mouse_surf_x < tx + tab_w &&
+                        g_rt.mouse_surf_y >= bar_y && g_rt.mouse_surf_y < bar_y + bar_h);
+            FillRect32(out_base, out_w, out_h, out_pitch, tx, bar_y, tab_w, bar_h,
+                       sel ? 86 : (hov ? 54 : 34), sel ? 64 : (hov ? 44 : 28), sel ? 26 : (hov ? 26 : 21), rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, tx, bar_y, tab_w, bar_h,
+                             sel ? bd_t : 1, sel ? 242 : 96, sel ? 202 : 78, sel ? 98 : 50, rs, gs, bs);
+            char plbl[96];
+            snprintf(plbl, sizeof(plbl), "%s %d/%ds", pnm.c_str(), cur_st, max_st);
+            bool heavy = (cur_st * 100 >= max_st * 85);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, tx + 2, bar_y, tab_w - 4, bar_h,
+                                  pfpx, plbl, 1,
+                                  heavy ? 248 : (sel ? 255 : 214),
+                                  heavy ? 148 : (sel ? 242 : 204),
+                                  heavy ? 114 : (sel ? 178 : 178), rs, gs, bs);
+            cm.hitboxes.push_back({tx, bar_y, tx + tab_w, bar_y + bar_h, 910 + i});
+        }
+
+        /* Two Side-by-Side Panes: Left = Container Contents (Take), Right = Recipient Backpack (Deposit) */
+        int pane_y = py0 + int(37 * sy);
+        int pane_h = int(134 * sy);
+        int pane_gap = int(6 * sx);
+        int pane_w = (bar_w - pane_gap) / 2;
+        int lp_x = bar_x;
+        int rp_x = bar_x + pane_w + pane_gap;
+        int sub_h = int(13 * sy);
+        int list_y = pane_y + sub_h + int(2 * sy);
+        int row_h = int(13 * sy);
+        const int kVisRows = 7;
+        int sfpx = std::max(10, 5 * scale_factor + scale_factor / 4);
+        int rfpx = std::max(10, 5 * scale_factor);
+        int bfpx = std::max(9,  4 * scale_factor + scale_factor / 2);
+
+        /* ---- LEFT PANE: Container Items ---- */
+        FillRect32(out_base, out_w, out_h, out_pitch, lp_x, pane_y, pane_w, pane_h, 20, 17, 14, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, lp_x, pane_y, pane_w, pane_h, 1, 118, 94, 54, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, lp_x + 1, pane_y + 1, pane_w - 2, sub_h, 38, 30, 20, rs, gs, bs);
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, lp_x + int(5 * sx), pane_y, pane_w - int(10 * sx), sub_h,
+                              sfpx, "箱內物品（點「拿取」個別取出）", 0, 246, 214, 134, rs, gs, bs);
+
+        int max_lscroll = std::max(0, int(cont_items.size()) - kVisRows);
+        if (cm.left_scroll > max_lscroll) cm.left_scroll = max_lscroll;
+        if (cm.left_scroll < 0) cm.left_scroll = 0;
+
+        if (cont_items.empty()) {
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, lp_x, list_y + int(18 * sy), pane_w, int(24 * sy),
+                                  rfpx, "（此容器目前是空的）", 1, 148, 136, 116, rs, gs, bs);
+        } else {
+            int btn_w = int(28 * sx);
+            int wt_w  = int(24 * sx);
+            for (int r = 0; r < kVisRows; ++r) {
+                int idx = cm.left_scroll + r;
+                if (idx >= int(cont_items.size())) break;
+                int16_t item = cont_items[size_t(idx)];
+                int ry = list_y + r * row_h;
+                if (r & 1) {
+                    FillRect32(out_base, out_w, out_h, out_pitch, lp_x + 2, ry, pane_w - 4, row_h, 26, 22, 17, rs, gs, bs);
+                }
+                std::string inm = LookupObjDisplayNameZh(item);
+                if (inm.empty()) inm = "物品";
+                uint16_t ish = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + item * 2)));
+                uint16_t ityp = ish & 0x3FFu;
+                if (IsStackableObjType(ityp) && g_rt.prof.ds_Amount != 0) {
+                    int qty = int(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + item * 2))) & 0xFFu);
+                    if (qty > 1) inm += " x" + std::to_string(qty);
+                }
+                std::string wstr = FormatWeightTenthsZh(GetGuestObjWeightTenths(item));
+                int name_w = pane_w - btn_w - wt_w - int(10 * sx);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, lp_x + int(4 * sx), ry, name_w, row_h,
+                                      rfpx, inm.c_str(), 0, 238, 228, 206, rs, gs, bs);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, lp_x + int(4 * sx) + name_w, ry, wt_w, row_h,
+                                      bfpx, wstr.c_str(), 2, 166, 152, 128, rs, gs, bs);
+
+                int bx = lp_x + pane_w - btn_w - int(3 * sx);
+                int by = ry + 1, bh = row_h - 2;
+                bool bhov = (g_rt.mouse_surf_x >= bx && g_rt.mouse_surf_x < bx + btn_w &&
+                             g_rt.mouse_surf_y >= by && g_rt.mouse_surf_y < by + bh);
+                FillRect32(out_base, out_w, out_h, out_pitch, bx, by, btn_w, bh,
+                           bhov ? 98 : 56, bhov ? 74 : 44, bhov ? 28 : 22, rs, gs, bs);
+                DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx, by, btn_w, bh, 1,
+                                 bhov ? 244 : 152, bhov ? 204 : 122, bhov ? 98 : 66, rs, gs, bs);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bx, by, btn_w, bh,
+                                      bfpx, "拿取", 1, bhov ? 255 : 244, bhov ? 244 : 222, bhov ? 186 : 158, rs, gs, bs);
+                cm.hitboxes.push_back({bx, by, bx + btn_w, by + bh, 1000 + int(item)});
+            }
+        }
+
+        /* Left Pane Footer: Take All + Scroll Arrows */
+        int lf_y = pane_y + pane_h - int(16 * sy);
+        int lf_h = int(13 * sy);
+        if (!cont_items.empty()) {
+            int taw = int(58 * sx);
+            int tax = lp_x + int(4 * sx);
+            bool tahov = (g_rt.mouse_surf_x >= tax && g_rt.mouse_surf_x < tax + taw &&
+                          g_rt.mouse_surf_y >= lf_y && g_rt.mouse_surf_y < lf_y + lf_h);
+            FillRect32(out_base, out_w, out_h, out_pitch, tax, lf_y, taw, lf_h,
+                       tahov ? 102 : 66, tahov ? 78 : 52, tahov ? 28 : 22, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, tax, lf_y, taw, lf_h, 1,
+                             tahov ? 248 : 196, tahov ? 210 : 158, tahov ? 104 : 78, rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, tax, lf_y, taw, lf_h,
+                                  bfpx, cm.take_all_active ? "拿取中……" : "全部拿取 (A)", 1,
+                                  255, 242, 182, rs, gs, bs);
+            cm.hitboxes.push_back({tax, lf_y, tax + taw, lf_y + lf_h, 950});
+        }
+        if (max_lscroll > 0) {
+            int sw = int(16 * sx);
+            int ux = lp_x + pane_w - sw * 2 - int(6 * sx);
+            int dx_p = lp_x + pane_w - sw - int(4 * sx);
+            FillRect32(out_base, out_w, out_h, out_pitch, ux, lf_y, sw, lf_h, 42, 34, 24, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, ux, lf_y, sw, lf_h, 1, 118, 94, 54, rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, ux, lf_y, sw, lf_h, bfpx, "▲", 1, 224, 206, 168, rs, gs, bs);
+            cm.hitboxes.push_back({ux, lf_y, ux + sw, lf_y + lf_h, 960});
+            FillRect32(out_base, out_w, out_h, out_pitch, dx_p, lf_y, sw, lf_h, 42, 34, 24, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, dx_p, lf_y, sw, lf_h, 1, 118, 94, 54, rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, dx_p, lf_y, sw, lf_h, bfpx, "▼", 1, 224, 206, 168, rs, gs, bs);
+            cm.hitboxes.push_back({dx_p, lf_y, dx_p + sw, lf_y + lf_h, 961});
+        }
+
+        /* ---- RIGHT PANE: Recipient Backpack (Reverse Deposit) ---- */
+        FillRect32(out_base, out_w, out_h, out_pitch, rp_x, pane_y, pane_w, pane_h, 20, 17, 14, rs, gs, bs);
+        DrawBoxOutline32(out_base, out_w, out_h, out_pitch, rp_x, pane_y, pane_w, pane_h, 1, 96, 118, 108, rs, gs, bs);
+        FillRect32(out_base, out_w, out_h, out_pitch, rp_x + 1, pane_y + 1, pane_w - 2, sub_h, 24, 36, 34, rs, gs, bs);
+
+        uint8_t rec_npc = mem_readb(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Party + cm.recipient_member)));
+        std::string rec_nm = ReadPartyMemberNameZh(cm.recipient_member);
+        if (rec_nm.empty()) rec_nm = "隊員";
+        std::string rhdr = rec_nm + " 背包（反向存入）";
+        DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, rp_x + int(5 * sx), pane_y, pane_w - int(10 * sx), sub_h,
+                              sfpx, rhdr.c_str(), 0, 164, 232, 214, rs, gs, bs);
+
+        bool can_dep_cont = CanDepositIntoContainerType(ctyp);
+        auto bag_items = CollectDirectChildren(int16_t(rec_npc), true);
+        int max_rscroll = std::max(0, int(bag_items.size()) - kVisRows);
+        if (cm.right_scroll > max_rscroll) cm.right_scroll = max_rscroll;
+        if (cm.right_scroll < 0) cm.right_scroll = 0;
+
+        if (!can_dep_cont) {
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, rp_x + int(6 * sx), list_y + int(18 * sy),
+                                  pane_w - int(12 * sx), int(24 * sy),
+                                  rfpx, "（此容器僅供取出，無法存入）", 1, 156, 142, 124, rs, gs, bs);
+        } else if (bag_items.empty()) {
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, rp_x, list_y + int(18 * sy), pane_w, int(24 * sy),
+                                  rfpx, "（背包中沒有可存入的物品）", 1, 148, 136, 116, rs, gs, bs);
+        } else {
+            int btn_w = int(28 * sx);
+            int wt_w  = int(24 * sx);
+            for (int r = 0; r < kVisRows; ++r) {
+                int idx = cm.right_scroll + r;
+                if (idx >= int(bag_items.size())) break;
+                int16_t item = bag_items[size_t(idx)];
+                int ry = list_y + r * row_h;
+                if (r & 1) {
+                    FillRect32(out_base, out_w, out_h, out_pitch, rp_x + 2, ry, pane_w - 4, row_h, 24, 24, 22, rs, gs, bs);
+                }
+                std::string inm = LookupObjDisplayNameZh(item);
+                if (inm.empty()) inm = "物品";
+                uint16_t ish = mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_ObjShapeType + item * 2)));
+                uint16_t ityp = ish & 0x3FFu;
+                if (IsStackableObjType(ityp) && g_rt.prof.ds_Amount != 0) {
+                    int qty = int(mem_readw(PhysMake(g_rt.dgroup_seg, uint16_t(g_rt.prof.ds_Amount + item * 2))) & 0xFFu);
+                    if (qty > 1) inm += " x" + std::to_string(qty);
+                }
+                std::string wstr = FormatWeightTenthsZh(GetGuestObjWeightTenths(item));
+                bool ok_put = CanPutItemInContainer(cm.container_obj, item);
+                int name_w = pane_w - btn_w - wt_w - int(10 * sx);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, rp_x + int(4 * sx), ry, name_w, row_h,
+                                      rfpx, inm.c_str(), 0,
+                                      ok_put ? 230 : 138, ok_put ? 232 : 132, ok_put ? 220 : 120, rs, gs, bs);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, rp_x + int(4 * sx) + name_w, ry, wt_w, row_h,
+                                      bfpx, wstr.c_str(), 2, 152, 162, 154, rs, gs, bs);
+
+                int bx = rp_x + pane_w - btn_w - int(3 * sx);
+                int by = ry + 1, bh = row_h - 2;
+                bool bhov = ok_put && (g_rt.mouse_surf_x >= bx && g_rt.mouse_surf_x < bx + btn_w &&
+                                       g_rt.mouse_surf_y >= by && g_rt.mouse_surf_y < by + bh);
+                FillRect32(out_base, out_w, out_h, out_pitch, bx, by, btn_w, bh,
+                           !ok_put ? 28 : (bhov ? 42 : 28),
+                           !ok_put ? 24 : (bhov ? 88 : 56),
+                           !ok_put ? 22 : (bhov ? 78 : 52), rs, gs, bs);
+                DrawBoxOutline32(out_base, out_w, out_h, out_pitch, bx, by, btn_w, bh, 1,
+                                 !ok_put ? 64 : (bhov ? 132 : 76),
+                                 !ok_put ? 58 : (bhov ? 224 : 148),
+                                 !ok_put ? 52 : (bhov ? 198 : 134), rs, gs, bs);
+                DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, bx, by, btn_w, bh,
+                                      bfpx, "存入", 1,
+                                      !ok_put ? 112 : (bhov ? 232 : 178),
+                                      !ok_put ? 106 : (bhov ? 255 : 238),
+                                      !ok_put ? 98  : (bhov ? 242 : 220), rs, gs, bs);
+                if (ok_put) {
+                    cm.hitboxes.push_back({bx, by, bx + btn_w, by + bh, 3000 + int(item)});
+                }
+            }
+        }
+        if (can_dep_cont && max_rscroll > 0) {
+            int sw = int(16 * sx);
+            int ux = rp_x + pane_w - sw * 2 - int(6 * sx);
+            int dx_p = rp_x + pane_w - sw - int(4 * sx);
+            FillRect32(out_base, out_w, out_h, out_pitch, ux, lf_y, sw, lf_h, 30, 40, 38, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, ux, lf_y, sw, lf_h, 1, 86, 128, 118, rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, ux, lf_y, sw, lf_h, bfpx, "▲", 1, 186, 232, 220, rs, gs, bs);
+            cm.hitboxes.push_back({ux, lf_y, ux + sw, lf_y + lf_h, 970});
+            FillRect32(out_base, out_w, out_h, out_pitch, dx_p, lf_y, sw, lf_h, 30, 40, 38, rs, gs, bs);
+            DrawBoxOutline32(out_base, out_w, out_h, out_pitch, dx_p, lf_y, sw, lf_h, 1, 86, 128, 118, rs, gs, bs);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, dx_p, lf_y, sw, lf_h, bfpx, "▼", 1, 186, 232, 220, rs, gs, bs);
+            cm.hitboxes.push_back({dx_p, lf_y, dx_p + sw, lf_y + lf_h, 971});
+        }
+
+        /* Bottom Toast / Hint Bar */
+        int fy = py0 + ph - int(15 * sy), fh = int(13 * sy);
+        int ffpx = std::max(10, 5 * scale_factor);
+        if (!cm.toast_msg.empty()) {
+            bool ok_t = (cm.toast_msg.rfind("✓", 0) == 0);
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, px0 + int(8 * sx), fy, pw - int(16 * sx), fh,
+                                  ffpx, cm.toast_msg.c_str(), 1,
+                                  ok_t ? 168 : 252, ok_t ? 242 : 146, ok_t ? 174 : 118, rs, gs, bs);
+        } else {
+            DrawUtf8TextAligned32(out_base, out_w, out_h, out_pitch, px0 + int(8 * sx), fy, pw - int(16 * sx), fh,
+                                  ffpx, "點擊「拿取 / 存入」整理物品  ·  上方切換隊員  ·  滾輪捲動  ·  右鍵 / Esc 關閉", 1,
+                                  166, 152, 130, rs, gs, bs);
+        }
+    }
+}
+
 bool EscMenuCanOpen() {
     if (!g_wou_zh_hooks_active || g_rt.is_launcher || g_rt.dgroup_seg == 0) return false;
     if (g_rt.esc_menu.cmd_stage != RuntimeState::EscCmdStage::Idle) return false;
@@ -7455,16 +8924,16 @@ void EscMenuShowToast(const std::string &msg, int frames = 150) {
 }
 
 int EscMenuSettingsRowCount() {
-    return (g_rt.prof.game_id == "md") ? 11 : 10;
+    return (g_rt.prof.game_id == "md") ? 12 : 11;
 }
 
 int EscMenuSettingsActionAt(int row) {
     if (g_rt.prof.game_id == "md") {
-        static const int kMdActs[11] = {300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 399};
-        return (row >= 0 && row < 11) ? kMdActs[row] : 399;
+        static const int kMdActs[12] = {300, 301, 302, 310, 303, 304, 305, 306, 307, 308, 309, 399};
+        return (row >= 0 && row < 12) ? kMdActs[row] : 399;
     } else {
-        static const int kSeActs[10] = {300, 302, 303, 304, 305, 306, 307, 308, 309, 399};
-        return (row >= 0 && row < 10) ? kSeActs[row] : 399;
+        static const int kSeActs[11] = {300, 302, 310, 303, 304, 305, 306, 307, 308, 309, 399};
+        return (row >= 0 && row < 11) ? kSeActs[row] : 399;
     }
 }
 
@@ -7714,6 +9183,10 @@ void EscMenuActivateAction(int action_id) {
             break;
         case 309: /* Party HP Bar & Status HUD toggle */
             g_rt.party_hud_enabled = !g_rt.party_hud_enabled;
+            break;
+        case 310: /* Left-Click Floating Context Menu toggle */
+            g_rt.context_menu_enabled = !g_rt.context_menu_enabled;
+            g_rt.ctx_menu.Close();
             break;
         case 399:
             em.page = RuntimeState::EscMenuPage::Main;
@@ -9044,7 +10517,9 @@ void WOU_ZH_TickAndDrawEscMenu32(
                                                 ? "U7 現代滑鼠（可於「即時設定」切回經典 1990）"
                                                 : "1990 經典滑鼠（可於「即時設定」切換 U7 現代）"});
             rows.push_back({"右鍵按住地圖", "朝游標八方向移動；準星選目標時按右鍵取消"});
-            rows.push_back({"左鍵單擊",     "察看地圖物件或背包物品（介面按鈕維持即時點擊）"});
+            rows.push_back({"左鍵單擊",     g_rt.context_menu_enabled
+                                                ? "游標旁彈出浮動指令選單；容器點「開啟內容清單」不攤開"
+                                                : "察看地圖物件或背包物品（介面按鈕維持即時點擊）"});
             rows.push_back({"左鍵雙擊地圖", "友善 NPC 自動交談；門、拉桿、物件自動使用"});
             rows.push_back({"左鍵雙擊背包", "食物、藥品、書本直接使用；裝備容器穿脫／開啟"});
             rows.push_back({"左鍵拖曳物件", "拖入右側欄拾取；拖到隊友交付；拖出地面丟棄"});
@@ -9161,6 +10636,9 @@ void WOU_ZH_TickAndDrawEscMenu32(
         srows.push_back({"滑鼠操作模式",
                          g_rt.u7_mouse_enabled ? "U7 現代滑鼠" : "1990 經典",
                          g_rt.u7_mouse_enabled, false, 302});
+        srows.push_back({"左鍵浮動指令選單",
+                         g_rt.context_menu_enabled ? "開啟" : "關閉",
+                         g_rt.context_menu_enabled, !g_rt.u7_mouse_enabled, 310});
         srows.push_back({"U7 左鍵拖曳物件",
                          g_rt.u7_drag_enabled ? "開啟" : "關閉",
                          g_rt.u7_drag_enabled, !g_rt.u7_mouse_enabled, 303});
@@ -9187,9 +10665,9 @@ void WOU_ZH_TickAndDrawEscMenu32(
                          g_rt.party_hud_enabled, false, 309});
         srows.push_back({"返回主選單", "", false, false, 399});
 
-        int row_step = is_md ? 13 : 14;
-        int row_h = is_md ? 11 : 12;
-        int start_y = 29;
+        int row_step = is_md ? 12 : 13;
+        int row_h = is_md ? 10 : 11;
+        int start_y = 26;
         int fpx = std::max(10, 5 * scale_factor + scale_factor / 2);
         int bpx = std::max(9,  5 * scale_factor);
         for (size_t i = 0; i < srows.size(); ++i) {
@@ -9320,6 +10798,15 @@ bool WOU_ZH_OnMouseWheel(int delta_lines) {
         }
         return true;
     }
+    if (g_rt.cont_modal.open) {
+        if (g_rt.mouse_surf_x < g_rt.last_out_w / 2) {
+            g_rt.cont_modal.left_scroll = std::max(0, g_rt.cont_modal.left_scroll + (delta_lines > 0 ? -1 : 1));
+        } else {
+            g_rt.cont_modal.right_scroll = std::max(0, g_rt.cont_modal.right_scroll + (delta_lines > 0 ? -1 : 1));
+        }
+        return true;
+    }
+    if (g_rt.ctx_menu.open) return true;
     if (!g_rt.win[2].active) return false;
     if (g_rt.win2_sb_max_scroll <= 0) return false;
     int next = g_rt.win[2].scroll_offset + delta_lines;
@@ -9332,7 +10819,9 @@ bool WOU_ZH_OnMouseWheel(int delta_lines) {
 bool WOU_ZH_IsU7ActionBusy(void) {
     return g_wou_zh_hooks_active && !g_rt.is_launcher &&
            (g_rt.u7.act.stage != RuntimeState::U7ActStage::Idle ||
-            g_rt.esc_menu.IsOpen());
+            g_rt.esc_menu.IsOpen() ||
+            g_rt.ctx_menu.open ||
+            g_rt.cont_modal.open);
 }
 
 bool WOU_ZH_OnMouseClick(int win_x, int win_y, int surf_w, int surf_h) {
@@ -9392,6 +10881,51 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
                         em.map_drag_start_cy = em.map_center_y;
                     }
                 }
+            }
+        }
+        return true;
+    }
+
+    /* ---- 0b. 2-Pane Container Loot & Stash Modal consumes mouse while open ---- */
+    if (g_rt.cont_modal.open) {
+        if (!is_down) return true;
+        g_rt.esc_menu.swallow_mouse_up = true;
+        if (sdl_btn == 3 /* SDL_BUTTON_RIGHT */) {
+            g_rt.cont_modal.Close();
+        } else if (sdl_btn == 1 /* SDL_BUTTON_LEFT */) {
+            bool hit = false;
+            for (const auto &hb : g_rt.cont_modal.hitboxes) {
+                if (sx >= hb.x0 && sx < hb.x1 && sy >= hb.y0 && sy < hb.y1) {
+                    ContainerModalActivateAction(hb.action_id);
+                    hit = true;
+                    break;
+                }
+            }
+            if (!hit && (sx < g_rt.cont_modal.panel_x0 || sx >= g_rt.cont_modal.panel_x1 ||
+                         sy < g_rt.cont_modal.panel_y0 || sy >= g_rt.cont_modal.panel_y1)) {
+                g_rt.cont_modal.Close();
+            }
+        }
+        return true;
+    }
+
+    /* ---- 0c. Floating Context Menu consumes mouse while open ---- */
+    if (g_rt.ctx_menu.open) {
+        if (!is_down) return true;
+        g_rt.esc_menu.swallow_mouse_up = true;
+        if (sdl_btn == 3 /* SDL_BUTTON_RIGHT */) {
+            g_rt.ctx_menu.Close();
+        } else if (sdl_btn == 1 /* SDL_BUTTON_LEFT */) {
+            bool hit = false;
+            for (const auto &hb : g_rt.ctx_menu.hitboxes) {
+                if (sx >= hb.x0 && sx < hb.x1 && sy >= hb.y0 && sy < hb.y1) {
+                    ExecuteContextMenuAction(hb.action_id);
+                    hit = true;
+                    break;
+                }
+            }
+            if (!hit) {
+                g_rt.ctx_menu.Close();
             }
         }
         return true;
@@ -9463,12 +10997,21 @@ bool WOU_ZH_OnMouseButton(int sdl_btn, bool is_down, int win_x, int win_y, int s
                         }
                     }
                 } else {
-                    /* Short left click without drag: arm 220ms Look timer (unless 2nd click arrives) */
-                    g_rt.u7.pending_click_active = true;
-                    g_rt.u7.pending_click_vx = x0;
-                    g_rt.u7.pending_click_vy = y0;
-                    g_rt.u7.pending_click_zone = start_zone;
-                    g_rt.u7.pending_click_ms = U7NowMs();
+                    if (g_rt.context_menu_enabled) {
+                        /* Instant floating context menu next to cursor on object/NPC/item click */
+                        if (!OpenContextMenuAt(x0, y0, sx, sy, start_zone)) {
+                            if (start_zone == RuntimeState::U7Zone::Map) {
+                                U7StartAction(0x266C /* 'l' Look */, x0, y0, false);
+                            }
+                        }
+                    } else {
+                        /* Classic U7 mode: arm 220ms Look timer (unless 2nd click arrives) */
+                        g_rt.u7.pending_click_active = true;
+                        g_rt.u7.pending_click_vx = x0;
+                        g_rt.u7.pending_click_vy = y0;
+                        g_rt.u7.pending_click_zone = start_zone;
+                        g_rt.u7.pending_click_ms = U7NowMs();
+                    }
                 }
                 return true;
             }
@@ -9683,6 +11226,34 @@ bool WOU_ZH_OnKeyDown(int sdl_sym) {
     }
     if (g_wou_zh_hooks_active && !g_rt.is_launcher && g_rt.esc_menu.IsOpen()) {
         EscMenuOnKeyDown(sdl_sym);
+        return true;
+    }
+    if (g_wou_zh_hooks_active && !g_rt.is_launcher && g_rt.cont_modal.open) {
+        if (sdl_sym == 27 /* Esc */) {
+            g_rt.cont_modal.Close();
+        } else if (sdl_sym == 'a' || sdl_sym == 'A') {
+            ContainerModalActivateAction(950);
+        } else if (sdl_sym >= '1' && sdl_sym <= '8') {
+            ContainerModalActivateAction(910 + (sdl_sym - '1'));
+        }
+        return true;
+    }
+    if (g_wou_zh_hooks_active && !g_rt.is_launcher && g_rt.ctx_menu.open) {
+        auto &cm = g_rt.ctx_menu;
+        int n = int(cm.items.size());
+        if (sdl_sym == 27 /* Esc */) {
+            cm.Close();
+        } else if ((sdl_sym == 273 || sdl_sym == 0x40000052 || sdl_sym == 'w' || sdl_sym == 'W') && n > 0) {
+            cm.sel_idx = (cm.sel_idx + n - 1) % n;
+        } else if ((sdl_sym == 274 || sdl_sym == 0x40000051 || sdl_sym == 's' || sdl_sym == 'S') && n > 0) {
+            cm.sel_idx = (cm.sel_idx + 1) % n;
+        } else if ((sdl_sym == 13 || sdl_sym == 32) && cm.sel_idx >= 0 && cm.sel_idx < n) {
+            ExecuteContextMenuAction(cm.items[size_t(cm.sel_idx)].cmd_id);
+        } else if (sdl_sym >= '1' && sdl_sym <= '9' && (sdl_sym - '1') < n) {
+            ExecuteContextMenuAction(cm.items[size_t(sdl_sym - '1')].cmd_id);
+        } else {
+            cm.Close();
+        }
         return true;
     }
     if (g_wou_zh_hooks_active && !g_rt.is_launcher &&

@@ -398,18 +398,34 @@ def main() -> int:
     # 7. vs/dosbox-x.vcxproj (Windows Visual Studio builds)
     vcxproj = target_root / "vs" / "dosbox-x.vcxproj"
     if vcxproj.exists():
-        patch_once(
-            vcxproj,
-            "wou_zh_dosbox.cpp",
-            '    <ClCompile Include="..\\src\\debug\\debug_ai.cpp" />',
-            '    <ClCompile Include="..\\src\\debug\\debug_ai.cpp" />\n'
-            '    <ClCompile Include="..\\src\\misc\\wou_zh_core.cpp">\n'
-            '      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>\n'
-            '    </ClCompile>\n'
-            '    <ClCompile Include="..\\src\\misc\\wou_zh_dosbox.cpp">\n'
-            '      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>\n'
-            '    </ClCompile>',
-        )
+        vtext = vcxproj.read_text(encoding="utf-8", errors="ignore")
+        if "wou_zh_dosbox.cpp" in vtext:
+            print(f"[SKIP] {vcxproj.name}: already contains 'wou_zh_dosbox.cpp'")
+        else:
+            anchor = None
+            for cand in (
+                '    <ClCompile Include="..\\src\\debug\\debug_ai.cpp" />',
+                '    <ClCompile Include="..\\src\\misc\\mkdir_p.cpp" />',
+                '    <ClCompile Include="..\\src\\misc\\support.cpp" />',
+            ):
+                if cand in vtext:
+                    anchor = cand
+                    break
+            if anchor is not None:
+                patch_once(
+                    vcxproj,
+                    "wou_zh_dosbox.cpp",
+                    anchor,
+                    anchor + "\n"
+                    '    <ClCompile Include="..\\src\\misc\\wou_zh_core.cpp">\n'
+                    '      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>\n'
+                    '    </ClCompile>\n'
+                    '    <ClCompile Include="..\\src\\misc\\wou_zh_dosbox.cpp">\n'
+                    '      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>\n'
+                    '    </ClCompile>',
+                )
+            else:
+                print(f"[SKIP] {vcxproj.name}: no known anchor (non-VS build)")
 
     # 8. src/misc/Makefile.am (macOS / Linux autotools builds)
     misc_mk = target_root / "src" / "misc" / "Makefile.am"

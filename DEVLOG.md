@@ -37,5 +37,4 @@
 - 分支尚未合併到 fork 的 master，也未對上游開 PR
 - 真實的 Finder 選擇視窗只以替身測試，未手動點選驗證
 - 既有問題（未修）：macOS GUI 按鈕文字對比過低，幾乎看不清
-- GUI 啟動器（`tools/wou_launcher.py` 的 `probe_game_dir`）未套用相同自動偵測，仍需在「遊戲設定」手動選資料夾
 - 未在遊戲內實際遊玩驗證中文字層（只確認啟動、字型載入與 `ACTIVATED LAUNCHER`）

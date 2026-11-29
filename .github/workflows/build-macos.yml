@@ -130,6 +130,7 @@ jobs:
           codesign --verify --strict build/macos-dosbox/dosbox-x
           file build/macos-dosbox/dosbox-x
           # Bounded dyld + CLI smoke test (clean env, zero Homebrew dependencies)
+          # Note: DOSBox-X's DOSBOX_parse_argv() returns false on -version -> main() exits 1 by design.
           python3 - <<'PYEOF'
           import os, subprocess, sys
           env = {"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin"}
@@ -140,9 +141,12 @@ jobs:
               text=True,
               timeout=15,
           )
+          out = (proc.stdout or "") + (proc.stderr or "")
           print("dosbox-x -version exit:", proc.returncode)
-          print((proc.stdout or proc.stderr)[:500])
-          sys.exit(proc.returncode)
+          print(out[:500])
+          if "DOSBox-X version" not in out or "SDL2" not in out:
+              print("ERROR: Unexpected -version output!", file=sys.stderr)
+              sys.exit(1)
           PYEOF
 
       - name: Download and verify SIL OFL 1.1 jf-openhuninn-2.1.ttf

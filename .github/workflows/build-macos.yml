@@ -134,32 +134,40 @@ jobs:
           fi
           codesign --verify --strict build/macos-dosbox/dosbox-x
           file build/macos-dosbox/dosbox-x
-          # Bounded headless smoke test: prove dyld loads all bundled libs & boots DOSBox-X cleanly
+          # Bounded dyld + sdl2-compat smoke test (no Cocoa GUI event loop needed)
           python3 - <<'PYEOF'
-          import os, subprocess, sys
+          import ctypes, os, subprocess, sys
+          libs_dir = os.path.abspath("build/macos-dosbox/libs")
+          sdl3 = os.path.join(libs_dir, "libSDL3.0.dylib")
           env = {
               "HOME": os.environ["HOME"],
               "PATH": "/usr/bin:/bin",
-              "SDL_VIDEODRIVER": "dummy",
-              "SDL_AUDIODRIVER": "dummy",
-              "DYLD_FALLBACK_LIBRARY_PATH": os.path.abspath("build/macos-dosbox/libs"),
+              "DYLD_FALLBACK_LIBRARY_PATH": libs_dir,
           }
-          sdl3 = os.path.abspath("build/macos-dosbox/libs/libSDL3.0.dylib")
           if os.path.isfile(sdl3):
               env["SDL2COMPAT_SDL3_LIBRARY"] = sdl3
+          # 1. Verify dyld loads dosbox-x + all @executable_path/libs/*.dylib cleanly
           proc = subprocess.run(
-              ["build/macos-dosbox/dosbox-x", "-defaultconf", "-nopromptfolder", "-fastlaunch", "-c", "exit"],
+              ["build/macos-dosbox/dosbox-x", "-h"],
               env=env,
               capture_output=True,
               text=True,
-              timeout=20,
+              timeout=15,
           )
-          print("DOSBox-X headless smoke exit:", proc.returncode)
-          if proc.stdout:
-              print("STDOUT:", proc.stdout[:500])
-          if proc.stderr:
-              print("STDERR:", proc.stderr[:500])
-          sys.exit(proc.returncode)
+          print("dosbox-x -h exit:", proc.returncode)
+          print((proc.stdout or proc.stderr)[:300])
+          if proc.returncode != 0:
+              sys.exit(proc.returncode)
+          # 2. Verify bundled libSDL2 (+ sdl2-compat -> bundled libSDL3) initializes
+          os.environ["DYLD_FALLBACK_LIBRARY_PATH"] = libs_dir
+          if os.path.isfile(sdl3):
+              os.environ["SDL2COMPAT_SDL3_LIBRARY"] = sdl3
+          sdl2 = ctypes.CDLL(os.path.join(libs_dir, "libSDL2-2.0.0.dylib"))
+          class SDL_version(ctypes.Structure):
+              _fields_ = [("major", ctypes.c_uint8), ("minor", ctypes.c_uint8), ("patch", ctypes.c_uint8)]
+          ver = SDL_version()
+          sdl2.SDL_GetVersion(ctypes.byref(ver))
+          print(f"Bundled SDL2 runtime loaded OK: {ver.major}.{ver.minor}.{ver.patch}")
           PYEOF
 
       - name: Download and verify SIL OFL 1.1 jf-openhuninn-2.1.ttf

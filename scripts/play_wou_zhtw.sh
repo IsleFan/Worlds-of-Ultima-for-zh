@@ -550,6 +550,14 @@ echo "[LAUNCH] $GAME_TITLE | Mode=$MODE | Scale=$SCALE (${FINAL_W}x${FINAL_H}, $
 echo "[LAUNCH] WorkDir: $WORK_DIR | Exec: $EXE_NAME"
 echo "[LAUNCH] DOSBox-X: $DOSBOX_EXE"
 
+DOSBOX_LIBS_DIR="$(dirname "$DOSBOX_EXE")/libs"
+if [[ -d "$DOSBOX_LIBS_DIR" ]]; then
+    export DYLD_FALLBACK_LIBRARY_PATH="$DOSBOX_LIBS_DIR:${DYLD_FALLBACK_LIBRARY_PATH:-}"
+    if [[ -f "$DOSBOX_LIBS_DIR/libSDL3.0.dylib" ]]; then
+        export SDL2COMPAT_SDL3_LIBRARY="$DOSBOX_LIBS_DIR/libSDL3.0.dylib"
+    fi
+fi
+
 set +e
 "$DOSBOX_EXE" -conf "$CONF_PATH" -exit
 RC=$?

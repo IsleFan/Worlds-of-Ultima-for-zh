@@ -35,6 +35,8 @@
 - 已 commit 2b21bb6 並 push；fork 發布 pre-release `macos-v1.0.0-beta.1.1`（tag 指向 2b21bb6，下載回來雜湊一致）
 - tag 刻意不用 `v*`：`.github/workflows/build-macos.yml` 會在 `v*` tag 觸發重編並以 `--clobber` 覆蓋 release 資產
 - 分支尚未合併到 fork 的 master，也未對上游開 PR
+- `README.md` macOS 部分已更新（下載表 macOS 列改指 fork 的 `macos-v1.0.0-beta.1.1`、快速開始加入 /Applications .app 自動偵測、偵測順序、Finder 選擇、`python-tk@3.x`、勿用 git clone 遊玩）；Windows 段落未動；尚未 commit
+- 若日後對上游開 PR，README 的 Release 連結指向 IsleFan fork，需改回上游
 - 真實的 Finder 選擇視窗只以替身測試，未手動點選驗證
 - 既有問題（未修）：macOS GUI 按鈕文字對比過低，幾乎看不清
 - 未在遊戲內實際遊玩驗證中文字層（只確認啟動、字型載入與 `ACTIVATED LAUNCHER`）

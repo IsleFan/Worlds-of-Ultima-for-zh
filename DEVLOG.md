@@ -22,8 +22,19 @@
 - 兩個 .app 內 EXE 的 SHA-256 與 GOG 白名單一致
 - 實測：假 HOME（排除 ~/Games）下 SE／MD 皆從 .app 取得目錄並啟動；osascript 替身模擬「選擇」→ 寫入 local.json 並啟動、「取消」→ 顯示已取消並結束；unittest 15 項通過
 
+### 修改內容（追加：GUI 啟動器 .app 偵測 + 打包）
+- `tools/wou_launcher.py`：新增 `macos_app_game_dir()`；`probe_game_dir()` 在 `sys.platform == "darwin"` 且未設定資料夾時自動偵測 .app，選 .app 路徑時轉成 `Contents/Resources/game`（`build_launch_command` 同樣只在 darwin 轉換）；Windows 行為不變
+- `tests/test_wou_launcher.py`：新增 `test_macos_app_game_dir_picks_matching_gog_bundle`
+- 打包 `dist/Worlds-of-Ultima-zhTW-v1.0.0-beta.1.1-macos-arm64.zip`（+ `.sha256`）：`tools/package_release.py --out-of-the-box --platform macos-arm64`，dosbox-x／libs／字型沿用官方 v1.0.0-beta.1 包（SHA256SUMS 比對一致，runtime 原始碼未改故不重編）
+
+### 問題與解法（追加）
+- 使用者已裝 `python-tk@3.15` → `.command` 改開 GUI，而 GUI 原本不會偵測 .app，因此補上
+- 驗證：新 zip 以 `ditto` 解壓後執行權限正確、檔案清單與原版一致；GUI 兩卡片皆顯示「GOG 原版已驗證」並指向 .app；以 GUI 的啟動指令實測 SE／MD 皆 `ACTIVATED`；unittest 16 項通過
+
 ### 待辦事項（TODO）
-- 尚未 commit／push
+- `tools/wou_launcher.py`、`tests/test_wou_launcher.py` 尚未 commit（`.command`／`.sh` 修正已在分支 `fix/macos-launcher-autodetect` 的 29da9e2）
+- 新 zip 尚未上傳到 GitHub Release；版本號 `v1.0.0-beta.1.1` 為暫定
 - 真實的 Finder 選擇視窗只以替身測試，未手動點選驗證
+- 既有問題（未修）：macOS GUI 按鈕文字對比過低，幾乎看不清
 - GUI 啟動器（`tools/wou_launcher.py` 的 `probe_game_dir`）未套用相同自動偵測，仍需在「遊戲設定」手動選資料夾
 - 未在遊戲內實際遊玩驗證中文字層（只確認啟動、字型載入與 `ACTIVATED LAUNCHER`）

@@ -13,14 +13,14 @@
 
 ---
 
-## 下載發布版本（Windows 與 macOS 分開發布）
+## 下載發布版本（Windows 與 macOS 同頁下載）
 
-請依您的作業系統前往 [GitHub Releases](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases) 下載對應的**開箱即玩壓縮包**（皆已內附編譯完成的 DOSBox-X 繁中宿主與 SIL OFL 1.1 開源「jf open 粉圓 2.1」字型）：
+請前往統一發布頁面 [**`v1.0.0-beta.1` Release**](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1) 依您的作業系統下載對應的**開箱即玩壓縮包**（皆已內附編譯完成的 DOSBox-X 繁中宿主與 SIL OFL 1.1 開源「jf open 粉圓 2.1」字型）：
 
-| 平台 | Release 標籤 | 下載檔名 | 根目錄啟動入口 |
-|---|---|---|---|
-| **Windows 10 / 11 (x64)** | [`v1.0.0-beta.1-win64`](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1-win64) | `Worlds-of-Ultima-zhTW-v1.0.0-beta.1-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
-| **macOS Apple Silicon (M1–M4, arm64)** | [`v1.0.0-beta.1-macos`](https://github.com/pmanyeh/Worlds-of-Ultima-for-zh/releases/tag/v1.0.0-beta.1-macos) | `Worlds-of-Ultima-zhTW-v1.0.0-beta.1-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
+| 平台 | 下載檔名 | 根目錄啟動入口 |
+|---|---|---|
+| **Windows 10 / 11 (x64)** | `Worlds-of-Ultima-zhTW-v1.0.0-beta.1-win64.zip` | `開始遊玩_創世紀外傳繁中版.bat` |
+| **macOS Apple Silicon (M1–M4, arm64)** | `Worlds-of-Ultima-zhTW-v1.0.0-beta.1-macos-arm64.zip` | `開始遊玩_創世紀外傳繁中版.command` |
 
 ---
 
@@ -48,7 +48,7 @@
 <summary>Windows PowerShell 進階啟動參數範例（點擊展開）</summary>
 
 ```powershell
-# 啟動 SE（預設 4x 1280x800 高解析 + 啟動自動切回英文輸入法 + 官方主選單）
+# 啟動 SE（預設 4x 1280x800 高解析 + 停用系統中文輸入法防攔截 + 官方主選單）
 .\scripts\play_wou_zhtw.ps1 -Game se
 
 # 啟動 MD（可選 2x / 3x / 4x / 5x、全螢幕與啟動前自動備份存檔）
@@ -120,7 +120,7 @@ bash scripts/play_wou_zhtw.sh --game md --mode en
 - 參照 1990／1991 台灣官方手冊與權威詞彙表統一專有名詞，並支援 MD 開場 6 張維多利亞金色默片字幕卡（可自訂宋體／明體字型）與高解析中文主選單。
 - **紅字關鍵詞點擊**：對話中所有紅字關鍵詞（包含原版防拷題答案）皆可直接點擊發問，支援鍵盤 `←`/`→` 與手把選詞。
 - **線索話題列與歷史回看**：對話框底部自動記錄已發現線索並支援 512 行滾輪回看。
-- **中文輸入法直打轉譯**：支援 Windows 注音／倉頡與 macOS 中文輸入法，直接輸入繁體中文關鍵詞即自動對應原版英文話題送出。
+- **英文鍵入與選用中文輸入法轉譯**：預設為防止快捷鍵被輸入法攔截，遊戲內採純英數輸入（對話直接點擊紅字關鍵詞／話題列或鍵入英文即可）；若於啟動器取消勾選「啟動遊戲時停用系統中文輸入法」，則可在對話中以 Windows／macOS 中文輸入法直打關鍵詞自動轉譯送出。
 
 ### 2. Ultima VII 現代滑鼠與浮動互動選單（可切回經典 1990 滑鼠）
 - **右鍵移動**：在地圖區按住右鍵即八方向連續移動；準星選目標時按右鍵快速取消（`Esc`）。
@@ -198,7 +198,7 @@ xattr -cr .
 <details>
 <summary><strong>4. 遊戲內按字母快捷鍵（如 I / P / A）沒反應？</strong></summary>
 
-通常是系統輸入法停留在中文模式。啟動器預設已開啟「**啟動時自動切回英文輸入法**」；若您在對話中切到中文輸入法打字，結束對話後切回英數模式（Windows `Shift`／macOS `中/英`）即可恢復單鍵快捷鍵。
+通常是取消勾選了停用輸入法且系統輸入法停留在中文模式。啟動器預設已開啟「**啟動遊戲時停用系統中文輸入法**」（純英數輸入、快捷鍵不衝突）；若您手動關閉該選項並切到中文輸入法打字，結束對話後切回英數模式（Windows `Shift`／macOS `中/英`）即可恢復單鍵快捷鍵。
 
 </details>
 
@@ -271,7 +271,7 @@ make -j"$(sysctl -n hw.ncpu)"
 
 ## 專案文件索引
 
-- **發布說明**：[Windows 版 (`v1.0.0-beta.1-win64`)](docs/RELEASE_NOTES_v1.0.0-beta.1.md) ｜ [macOS 版 (`v1.0.0-beta.1-macos`)](docs/RELEASE_NOTES_v1.0.0-beta.1-macos.md)
+- **發布說明**：[v1.0.0-beta.1 雙平台發布說明](docs/RELEASE_NOTES_v1.0.0-beta.1.md) ｜ [macOS 詳細安裝備忘](docs/RELEASE_NOTES_v1.0.0-beta.1-macos.md)
 - **發布與專案管理**：[發行檢查清單](docs/RELEASE_CHECKLIST.md) ｜ [專案進度狀態](docs/STATUS.md) ｜ [總計畫](WORLDS_OF_ULTIMA_ZHTW_MASTER_PLAN.md)
 - **架構與翻譯規範**：[ADR-001 執行期架構決策](docs/decisions/ADR-001-runtime-route.md) ｜ [權威翻譯風格與詞彙表](docs/authority/AUTHORITY_STYLE_GUIDE.md)
 - **授權與第三方清單**：[NOTICE.md](NOTICE.md) ｜ [第三方資產登記表](docs/THIRD_PARTY_REGISTER.md) ｜ [OFL-1.1 授權書](docs/licenses/OFL-1.1-jf-openhuninn.txt)

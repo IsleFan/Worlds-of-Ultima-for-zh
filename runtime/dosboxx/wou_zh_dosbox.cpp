@@ -14327,7 +14327,7 @@ void WOU_ZH_TickAndDrawEscMenu32(
             rows.push_back({"點擊紅字/線索", "滑鼠點紅字或底部單列話題列（含線索、姓名、職業、再見）"});
             rows.push_back({"F5 – F9",      "鍵盤快捷詞：F5姓名 F6職業 F7再見 F8是 F9否（是/否依情境出現）"});
             rows.push_back({"滾輪 / PgUp",  "回看對話歷史（PgDn/End 往下，紅字仍可直接點）"});
-            rows.push_back({"中文輸入法",   "對話時直打中文詞按 Enter 自動轉譯成英文關鍵詞"});
+            rows.push_back({"對話輸入",     "預設純英文輸入（點紅字／話題列）；取消啟動器停用IME可直打中文詞"});
             rows.push_back({"方向鍵 / E 鍵", "方向鍵遇阻也會原地轉向；按 E 開啟正前方一格互動選單"});
             rows.push_back({"純鍵盤導覽",   "對話 ←/→ 選詞 Enter 送出；瞄準時 Q 切換鎖定、E 確認"});
             rows.push_back({"P / O / I / H","P 全隊狀態屬性；O 切右上角；I 背包裝備交換；H 一鍵治療"});

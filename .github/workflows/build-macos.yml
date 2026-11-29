@@ -12,13 +12,13 @@ on:
         required: false
         default: "master"
       publish_release:
-        description: "Create/update GitHub Pre-release <version>-macos with built ZIP"
+        description: "Upload macOS ZIP to unified GitHub Pre-release <version>"
         type: boolean
         required: false
         default: false
   push:
     tags:
-      - "v*-macos"
+      - "v*"
 
 permissions:
   contents: write
@@ -42,7 +42,7 @@ jobs:
             PUBLISH="true"
           else
             VER="${{ inputs.version }}"
-            TAG="${VER}-macos"
+            TAG="${VER}"
             PUBLISH="${{ inputs.publish_release }}"
           fi
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
@@ -186,7 +186,7 @@ jobs:
             dist/Worlds-of-Ultima-zhTW-*-macos-arm64.zip
             dist/Worlds-of-Ultima-zhTW-*-macos-arm64.zip.sha256
 
-      - name: Publish macOS GitHub Pre-release (when requested or tagged)
+      - name: Publish macOS assets to unified GitHub Pre-release
         if: steps.meta.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -195,15 +195,15 @@ jobs:
         run: |
           ZIP="dist/Worlds-of-Ultima-zhTW-${VER}-macos-arm64.zip"
           SHA="${ZIP}.sha256"
-          NOTES="docs/RELEASE_NOTES_${VER}-macos.md"
+          NOTES="docs/RELEASE_NOTES_${VER}.md"
           if [[ ! -f "$NOTES" ]]; then
-            NOTES="docs/RELEASE_NOTES_v1.0.0-beta.1-macos.md"
+            NOTES="docs/RELEASE_NOTES_v1.0.0-beta.1.md"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ZIP" "$SHA" --clobber
           else
             gh release create "$TAG" "$ZIP" "$SHA" \
-              --title "Worlds of Ultima 繁體中文化 ${VER} (macOS Apple Silicon)" \
+              --title "Worlds of Ultima 繁體中文化 ${VER}（Windows ＋ macOS 開箱即玩版）" \
               --notes-file "$NOTES" \
               --prerelease
           fi

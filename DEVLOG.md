@@ -32,8 +32,9 @@
 - 驗證：新 zip 以 `ditto` 解壓後執行權限正確、檔案清單與原版一致；GUI 兩卡片皆顯示「GOG 原版已驗證」並指向 .app；以 GUI 的啟動指令實測 SE／MD 皆 `ACTIVATED`；unittest 16 項通過
 
 ### 待辦事項（TODO）
-- `tools/wou_launcher.py`、`tests/test_wou_launcher.py` 尚未 commit（`.command`／`.sh` 修正已在分支 `fix/macos-launcher-autodetect` 的 29da9e2）
-- 新 zip 尚未上傳到 GitHub Release；版本號 `v1.0.0-beta.1.1` 為暫定
+- 已 commit 2b21bb6 並 push；fork 發布 pre-release `macos-v1.0.0-beta.1.1`（tag 指向 2b21bb6，下載回來雜湊一致）
+- tag 刻意不用 `v*`：`.github/workflows/build-macos.yml` 會在 `v*` tag 觸發重編並以 `--clobber` 覆蓋 release 資產
+- 分支尚未合併到 fork 的 master，也未對上游開 PR
 - 真實的 Finder 選擇視窗只以替身測試，未手動點選驗證
 - 既有問題（未修）：macOS GUI 按鈕文字對比過低，幾乎看不清
 - GUI 啟動器（`tools/wou_launcher.py` 的 `probe_game_dir`）未套用相同自動偵測，仍需在「遊戲設定」手動選資料夾

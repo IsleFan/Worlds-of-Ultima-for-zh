@@ -52,7 +52,7 @@ jobs:
       - name: Install build dependencies (Homebrew)
         run: |
           brew update
-          brew install autoconf automake pkg-config sdl2 freetype libpng dylibbundler
+          brew install autoconf automake pkg-config freetype libpng dylibbundler
 
       - name: Run C++ core and Python unit tests on macOS
         run: |
@@ -73,18 +73,26 @@ jobs:
           git clone --depth 1 --branch "$DOSBOX_REF" https://github.com/joncampbell123/dosbox-x.git build/dosbox-x-wou
           python3 runtime/dosboxx/apply_patch.py build/dosbox-x-wou
 
-      - name: Configure and compile patched DOSBox-X (SDL2 + FreeType, arm64)
+      - name: Configure and compile patched DOSBox-X (static native SDL2 + FreeType, arm64)
         run: |
           cd build/dosbox-x-wou
-          ./autogen.sh
+          TOP="$(pwd)"
           BREW_PREFIX="$(brew --prefix)"
-          export PKG_CONFIG_PATH="$BREW_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           export CFLAGS="-O2 -mmacosx-version-min=12.0"
           export CXXFLAGS="-O2 -mmacosx-version-min=12.0"
-          export CPPFLAGS="-I$BREW_PREFIX/include"
-          export LDFLAGS="-L$BREW_PREFIX/lib -mmacosx-version-min=12.0"
+          export LDFLAGS="-mmacosx-version-min=12.0"
+          # Build DOSBox-X's bundled native static SDL 2.x (avoids Homebrew sdl2-compat / libSDL3 dlopen)
+          chmod +x vs/sdl2/build-dosbox.sh
+          (cd vs/sdl2 && ./build-dosbox.sh)
+          ./autogen.sh
+          export PATH="$TOP/vs/sdl2/linux-host/bin:$PATH"
+          export SDL2_CONFIG="$TOP/vs/sdl2/linux-host/bin/sdl2-config"
+          export PKG_CONFIG_PATH="$TOP/vs/sdl2/linux-host/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          export CPPFLAGS="-I$TOP/vs/sdl2/linux-host/include -I$BREW_PREFIX/include"
+          export LDFLAGS="-L$TOP/vs/sdl2/linux-host/lib -L$BREW_PREFIX/lib -mmacosx-version-min=12.0"
           ./configure \
             --enable-sdl2 \
+            --with-sdl2-prefix="$TOP/vs/sdl2/linux-host" \
             --enable-freetype \
             --disable-sdlnet \
             --disable-slirp \
@@ -107,19 +115,6 @@ jobs:
             -x build/macos-dosbox/dosbox-x \
             -d build/macos-dosbox/libs \
             -p @executable_path/libs/
-          # Homebrew sdl2 may be sdl2-compat, which dlopen()s libSDL3.0.dylib at runtime
-          # Copy AFTER dylibbundler -od (which recreates libs/) and fix its install_name.
-          BREW_PREFIX="$(brew --prefix)"
-          for sdl3_lib in "$BREW_PREFIX/opt/sdl3/lib/libSDL3.0.dylib" "$BREW_PREFIX/lib/libSDL3.0.dylib"; do
-            if [[ -f "$sdl3_lib" ]]; then
-              echo "Bundling sdl2-compat runtime dependency: $sdl3_lib"
-              cp -L "$sdl3_lib" build/macos-dosbox/libs/libSDL3.0.dylib
-              chmod 755 build/macos-dosbox/libs/libSDL3.0.dylib
-              install_name_tool -id "@executable_path/libs/libSDL3.0.dylib" build/macos-dosbox/libs/libSDL3.0.dylib
-              break
-            fi
-          done
-          install_name_tool -add_rpath "@executable_path/libs" build/macos-dosbox/dosbox-x 2>/dev/null || true
           for f in build/macos-dosbox/libs/*.dylib; do
             codesign --force --sign - "$f"
           done
@@ -134,40 +129,20 @@ jobs:
           fi
           codesign --verify --strict build/macos-dosbox/dosbox-x
           file build/macos-dosbox/dosbox-x
-          # Bounded dyld + sdl2-compat smoke test (no Cocoa GUI event loop needed)
+          # Bounded dyld + CLI smoke test (clean env, zero Homebrew dependencies)
           python3 - <<'PYEOF'
-          import ctypes, os, subprocess, sys
-          libs_dir = os.path.abspath("build/macos-dosbox/libs")
-          sdl3 = os.path.join(libs_dir, "libSDL3.0.dylib")
-          env = {
-              "HOME": os.environ["HOME"],
-              "PATH": "/usr/bin:/bin",
-              "DYLD_FALLBACK_LIBRARY_PATH": libs_dir,
-          }
-          if os.path.isfile(sdl3):
-              env["SDL2COMPAT_SDL3_LIBRARY"] = sdl3
-          # 1. Verify dyld loads dosbox-x + all @executable_path/libs/*.dylib cleanly
+          import os, subprocess, sys
+          env = {"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin"}
           proc = subprocess.run(
-              ["build/macos-dosbox/dosbox-x", "-h"],
+              ["build/macos-dosbox/dosbox-x", "-version"],
               env=env,
               capture_output=True,
               text=True,
               timeout=15,
           )
-          print("dosbox-x -h exit:", proc.returncode)
-          print((proc.stdout or proc.stderr)[:300])
-          if proc.returncode != 0:
-              sys.exit(proc.returncode)
-          # 2. Verify bundled libSDL2 (+ sdl2-compat -> bundled libSDL3) initializes
-          os.environ["DYLD_FALLBACK_LIBRARY_PATH"] = libs_dir
-          if os.path.isfile(sdl3):
-              os.environ["SDL2COMPAT_SDL3_LIBRARY"] = sdl3
-          sdl2 = ctypes.CDLL(os.path.join(libs_dir, "libSDL2-2.0.0.dylib"))
-          class SDL_version(ctypes.Structure):
-              _fields_ = [("major", ctypes.c_uint8), ("minor", ctypes.c_uint8), ("patch", ctypes.c_uint8)]
-          ver = SDL_version()
-          sdl2.SDL_GetVersion(ctypes.byref(ver))
-          print(f"Bundled SDL2 runtime loaded OK: {ver.major}.{ver.minor}.{ver.patch}")
+          print("dosbox-x -version exit:", proc.returncode)
+          print((proc.stdout or proc.stderr)[:500])
+          sys.exit(proc.returncode)
           PYEOF
 
       - name: Download and verify SIL OFL 1.1 jf-openhuninn-2.1.ttf
